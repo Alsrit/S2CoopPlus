@@ -109,7 +109,7 @@
   - Откат: `bash scripts/uninstall_linux.sh`.
 - Тихая headless-проверка: `bash scripts/verify_steam_headless.sh` (запускает `Synthetik2.exe -batchmode` под `Xvfb` с бэкапом/восстановлением пользовательских логов).
 
-### Windows (для друзей в Steam)
+### Windows (Steam)
 - Распакуйте `dist/S2CoopPlus-Win64.zip` и запустите:
   `powershell -ExecutionPolicy Bypass -File .\install_windows.ps1`
 - Откат:

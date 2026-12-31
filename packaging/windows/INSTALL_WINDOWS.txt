@@ -3,7 +3,7 @@ S2CoopPlus — Установка для Windows Steam (совместная и�
 ========================================================================
 
 Что это:
-  S2CoopPlus — мод-обвязка для реального клиента Synthetik 2 в Steam:
+  S2CoopPlus — модификация для клиента Synthetik 2 в Steam:
   - Исправляет проблемы сетевого кода (таймауты P2P 3с -> 15с, разрывы
     keepalive, рассинхрон/ошибки очереди пикапов/магазинов/действий,
     кручение миникарты, кроссплейный протокол S2CP 0xF9 Linux <-> Windows).
@@ -25,7 +25,7 @@ S2CoopPlus — Установка для Windows Steam (совместная и�
        powershell -ExecutionPolicy Bypass -File .\install_windows.ps1 -GameDir "D:\Games\Steam\steamapps\common\SYNTHETIK 2"
   5. Запускайте Synthetik 2 как обычно через Steam!
 
-Как играть в кооперативе с другом на Linux:
+Совместная игра (кроссплей Linux + Windows):
   - У всех игроков (и на Linux Proton, и на Windows Steam) должен быть
     установлен один и тот же архив S2CoopPlus (включая Depot 777001_1001).
   - При соединении хост и клиент автоматически обмениваются S2CP-рукопожатием

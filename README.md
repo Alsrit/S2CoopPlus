@@ -1,6 +1,6 @@
 # S2CoopPlus — Netcode Fixes, Crossplay Parity & Sector Events for Synthetik 2
 
-Модификация **S2CoopPlus** для реальной установки **Synthetik 2** в Steam (Linux Proton + Windows Steam кроссплей), исправляющая сетевые вылеты и рассинхроны без модификации `Synthetik2.exe` / `GameAssembly.dll` на диске и добавляющая 6 модификаторов сложности + 12 жёстких событий сектора на локальной логике.
+Модификация **S2CoopPlus** для **Synthetik 2** (Steam, кроссплей Linux Proton + Windows), исправляющая сетевые вылеты и рассинхроны без модификации `Synthetik2.exe` / `GameAssembly.dll` на диске и добавляющая 6 модификаторов сложности + 12 жёстких событий сектора на локальной логике.
 
 ## Возможности
 - **Чистый рантайм-загрузчик (`version.dll` -> `S2CoopPlus.dll`)**:
@@ -31,10 +31,10 @@ bash scripts/build.sh
 # 2. Прогон всех наборов автотестов (C17 симуляция, события, схемы Depot, статический аудит, Wine x64)
 bash scripts/run_tests.sh
 
-# 3. Установка в реальный Steam (Linux) с бэкапом DepotSelection.json и user.reg
+# 3. Установка в Steam (Linux / Proton) с резервным копированием DepotSelection.json и user.reg
 bash scripts/install_linux.sh        # или --dry-run для предпросмотра
 
-# 4. Тихая headless-проверка реального запуска под Proton Experimental (Xvfb)
+# 4. Headless-проверка запуска под Proton Experimental (Xvfb)
 bash scripts/verify_steam_headless.sh
 ```
 
@@ -43,12 +43,12 @@ bash scripts/verify_steam_headless.sh
 bash scripts/uninstall_linux.sh
 ```
 
-## Установка для друзей на Windows
-Передайте друзьям архив `dist/S2CoopPlus-Win64.zip`. Инструкция внутри в `INSTALL_WINDOWS.txt`:
+## Установка на Windows
+Скачайте архив `S2CoopPlus-Win64.zip` на странице [Releases](https://github.com/Alsrit/S2CoopPlus/releases) (или соберите его из исходников командой `bash scripts/build.sh`), распакуйте и запустите установщик (подробная инструкция — в `INSTALL_WINDOWS.txt`):
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install_windows.ps1
 ```
-Откат на Windows:
+Откат (удаление) на Windows:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\uninstall_windows.ps1
 ```
