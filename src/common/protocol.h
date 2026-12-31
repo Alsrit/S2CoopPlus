@@ -26,7 +26,8 @@ typedef enum s2cp_msg_type {
     S2CP_MSG_EVENT_TRIGGER  = 3,
     S2CP_MSG_STATE_CHECKSUM = 4,
     S2CP_MSG_RESYNC         = 5,
-    S2CP_MSG_CHEST_EVENT    = 6
+    S2CP_MSG_CHEST_EVENT    = 6,
+    S2CP_MSG_RIVAL_EVENT    = 7
 } s2cp_msg_type_t;
 
 /* Capability bits stored in s2cp_handshake_t.flags (backward-compatible with v1.1/v1.2 flags == 0). */
@@ -151,6 +152,19 @@ typedef struct s2cp_chest_event {
     uint32_t opener_entity_id;
 } s2cp_chest_event_t;
 
+/* Rival event kinds stored in s2cp_rival_event_t.event_kind. */
+#define S2CP_RIVAL_EVENT_DEPLOYED         0u
+#define S2CP_RIVAL_EVENT_ELIMINATED       1u
+
+/* Fixed wire size: 14 bytes */
+typedef struct s2cp_rival_event {
+    uint32_t level_seed;
+    uint8_t  event_kind;
+    uint8_t  squad_size;
+    uint8_t  roles[4];
+    uint8_t  perks[4];
+} s2cp_rival_event_t;
+
 typedef struct s2cp_frame {
     uint8_t msg_type;
     uint8_t flags;
@@ -161,6 +175,7 @@ typedef struct s2cp_frame {
         s2cp_state_checksum_t state_checksum;
         s2cp_resync_msg_t     resync;
         s2cp_chest_event_t    chest_event;
+        s2cp_rival_event_t    rival_event;
     } body;
 } s2cp_frame_t;
 

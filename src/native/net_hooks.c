@@ -2257,6 +2257,12 @@ static void handle_s2cp_frame(bool received_on_server, int32_t peer_id, const ui
             }
             break;
         }
+        case S2CP_MSG_RIVAL_EVENT: {
+            if (!received_on_server) {
+                s2cp_gameplay_on_remote_rival_event(&frame.body.rival_event);
+            }
+            break;
+        }
         default:
             break;
     }
@@ -5217,6 +5223,18 @@ bool s2cp_net_broadcast_chest_event(const s2cp_chest_event_t *evt) {
     frame.msg_type         = S2CP_MSG_CHEST_EVENT;
     frame.flags            = 0u;
     frame.body.chest_event = *evt;
+    return send_s2cp_frame_via_transport(true, &frame);
+}
+
+bool s2cp_net_broadcast_rival_event(const s2cp_rival_event_t *evt) {
+    if (!evt || !s2cp_net_is_multiplayer() || !s2cp_net_is_host()) {
+        return false;
+    }
+    s2cp_frame_t frame;
+    memset(&frame, 0, sizeof(frame));
+    frame.msg_type         = S2CP_MSG_RIVAL_EVENT;
+    frame.flags            = 0u;
+    frame.body.rival_event = *evt;
     return send_s2cp_frame_via_transport(true, &frame);
 }
 

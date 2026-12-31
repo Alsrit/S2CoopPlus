@@ -418,13 +418,13 @@ class TestDepotValidation(unittest.TestCase):
                 f"v1.1 event {eid} parameters changed unexpectedly",
             )
 
-        # 2. modifiers_spec.json (25 modifiers)
+        # 2. modifiers_spec.json (26 modifiers)
         self.assertEqual(self.modifiers_spec.get("schema_version"), 1)
         self.assertEqual(self.modifiers_spec.get("depot_creator_id"), 777001)
         self.assertEqual(self.modifiers_spec.get("depot_id"), 1001)
         mods = self.modifiers_spec.get("modifiers")
         self.assertIsInstance(mods, list)
-        self.assertEqual(len(mods), 25, f"Expected 25 modifiers in modifiers_spec.json, got {len(mods)}")
+        self.assertEqual(len(mods), 26, f"Expected 26 modifiers in modifiers_spec.json, got {len(mods)}")
 
         seen_mids = set()
         seen_slugs = set()
@@ -442,7 +442,7 @@ class TestDepotValidation(unittest.TestCase):
             for aid in mod.get("player_action_ids", []) + mod.get("hostile_action_ids", []):
                 self.assertIn(aid, self.actions_by_id, f"Modifier {mid} missing Action {aid}")
 
-        expected_mids = set(range(201, 207)) | set(range(251, 270))
+        expected_mids = set(range(201, 207)) | set(range(251, 271))
         self.assertEqual(seen_mids, expected_mids, f"Modifier IDs must match {sorted(expected_mids)}")
 
         # Verify existing v1.1 16 modifiers remain intact
@@ -548,8 +548,8 @@ class TestDepotValidation(unittest.TestCase):
             required_keys = hw_schema["required"]
             self.assertEqual(len(required_keys), 49, "Expected 49 required keys in HeadhuntWaveEventConfiguration")
 
-        self.assertEqual(len(self.waves_by_id), 22, f"Expected 22 HeadhuntWaveEvents, got {len(self.waves_by_id)}")
-        expected_wave_ids = set(range(401, 406)) | set(range(421, 431)) | set(range(461, 468))
+        self.assertEqual(len(self.waves_by_id), 30, f"Expected 30 HeadhuntWaveEvents, got {len(self.waves_by_id)}")
+        expected_wave_ids = set(range(401, 406)) | set(range(421, 431)) | set(range(461, 468)) | set(range(471, 479))
         self.assertEqual(
             set(self.waves_by_id.keys()),
             expected_wave_ids,
@@ -783,18 +783,24 @@ class TestDepotValidation(unittest.TestCase):
                 )
 
         # Every Sector Event HeadhuntWaveEvent must be used by at least one event action;
-        # Mimic ambush waves 465..467 are dispatched by Mimic Actions 896..898.
+        # Mimic ambush waves 465..467 are dispatched by Mimic Actions 896..898;
+        # Rival Squad single-role waves 471..478 are dispatched by Trigger Actions 1011..1018.
         mimic_wave_ids = {465, 466, 467}
+        rival_wave_ids = set(range(471, 479))
         self.assertEqual(
             set(spawn_wave_events.values()),
-            set(self.waves_by_id.keys()) - mimic_wave_ids,
+            set(self.waves_by_id.keys()) - mimic_wave_ids - rival_wave_ids,
         )
-        for mimic_aid, expected_wid in ((896, 465), (897, 466), (898, 467)):
-            self.assertIn(mimic_aid, self.actions_by_id, f"Missing Mimic Action {mimic_aid}")
-            mimic_act = self.actions_by_id[mimic_aid]
+        for trig_aid, expected_wid in (
+            (896, 465), (897, 466), (898, 467),
+            (1011, 471), (1012, 472), (1013, 473), (1014, 474),
+            (1015, 475), (1016, 476), (1017, 477), (1018, 478),
+        ):
+            self.assertIn(trig_aid, self.actions_by_id, f"Missing wave trigger Action {trig_aid}")
+            trig_act = self.actions_by_id[trig_aid]
             spawned_waves = [
                 iid
-                for p in (mimic_act.get("Paths") or [])
+                for p in (trig_act.get("Paths") or [])
                 for res in (p.get("Results") or [])
                 if isinstance(res, dict) and "SpawnHeadhuntEvent" in res.get("$type", "")
                 for _, cid, did, iid in collect_depot_refs(res)
@@ -803,7 +809,7 @@ class TestDepotValidation(unittest.TestCase):
             self.assertEqual(
                 spawned_waves,
                 [expected_wid],
-                f"Mimic Action {mimic_aid} must spawn HeadhuntWaveEvent {expected_wid}",
+                f"Trigger Action {trig_aid} must spawn HeadhuntWaveEvent {expected_wid}",
             )
 
         # 2. OnDeath enemy explosions (439 & 508) MUST use TeamAffiliation == 1, SpawnPosition == 7, SnapToNavMesh == False
@@ -972,11 +978,11 @@ class TestDepotValidation(unittest.TestCase):
                     f"Modifier {mid} {lang} SecondayDescription exceeds 3 sentences: {txt!r}",
                 )
 
-        self.assertEqual(len(mod_icon_ids), 25)
+        self.assertEqual(len(mod_icon_ids), 26)
         self.assertEqual(
             len(set(mod_icon_ids)),
-            25,
-            f"All 25 difficulty modifiers must have unique icons, got {len(set(mod_icon_ids))}/25 unique",
+            26,
+            f"All 26 difficulty modifiers must have unique icons, got {len(set(mod_icon_ids))}/26 unique",
         )
 
         # Validate Quiet Sector (269): +0%, icon 0_0_1426312791, empty actions, locs 817..819
@@ -1130,12 +1136,12 @@ class TestDepotValidation(unittest.TestCase):
                         f"Chest/Mimic Action {helper_act} must have Categories: []",
                     )
 
-        # 4. All 25 modifier demo Actions (871..895) match modifiers 201..206, 251..269 in order
+        # 4. All 26 modifier demo Actions (871..895 + 940 for 270) match modifiers 201..206, 251..270 in order
         ordered_mods = sorted(self.modifiers_spec["modifiers"], key=lambda m: m["id"])
-        self.assertEqual(len(ordered_mods), 25)
+        self.assertEqual(len(ordered_mods), 26)
         demo_icon_ids = []
         for idx, mod in enumerate(ordered_mods):
-            demo_aid = 871 + idx
+            demo_aid = 940 if mod["id"] == 270 else (871 + idx)
             self.assertIn(demo_aid, self.actions_by_id, f"Missing modifier demo Action {demo_aid}")
             act = self.actions_by_id[demo_aid]
             self.assertIn(842, cat_ids(act), f"Demo Action {demo_aid} missing Category 842")
@@ -1171,8 +1177,8 @@ class TestDepotValidation(unittest.TestCase):
             self.assertEqual((act.get("SecondayDescription") or {}).get("_idInDepot"), mod["secdesc_loc_id"])
         self.assertEqual(
             len(set(demo_icon_ids)),
-            25,
-            f"All 25 modifier demo Actions (871..895) must have unique icons, got {len(set(demo_icon_ids))}/25 unique",
+            26,
+            f"All 26 modifier demo Actions (871..895, 940) must have unique icons, got {len(set(demo_icon_ids))}/26 unique",
         )
 
     def test_credits_economy_and_bounty_rewards(self):
@@ -1213,6 +1219,7 @@ class TestDepotValidation(unittest.TestCase):
             (899, 200.0),
             (900, 225.0),
             (901, 250.0),
+            (951, 250.0),
         ):
             act = self.actions_by_id[aid]
             curr_results = [

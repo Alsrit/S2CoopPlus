@@ -42,6 +42,9 @@ typedef struct s2cp_config {
     float    elite_power_scale;
     bool     fix_shield_drone_plating;
     bool     hud_banner_right;
+    /* v1.5.0 Rival Squad (Modifier 270) options */
+    bool     enable_rival_squad;
+    float    rival_squad_interval_sec;
 } s2cp_config_t;
 
 void s2cp_config_set_defaults(s2cp_config_t *cfg);

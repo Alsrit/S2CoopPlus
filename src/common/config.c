@@ -190,6 +190,8 @@ void s2cp_config_set_defaults(s2cp_config_t *cfg) {
     cfg->elite_power_scale                  = 1.0f;
     cfg->fix_shield_drone_plating           = true;
     cfg->hud_banner_right                   = true;
+    cfg->enable_rival_squad                 = true;
+    cfg->rival_squad_interval_sec           = 300.0f;
 }
 
 void s2cp_config_sanitize(s2cp_config_t *cfg) {
@@ -262,6 +264,10 @@ void s2cp_config_sanitize(s2cp_config_t *cfg) {
         cfg->elite_power_scale = 1.0f;
     }
     cfg->elite_power_scale = s2cp_clamp_f32(cfg->elite_power_scale, 0.0f, 3.0f);
+    if (!isfinite(cfg->rival_squad_interval_sec)) {
+        cfg->rival_squad_interval_sec = 300.0f;
+    }
+    cfg->rival_squad_interval_sec = s2cp_clamp_f32(cfg->rival_squad_interval_sec, 60.0f, 900.0f);
 }
 
 static void s2cp_apply_kv(s2cp_config_t *cfg, const char *key, const char *val) {
@@ -325,6 +331,10 @@ static void s2cp_apply_kv(s2cp_config_t *cfg, const char *key, const char *val) 
         (void)s2cp_parse_bool(val, &cfg->fix_shield_drone_plating);
     } else if (s2cp_ascii_strcasecmp(key, "HudBannerPosition") == 0) {
         (void)s2cp_parse_hud_banner_pos(val, &cfg->hud_banner_right);
+    } else if (s2cp_ascii_strcasecmp(key, "EnableRivalSquad") == 0) {
+        (void)s2cp_parse_bool(val, &cfg->enable_rival_squad);
+    } else if (s2cp_ascii_strcasecmp(key, "RivalSquadIntervalSeconds") == 0) {
+        (void)s2cp_parse_float(val, &cfg->rival_squad_interval_sec);
     }
 }
 

@@ -274,7 +274,7 @@ class TestTextAndHarshnessAudit(unittest.TestCase):
 
         # 3. All 30 events in S2CoopPlus_events.json (and verify 25 modifiers loaded)
         self.assertEqual(len(self.events), 30, f"Expected 30 events, got {len(self.events)}")
-        self.assertEqual(len(self.modifiers), 25, f"Expected 25 modifiers, got {len(self.modifiers)}")
+        self.assertEqual(len(self.modifiers), 26, f"Expected 26 modifiers, got {len(self.modifiers)}")
         chest_loc_ids = list(range(827, 840)) + list(range(912, 938))
         for lid in list((817, 818, 819, 821, 822, 823, 824, 825, 826)) + chest_loc_ids:
             self.assertIn(lid, self.locs, f"Missing expected LocalizationTerm {lid}")
@@ -415,7 +415,7 @@ class TestTextAndHarshnessAudit(unittest.TestCase):
 
     def test_conciseness_bounds_and_sync(self):
         errors = []
-        self.assertEqual(len(self.modifiers), 25, f"Expected 25 modifiers, got {len(self.modifiers)}")
+        self.assertEqual(len(self.modifiers), 26, f"Expected 26 modifiers, got {len(self.modifiers)}")
         self.assertEqual(len(self.events), 30, f"Expected 30 events, got {len(self.events)}")
 
         # 1. All 25 modifiers from modifiers_spec.json

@@ -74,6 +74,7 @@ static bool     g_profile_slots_logged      = false;
 #define S2CP_MOD_HI_SUBID_MAX        328
 #define S2CP_MOD_HI_BIT(sub_id)      (1ULL << (uint32_t)((sub_id) - S2CP_MOD_HI_SUBID_BASE))
 #define S2CP_MOD_HI_BIT_QUIET_SECTOR S2CP_MOD_HI_BIT(269)
+#define S2CP_MOD_HI_BIT_RIVAL_SQUAD  S2CP_MOD_HI_BIT(270)
 
 /* S2CoopPlus Compendium tab ResourceIDs (Depot 777001_1001) */
 #define S2CP_COMPENDIUM_EVENTS_SUBID    861
@@ -89,6 +90,78 @@ static s2cp_chest_event_t     g_pending_remote_chests[S2CP_PENDING_REMOTE_CAP];
 static size_t                 g_pending_remote_chest_count = 0u;
 static s2cp_floor_chest_ref_t g_floor_chests[S2CP_CHEST_MAX_TRACKED];
 static size_t                 g_floor_chests_count = 0u;
+
+/* v1.5.0 Rival Squad Director state (Modifier 777001_1001_270) */
+#define S2CP_RIVAL_ROLE_COUNT         8u
+#define S2CP_RIVAL_PERK_COUNT         10u
+#define S2CP_RIVAL_WEAPON_COUNT       8u
+#define S2CP_RIVAL_MAX_SQUAD          4u
+#define S2CP_RIVAL_TRIGGER_ACT_BASE   1011u
+#define S2CP_RIVAL_PERK_ACT_BASE      941u
+#define S2CP_RIVAL_BOUNTY_ACT_ID      951u
+#define S2CP_RIVAL_WEAPON_ACT_BASE    1051u
+
+typedef struct s2cp_rival_role_def {
+    uint32_t    trigger_action_id;
+    int32_t     entity_sub_id;
+    const char *name_en;
+    const char *name_ru;
+} s2cp_rival_role_def_t;
+
+typedef struct s2cp_rival_perk_def {
+    uint32_t    action_id;
+    const char *name_en;
+    const char *name_ru;
+} s2cp_rival_perk_def_t;
+
+static const s2cp_rival_role_def_t kRivalRoles[S2CP_RIVAL_ROLE_COUNT] = {
+    { 1011u, 2086793250, "Commando",       "\xD0\x9A\xD0\xBE\xD0\xBC\xD0\xBC\xD0\xB0\xD0\xBD\xD0\xB4\xD0\xBE" },
+    { 1012u,  478491386, "Sniper",         "\xD0\xA1\xD0\xBD\xD0\xB0\xD0\xB9\xD0\xBF\xD0\xB5\xD1\x80" },
+    { 1013u, 1415220437, "Breacher",       "\xD0\xA8\xD1\x82\xD1\x83\xD1\x80\xD0\xBC\xD0\xBE\xD0\xB2\xD0\xB8\xD0\xBA" },
+    { 1014u, 1727018992, "Judge",          "\xD0\xA1\xD1\x83\xD0\xB4\xD1\x8C\xD1\x8F" },
+    { 1015u,  811418796, "Ion Trooper",    "\xD0\x98\xD0\xBE\xD0\xBD\xD0\xBD\xD0\xB8\xD0\xBA" },
+    { 1016u,  416843523, "Chrono Trooper", "\xD0\xA5\xD1\x80\xD0\xBE\xD0\xBD\xD0\xBE-\xD0\xB1\xD0\xBE\xD0\xB5\xD1\x86" },
+    { 1017u,  662923303, "Assassin",       "\xD0\x90\xD1\x81\xD1\x81\xD0\xB0\xD1\x81\xD0\xB8\xD0\xBD" },
+    { 1018u,  422051095, "Zealot",         "\xD0\x97\xD0\xB8\xD0\xBB\xD0\xBE\xD1\x82" }
+};
+
+static const s2cp_rival_perk_def_t kRivalPerks[S2CP_RIVAL_PERK_COUNT] = {
+    { 941u, "AP Rounds",       "\xD0\x91\xD1\x80\xD0\xBE\xD0\xBD\xD0\xB5\xD0\xB1\xD0\xBE\xD0\xB9\xD0\xBD\xD1\x8B\xD0\xB5" },
+    { 942u, "Ricochet Optics", "\xD0\xA0\xD0\xB8\xD0\xBA\xD0\xBE\xD1\x88\xD0\xB5\xD1\x82-\xD0\xBE\xD0\xBF\xD1\x82\xD0\xB8\xD0\xBA\xD0\xB0" },
+    { 943u, "Overdrive",       "\xD0\xA4\xD0\xBE\xD1\x80\xD1\x81\xD0\xB0\xD0\xB6" },
+    { 944u, "Reactive Shield", "\xD0\xA0\xD0\xB5\xD0\xB0\xD0\xBA\xD1\x82\xD0\xB8\xD0\xB2\xD0\xBD\xD1\x8B\xD0\xB9 \xD1\x89\xD0\xB8\xD1\x82" },
+    { 945u, "Hollow-Point",    "\xD0\xA0\xD0\xB0\xD0\xB7\xD1\x80\xD1\x8B\xD0\xB2\xD0\xBD\xD1\x8B\xD0\xB5" },
+    { 946u, "Autoloader",      "\xD0\x90\xD0\xB2\xD1\x82\xD0\xBE\xD0\xB7\xD0\xB0\xD1\x80\xD1\x8F\xD0\xB4\xD0\xBD\xD0\xB8\xD0\xBA" },
+    { 947u, "Heavy Alloy",     "\xD0\xA3\xD1\x81\xD0\xB8\xD0\xBB\xD0\xB5\xD0\xBD\xD0\xBD\xD0\xB0\xD1\x8F \xD0\xB1\xD1\x80\xD0\xBE\xD0\xBD\xD1\x8F" },
+    { 948u, "Vampiric Core",   "\xD0\x92\xD0\xB0\xD0\xBC\xD0\xBF\xD0\xB8\xD1\x80\xD0\xB8\xD0\xB7\xD0\xBC" },
+    { 949u, "Blast Rig",       "\xD0\x92\xD0\xB7\xD1\x80\xD1\x8B\xD0\xB2\xD0\xBF\xD0\xB0\xD0\xBA\xD0\xB5\xD1\x82" },
+    { 950u, "Tactical Optics", "\xD0\xA2\xD0\xB0\xD0\xBA\xD1\x82\xD0\xB8\xD1\x87\xD0\xB5\xD1\x81\xD0\xBA\xD0\xB8\xD0\xB9 \xD0\xBF\xD1\x80\xD0\xB8\xD1\x86\xD0\xB5\xD0\xBB" }
+};
+
+typedef struct s2cp_rival_slot {
+    uint8_t  role;
+    uint8_t  perk_a;
+    uint8_t  perk_b;
+    uint8_t  weapon_idx;
+    bool     armed;
+    bool     dead;
+    uint32_t eid;
+    uint64_t entity_key;
+} s2cp_rival_slot_t;
+
+static float              g_rival_timer_sec           = 0.0f;
+static float              g_rival_hostile_poll_sec    = 0.0f;
+static float              g_rival_arm_window_sec      = 0.0f;
+static bool               g_rival_active              = false;
+static bool               g_rival_bounty_paid         = false;
+static uint8_t            g_rival_squad_size          = 0u;
+static s2cp_rival_slot_t  g_rival_slots[S2CP_RIVAL_MAX_SQUAD];
+static uint64_t           g_rival_rng_state           = 0x736263705249564Cull;
+static s2cp_rival_event_t g_pending_remote_rivals[S2CP_PENDING_REMOTE_CAP];
+static size_t             g_pending_remote_rival_count = 0u;
+static s2cp_rival_event_t g_last_client_rival_evt;
+static uint64_t           g_last_client_rival_ms      = 0ULL;
+static bool               g_has_last_client_rival_evt = false;
 
 /* Pending HUD banner queue for SystemMessageManager.GetNextMessage */
 #define S2CP_BANNER_QUEUE_CAP 8u
@@ -894,6 +967,10 @@ static bool is_quiet_sector_active(void) {
     return (g_active_mod_mask_hi & S2CP_MOD_HI_BIT_QUIET_SECTOR) != 0ULL;
 }
 
+static bool is_rival_squad_mod_active(void) {
+    return (g_active_mod_mask_hi & S2CP_MOD_HI_BIT_RIVAL_SQUAD) != 0ULL;
+}
+
 uint64_t s2cp_gameplay_get_active_mod_mask(void) {
     return g_active_mod_mask;
 }
@@ -1462,6 +1539,350 @@ static void enqueue_hud_banner(const s2cp_event_info_t *info) {
         return;
     }
     enqueue_hud_banner_text(info->title_en, info->desc_en, info->title_ru, info->desc_ru);
+}
+
+static void show_rival_hud_banner(const s2cp_rival_event_t *evt) {
+    if (!evt || evt->squad_size < 1u || evt->squad_size > S2CP_RIVAL_MAX_SQUAD) {
+        return;
+    }
+
+    char title_en[96];
+    char title_ru[96];
+    char desc_en[240];
+    char desc_ru[240];
+
+    if (evt->event_kind == (uint8_t)S2CP_RIVAL_EVENT_ELIMINATED) {
+        snprintf(title_en, sizeof(title_en), "RIVAL SQUAD ELIMINATED");
+        snprintf(title_ru, sizeof(title_ru),
+                 "\xD0\x92\xD0\xA0\xD0\x90\xD0\x96\xD0\x95\xD0\xA1\xD0\x9A\xD0\x98\xD0\x99 \xD0\x9E\xD0\xA2\xD0\xA0\xD0\xAF\xD0\x94 \xD0\x9B\xD0\x98\xD0\x9A\xD0\x92\xD0\x98\xD0\x94\xD0\x98\xD0\xA0\xD0\x9E\xD0\x92\xD0\x90\xD0\x9D");
+        snprintf(desc_en, sizeof(desc_en), "Bounty paid: +250 Credits each.");
+        snprintf(desc_ru, sizeof(desc_ru),
+                 "\xD0\x9D\xD0\xB0\xD0\xB3\xD1\x80\xD0\xB0\xD0\xB4\xD0\xB0: +250 \xD0\xBA\xD1\x80\xD0\xB5\xD0\xB4\xD0\xB8\xD1\x82\xD0\xBE\xD0\xB2 \xD0\xBA\xD0\xB0\xD0\xB6\xD0\xB4\xD0\xBE\xD0\xBC\xD1\x83.");
+        enqueue_hud_banner_text(title_en, desc_en, title_ru, desc_ru);
+        return;
+    }
+
+    char roles_en[112] = "";
+    char roles_ru[128] = "";
+    char perks_en[96]  = "";
+    char perks_ru[128] = "";
+    uint32_t seen_perks = 0u;
+    size_t perk_shown = 0u;
+
+    for (uint8_t i = 0u; i < evt->squad_size && i < S2CP_RIVAL_MAX_SQUAD; ++i) {
+        uint8_t r = (evt->roles[i] < S2CP_RIVAL_ROLE_COUNT) ? evt->roles[i] : 0u;
+        size_t len_en = strlen(roles_en);
+        snprintf(roles_en + len_en, sizeof(roles_en) - len_en, "%s%s",
+                 (i > 0u) ? ", " : "", kRivalRoles[r].name_en);
+        size_t len_ru = strlen(roles_ru);
+        snprintf(roles_ru + len_ru, sizeof(roles_ru) - len_ru, "%s%s",
+                 (i > 0u) ? ", " : "", kRivalRoles[r].name_ru);
+
+        uint8_t p = (evt->perks[i] < S2CP_RIVAL_PERK_COUNT) ? evt->perks[i] : 0u;
+        if (perk_shown < 3u && (seen_perks & (1u << p)) == 0u) {
+            seen_perks |= (1u << p);
+            size_t plen_en = strlen(perks_en);
+            snprintf(perks_en + plen_en, sizeof(perks_en) - plen_en, "%s%s",
+                     (perk_shown > 0u) ? ", " : "", kRivalPerks[p].name_en);
+            size_t plen_ru = strlen(perks_ru);
+            snprintf(perks_ru + plen_ru, sizeof(perks_ru) - plen_ru, "%s%s",
+                     (perk_shown > 0u) ? ", " : "", kRivalPerks[p].name_ru);
+            ++perk_shown;
+        }
+    }
+
+    snprintf(title_en, sizeof(title_en), "RIVAL SQUAD (%u)", (unsigned)evt->squad_size);
+    snprintf(title_ru, sizeof(title_ru),
+             "\xD0\x92\xD0\xA0\xD0\x90\xD0\x96\xD0\x95\xD0\xA1\xD0\x9A\xD0\x98\xD0\x99 \xD0\x9E\xD0\xA2\xD0\xA0\xD0\xAF\xD0\x94 (%u)",
+             (unsigned)evt->squad_size);
+    snprintf(desc_en, sizeof(desc_en), "%s advancing from far edge. Gear: %s.",
+             roles_en, perks_en);
+    snprintf(desc_ru, sizeof(desc_ru),
+             "%s \xD0\xBD\xD0\xB0 \xD0\xBF\xD0\xBE\xD0\xB4\xD1\x85\xD0\xBE\xD0\xB4\xD0\xB5. \xD0\x9C\xD0\xBE\xD0\xB4\xD1\x83\xD0\xBB\xD0\xB8: %s.",
+             roles_ru, perks_ru);
+    enqueue_hud_banner_text(title_en, desc_en, title_ru, desc_ru);
+}
+
+static uint64_t rival_rng_next_u64(void) {
+    uint64_t z;
+    EnterCriticalSection(&g_gp_cs);
+    g_rival_rng_state += 0x9E3779B97F4A7C15ULL;
+    z = g_rival_rng_state;
+    LeaveCriticalSection(&g_gp_cs);
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+    return z ^ (z >> 31);
+}
+
+static bool rival_squad_has_living_locked(void) {
+    if (!g_rival_active) return false;
+    if (g_rival_arm_window_sec > 0.0f) return true;
+    for (uint8_t i = 0u; i < g_rival_squad_size && i < S2CP_RIVAL_MAX_SQUAD; ++i) {
+        if (g_rival_slots[i].armed && !g_rival_slots[i].dead) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void complete_rival_squad_elimination_host(void) {
+    s2cp_rival_event_t evt;
+    memset(&evt, 0, sizeof(evt));
+
+    EnterCriticalSection(&g_gp_cs);
+    if (!g_rival_active || g_rival_bounty_paid) {
+        LeaveCriticalSection(&g_gp_cs);
+        return;
+    }
+    g_rival_active      = false;
+    g_rival_bounty_paid = true;
+    g_rival_arm_window_sec = 0.0f;
+    evt.level_seed      = g_level_seed;
+    evt.event_kind      = (uint8_t)S2CP_RIVAL_EVENT_ELIMINATED;
+    evt.squad_size      = (g_rival_squad_size >= 1u && g_rival_squad_size <= S2CP_RIVAL_MAX_SQUAD)
+                              ? g_rival_squad_size : 1u;
+    for (uint8_t i = 0u; i < evt.squad_size; ++i) {
+        evt.roles[i] = g_rival_slots[i].role;
+        evt.perks[i] = g_rival_slots[i].perk_a;
+    }
+    LeaveCriticalSection(&g_gp_cs);
+
+    Il2CppObject *players[8];
+    size_t pcount = collect_players(players);
+    size_t rewarded = 0u;
+    for (size_t i = 0u; i < pcount; ++i) {
+        Il2CppObject *st = read_ptr_at(players[i], g_off_ent_stats);
+        if (get_stats_health_pct(st) > 0.01f) {
+            if (apply_depot_action_to_entity(S2CP_RIVAL_BOUNTY_ACT_ID, players[i])) {
+                ++rewarded;
+            }
+        }
+    }
+    show_rival_hud_banner(&evt);
+    if (s2cp_net_is_multiplayer() && s2cp_net_is_host()) {
+        (void)s2cp_net_broadcast_rival_event(&evt);
+    }
+    s2cp_log(1, "Rival Squad eliminated: bounty 777001_1001_%u (+250 Credits) granted to %zu/%zu living players",
+             (unsigned)S2CP_RIVAL_BOUNTY_ACT_ID, rewarded, pcount);
+}
+
+static void drain_remote_rival_events(void) {
+    s2cp_rival_event_t batch[S2CP_PENDING_REMOTE_CAP];
+    size_t n = 0u;
+
+    EnterCriticalSection(&g_gp_cs);
+    if (g_pending_remote_rival_count > 0u) {
+        n = g_pending_remote_rival_count;
+        memcpy(batch, g_pending_remote_rivals, n * sizeof(s2cp_rival_event_t));
+        g_pending_remote_rival_count = 0u;
+    }
+    LeaveCriticalSection(&g_gp_cs);
+
+    if (n == 0u) return;
+    uint64_t now_ms = s2cp_now_ms();
+    for (size_t i = 0u; i < n; ++i) {
+        const s2cp_rival_event_t *re = &batch[i];
+        bool dup = false;
+        EnterCriticalSection(&g_gp_cs);
+        if (g_has_last_client_rival_evt &&
+            (now_ms >= g_last_client_rival_ms && (now_ms - g_last_client_rival_ms) < 10000ULL) &&
+            memcmp(&g_last_client_rival_evt, re, sizeof(*re)) == 0) {
+            dup = true;
+        } else {
+            g_last_client_rival_evt     = *re;
+            g_last_client_rival_ms      = now_ms;
+            g_has_last_client_rival_evt = true;
+        }
+        LeaveCriticalSection(&g_gp_cs);
+        if (!dup) {
+            show_rival_hud_banner(re);
+            s2cp_log(1, "Client processed remote Rival Squad event (kind=%u squad=%u seed=%u)",
+                     (unsigned)re->event_kind, (unsigned)re->squad_size, (unsigned)re->level_seed);
+        }
+    }
+}
+
+static void step_host_rival_squad_director(float step_dt, const s2cp_game_snapshot_t *snap) {
+    if (!snap || g_cfg.vanilla_balance || !g_cfg.enable_rival_squad) {
+        return;
+    }
+
+    /* Advance arming window if a squad was recently deployed. */
+    bool check_post_arm_clear = false;
+    bool arm_expired_empty    = false;
+    EnterCriticalSection(&g_gp_cs);
+    if (g_rival_active && g_rival_arm_window_sec > 0.0f) {
+        g_rival_arm_window_sec -= step_dt;
+        if (g_rival_arm_window_sec <= 0.0f) {
+            g_rival_arm_window_sec = 0.0f;
+            uint8_t armed_n = 0u;
+            uint8_t dead_n  = 0u;
+            for (uint8_t i = 0u; i < g_rival_squad_size && i < S2CP_RIVAL_MAX_SQUAD; ++i) {
+                if (g_rival_slots[i].armed) {
+                    ++armed_n;
+                    if (g_rival_slots[i].dead) ++dead_n;
+                }
+            }
+            if (armed_n == 0u) {
+                g_rival_active = false;
+                arm_expired_empty = true;
+            } else if (dead_n == armed_n) {
+                check_post_arm_clear = true;
+            }
+        }
+    }
+    LeaveCriticalSection(&g_gp_cs);
+
+    if (arm_expired_empty) {
+        s2cp_log(1, "Rival Squad arming window expired with 0 matched spawns; timer re-armed");
+    }
+    if (check_post_arm_clear) {
+        complete_rival_squad_elimination_host();
+        return;
+    }
+
+    /* Strict gating: ONLY when modifier 270 is active, not Quiet Sector, not cleared/suspended,
+     * past floor entry delay, with living hostiles on the floor, and no active Rival Squad alive. */
+    if (!is_rival_squad_mod_active() || is_quiet_sector_active() ||
+        g_floor_cleared || g_teleporter_triggered || snap->suspend_triggers) {
+        return;
+    }
+
+    float effective_entry_delay = (g_director.entry_delay_sec <= 0.0f)
+        ? 0.0f
+        : (snap->chaos_protocol_active
+               ? fmaxf(fminf(g_director.entry_delay_sec, 10.0f), g_director.entry_delay_sec * 0.6f)
+               : g_director.entry_delay_sec);
+    if (g_director.level_time_sec < effective_entry_delay) {
+        return;
+    }
+
+    /* Confirm living hostiles > 0 (poll at 1 Hz if EventDirector hasn't scanned recently). */
+    int32_t living_hostiles = g_last_living_hostiles;
+    g_rival_hostile_poll_sec += step_dt;
+    if (living_hostiles <= 0 || g_rival_hostile_poll_sec >= 1.0f) {
+        g_rival_hostile_poll_sec = 0.0f;
+        Il2CppObject *players[8];
+        size_t pcount = collect_players(players);
+        int32_t scanned = count_living_hostile_enemies(players, pcount);
+        if (scanned >= 0) {
+            living_hostiles = scanned;
+            g_last_living_hostiles = scanned;
+            if (scanned > 0) {
+                g_saw_hostile_enemy = true;
+            }
+        }
+    }
+    if (living_hostiles <= 0) {
+        return;
+    }
+
+    float effective_interval = snap->chaos_protocol_active
+        ? fmaxf(60.0f, g_cfg.rival_squad_interval_sec * 0.6f)
+        : g_cfg.rival_squad_interval_sec;
+
+    bool should_deploy = false;
+    EnterCriticalSection(&g_gp_cs);
+    if (!rival_squad_has_living_locked()) {
+        g_rival_timer_sec += step_dt;
+        if (g_rival_timer_sec >= effective_interval) {
+            g_rival_timer_sec = 0.0f;
+            should_deploy = true;
+        }
+    }
+    LeaveCriticalSection(&g_gp_cs);
+
+    if (!should_deploy) {
+        return;
+    }
+
+    Il2CppObject *players[8];
+    size_t pcount = collect_players(players);
+    Il2CppObject *primary = (pcount > 0u) ? players[0] : NULL;
+    if (snap->primary_target_entity_id != 0u && g_entity_mgr && g_mi_get_entity_by_id) {
+        int32_t peid = (int32_t)snap->primary_target_entity_id;
+        void *args[1] = { &peid };
+        bool ok = false;
+        Il2CppObject *found = s2cp_il2cpp_invoke_safe(g_mi_get_entity_by_id, g_entity_mgr, args, &ok);
+        if (ok && found && s2cp_is_readable_ptr(found, 32u)) {
+            primary = found;
+        }
+    }
+    if (!primary) {
+        return;
+    }
+
+    uint32_t raw_n = (snap->living_player_count > 0u)
+                         ? (uint32_t)snap->living_player_count
+                         : ((pcount > 0u) ? (uint32_t)pcount : 1u);
+    uint8_t squad_n = (raw_n < 1u) ? 1u : ((raw_n > S2CP_RIVAL_MAX_SQUAD) ? (uint8_t)S2CP_RIVAL_MAX_SQUAD : (uint8_t)raw_n);
+
+    /* Fisher-Yates partial shuffle over 0..7 so every Rival fighter has a distinct tactical role. */
+    uint8_t role_pool[S2CP_RIVAL_ROLE_COUNT];
+    for (uint8_t i = 0u; i < S2CP_RIVAL_ROLE_COUNT; ++i) {
+        role_pool[i] = i;
+    }
+    for (uint8_t i = 0u; i < squad_n; ++i) {
+        uint8_t j = (uint8_t)(i + (rival_rng_next_u64() % (uint64_t)(S2CP_RIVAL_ROLE_COUNT - i)));
+        uint8_t tmp = role_pool[i];
+        role_pool[i] = role_pool[j];
+        role_pool[j] = tmp;
+    }
+
+    s2cp_rival_event_t evt;
+    memset(&evt, 0, sizeof(evt));
+    evt.level_seed = g_level_seed;
+    evt.event_kind = (uint8_t)S2CP_RIVAL_EVENT_DEPLOYED;
+    evt.squad_size = squad_n;
+
+    EnterCriticalSection(&g_gp_cs);
+    memset(g_rival_slots, 0, sizeof(g_rival_slots));
+    g_rival_squad_size     = squad_n;
+    g_rival_active         = true;
+    g_rival_bounty_paid    = false;
+    g_rival_arm_window_sec = 8.0f;
+    if (g_recent_spawn_grace_sec < 12.0f) {
+        g_recent_spawn_grace_sec = 12.0f;
+    }
+    for (uint8_t i = 0u; i < squad_n; ++i) {
+        uint8_t pa  = (uint8_t)(rival_rng_next_u64() % S2CP_RIVAL_PERK_COUNT);
+        uint8_t pb  = (uint8_t)((pa + 1u + (rival_rng_next_u64() % (S2CP_RIVAL_PERK_COUNT - 1u))) % S2CP_RIVAL_PERK_COUNT);
+        uint8_t wpn = (uint8_t)(rival_rng_next_u64() % S2CP_RIVAL_WEAPON_COUNT);
+        g_rival_slots[i].role       = role_pool[i];
+        g_rival_slots[i].perk_a     = pa;
+        g_rival_slots[i].perk_b     = pb;
+        g_rival_slots[i].weapon_idx = wpn;
+        evt.roles[i] = role_pool[i];
+        evt.perks[i] = pa;
+    }
+    LeaveCriticalSection(&g_gp_cs);
+
+    uint8_t triggered = 0u;
+    for (uint8_t i = 0u; i < squad_n; ++i) {
+        uint32_t act_id = S2CP_RIVAL_TRIGGER_ACT_BASE + (uint32_t)evt.roles[i];
+        if (apply_depot_action_to_entity(act_id, primary)) {
+            ++triggered;
+        }
+    }
+
+    if (triggered == 0u) {
+        EnterCriticalSection(&g_gp_cs);
+        g_rival_active = false;
+        g_rival_arm_window_sec = 0.0f;
+        LeaveCriticalSection(&g_gp_cs);
+        s2cp_log(1, "WARN: Rival Squad deploy failed to trigger any 1011..1018 wave action");
+        return;
+    }
+
+    show_rival_hud_banner(&evt);
+    if (s2cp_net_is_multiplayer() && s2cp_net_is_host()) {
+        (void)s2cp_net_broadcast_rival_event(&evt);
+    }
+    s2cp_log(1, "Rival Squad deployed (size=%u/%u triggered=%u interval=%.1fs chaos=%d roles=%u,%u,%u,%u)",
+             (unsigned)squad_n, (unsigned)raw_n, (unsigned)triggered,
+             effective_interval, snap->chaos_protocol_active ? 1 : 0,
+             (unsigned)evt.roles[0], (unsigned)evt.roles[1],
+             (unsigned)evt.roles[2], (unsigned)evt.roles[3]);
 }
 
 /* ---------------- R5: Data Chest Skin Reuse (Buff/Stat Chest + Single-Trigger Mimic) ---------------- */
@@ -2165,7 +2586,23 @@ static void hk_set_seed(Il2CppObject *self, int32_t seed, const MethodInfo *mi) 
     g_last_event_seq             = 0u;
     g_pending_remote_count       = 0u;
     g_pending_remote_chest_count = 0u;
+    g_pending_remote_rival_count = 0u;
     g_floor_chests_count         = 0u;
+    g_rival_active               = false;
+    g_rival_bounty_paid          = false;
+    g_rival_arm_window_sec       = 0.0f;
+    g_rival_hostile_poll_sec     = 0.0f;
+    g_rival_squad_size           = 0u;
+    memset(g_rival_slots, 0, sizeof(g_rival_slots));
+    if (!is_next_floor) {
+        g_rival_timer_sec           = 0.0f;
+        g_has_last_client_rival_evt = false;
+        g_rival_rng_state = ((uint64_t)g_level_seed ^ 0x736263705249564Cull)
+                            + (s2cp_now_ms() * 0xD6E8FEB86659FD93ULL);
+        if (g_rival_rng_state == 0ULL) {
+            g_rival_rng_state = 0x736263705249564Cull;
+        }
+    }
     g_banner_head                = 0u;
     g_banner_count               = 0u;
     g_active_banner_active       = false;
@@ -2272,8 +2709,9 @@ static void hk_sim_update(Il2CppObject *self, float dt, const MethodInfo *mi) {
     ++g_sim_tick;
     float frame_dt = (isfinite(dt) && dt > 0.0f) ? dt : 0.0f;
 
-    /* Always drain remote R5 Chest/Mimic events on the main simulation thread. */
+    /* Always drain remote R5 Chest/Mimic and v1.5.0 Rival Squad events on the main simulation thread. */
     drain_remote_chest_events();
+    drain_remote_rival_events();
 
     if (!g_cfg.enable_event_director) {
         size_t dropped = 0u;
@@ -2402,6 +2840,9 @@ static void hk_sim_update(Il2CppObject *self, float dt, const MethodInfo *mi) {
             execute_native_event(&evt, is_mp, is_host);
         }
 
+        /* v1.5.0 Rival Squad Director (Modifier 270, 5-min continuous active-combat cadence). */
+        step_host_rival_squad_director(step_dt, &snap);
+
         /* Periodic N6 deterministic state checksum sync in co-op (every 5s) */
         if (is_mp && is_host && (now_ms - g_last_checksum_ms) >= 5000ULL) {
             g_last_checksum_ms = now_ms;
@@ -2421,13 +2862,45 @@ static void hk_roguelite_died(Il2CppObject *self, Il2CppObject *entity, const Me
     bool is_player = read_bool_at(entity, g_off_ent_is_player);
     bool is_boss   = read_bool_at(entity, g_off_ent_is_boss);
     if (!is_player) {
+        uint32_t dead_eid = (g_off_ent_id >= 0) ? (uint32_t)read_i32_at(entity, g_off_ent_id) : 0u;
+        uint64_t dead_key = (dead_eid != 0u)
+                                ? (uint64_t)dead_eid
+                                : (0x8000000000000000ULL | (uint64_t)(uintptr_t)entity);
+        bool rival_squad_wiped = false;
+
         EnterCriticalSection(&g_gp_cs);
         ++g_kill_count_total;
         g_kill_timestamps[g_kill_ts_head] = s2cp_now_ms();
         g_kill_ts_head = (g_kill_ts_head + 1u) % 64u;
         if (g_kill_ts_count < 64u) ++g_kill_ts_count;
         if (is_boss) g_boss_just_killed = true;
+
+        if (g_rival_active && !g_rival_bounty_paid) {
+            bool matched = false;
+            uint8_t armed_n = 0u;
+            uint8_t dead_n  = 0u;
+            for (uint8_t i = 0u; i < g_rival_squad_size && i < S2CP_RIVAL_MAX_SQUAD; ++i) {
+                if (g_rival_slots[i].armed && !g_rival_slots[i].dead &&
+                    ((dead_eid != 0u && g_rival_slots[i].eid == dead_eid) ||
+                     g_rival_slots[i].entity_key == dead_key)) {
+                    g_rival_slots[i].dead = true;
+                    matched = true;
+                }
+                if (g_rival_slots[i].armed) {
+                    ++armed_n;
+                    if (g_rival_slots[i].dead) ++dead_n;
+                }
+            }
+            if (matched && armed_n > 0u && dead_n == armed_n &&
+                (g_rival_arm_window_sec <= 0.0f || armed_n == g_rival_squad_size)) {
+                rival_squad_wiped = true;
+            }
+        }
         LeaveCriticalSection(&g_gp_cs);
+
+        if (rival_squad_wiped && (!s2cp_net_is_multiplayer() || s2cp_net_is_host())) {
+            complete_rival_squad_elimination_host();
+        }
     }
 }
 
@@ -3762,6 +4235,64 @@ static void maybe_apply_host_entity_balance(Il2CppObject *entity) {
                      hp_mult, sh_mult, dmg_mult, fr_mult, spd_mult, armor_add);
         }
     }
+
+    /* v1.5.0 Rival Squad: arm newly spawned rival fighters matching expected role sub_ids during arming window. */
+    if (has_sub_id && g_rival_active && g_rival_arm_window_sec > 0.0f) {
+        int matched_slot = -1;
+        uint8_t role_idx = 0u, perk_a = 0u, perk_b = 0u, wpn_idx = 0u, sq_sz = 0u;
+
+        EnterCriticalSection(&g_gp_cs);
+        if (g_rival_active && g_rival_arm_window_sec > 0.0f) {
+            bool already_slot = false;
+            for (uint8_t i = 0u; i < g_rival_squad_size && i < S2CP_RIVAL_MAX_SQUAD; ++i) {
+                if (g_rival_slots[i].armed &&
+                    ((eid != 0u && g_rival_slots[i].eid == eid) || g_rival_slots[i].entity_key == track_key)) {
+                    already_slot = true;
+                    break;
+                }
+            }
+            if (!already_slot) {
+                for (uint8_t i = 0u; i < g_rival_squad_size && i < S2CP_RIVAL_MAX_SQUAD; ++i) {
+                    uint8_t r = g_rival_slots[i].role;
+                    if (!g_rival_slots[i].armed && r < S2CP_RIVAL_ROLE_COUNT &&
+                        kRivalRoles[r].entity_sub_id == sub_id) {
+                        g_rival_slots[i].armed      = true;
+                        g_rival_slots[i].dead       = false;
+                        g_rival_slots[i].eid        = eid;
+                        g_rival_slots[i].entity_key = track_key;
+                        matched_slot = (int)i;
+                        role_idx     = r;
+                        perk_a       = g_rival_slots[i].perk_a;
+                        perk_b       = g_rival_slots[i].perk_b;
+                        wpn_idx      = g_rival_slots[i].weapon_idx;
+                        sq_sz        = g_rival_squad_size;
+                        break;
+                    }
+                }
+            }
+        }
+        LeaveCriticalSection(&g_gp_cs);
+
+        if (matched_slot >= 0) {
+            bool ok_a = apply_depot_action_to_entity(S2CP_RIVAL_PERK_ACT_BASE + (uint32_t)perk_a, entity);
+            bool ok_b = apply_depot_action_to_entity(S2CP_RIVAL_PERK_ACT_BASE + (uint32_t)perk_b, entity);
+            /* Equip 1 random cross-class weapon (1051..1058) on ALL 8/8 ranged humanoid roles. */
+            uint32_t wpn_act = S2CP_RIVAL_WEAPON_ACT_BASE + (uint32_t)(wpn_idx % S2CP_RIVAL_WEAPON_COUNT);
+            bool ok_w = apply_depot_action_to_entity(wpn_act, entity);
+
+            float old_cur_hp = 0.0f;
+            bool has_cur_hp = invoke_get_f32(g_mi_stats_get_cur_hp, stats, &old_cur_hp);
+            if (scale_mvp_stat(stats, g_mi_stats_get_max_hp, g_mi_stats_set_max_hp, 1.35f, 0.0f) &&
+                has_cur_hp && old_cur_hp > 0.0f) {
+                (void)invoke_set_f32(g_mi_stats_set_cur_hp, stats, old_cur_hp * 1.35f);
+            }
+
+            s2cp_log(1, "Rival Squad member armed (slot=%d/%u eid=%u role=%u sub_id=%d perks=%u[%d],%u[%d] wpn=%u[%d] hp=1.35x)",
+                     matched_slot + 1, (unsigned)sq_sz, (unsigned)eid, (unsigned)role_idx, (int)sub_id,
+                     (unsigned)perk_a, ok_a ? 1 : 0, (unsigned)perk_b, ok_b ? 1 : 0,
+                     (unsigned)wpn_act, ok_w ? 1 : 0);
+        }
+    }
 }
 
 static void hk_entity_activate(Il2CppObject *self, const MethodInfo *mi) {
@@ -4798,6 +5329,15 @@ void s2cp_gameplay_on_remote_chest_event(const s2cp_chest_event_t *evt) {
     }
     if (g_pending_remote_chest_count < S2CP_PENDING_REMOTE_CAP) {
         g_pending_remote_chests[g_pending_remote_chest_count++] = *evt;
+    }
+    LeaveCriticalSection(&g_gp_cs);
+}
+
+void s2cp_gameplay_on_remote_rival_event(const s2cp_rival_event_t *evt) {
+    if (!evt || !g_gp_cs_init) return;
+    EnterCriticalSection(&g_gp_cs);
+    if (g_pending_remote_rival_count < S2CP_PENDING_REMOTE_CAP) {
+        g_pending_remote_rivals[g_pending_remote_rival_count++] = *evt;
     }
     LeaveCriticalSection(&g_gp_cs);
 }

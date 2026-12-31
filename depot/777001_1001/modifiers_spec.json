@@ -12,8 +12,12 @@
       "name_loc_id": 301,
       "desc_loc_id": 302,
       "secdesc_loc_id": 303,
-      "player_action_ids": [211],
-      "hostile_action_ids": [212],
+      "player_action_ids": [
+        211
+      ],
+      "hostile_action_ids": [
+        212
+      ],
       "title_en": "Overclocked Arsenal",
       "title_ru": "Разогнанный арсенал"
     },
@@ -26,8 +30,12 @@
       "name_loc_id": 304,
       "desc_loc_id": 305,
       "secdesc_loc_id": 306,
-      "player_action_ids": [213],
-      "hostile_action_ids": [214],
+      "player_action_ids": [
+        213
+      ],
+      "hostile_action_ids": [
+        214
+      ],
       "title_en": "Hyper-Lethal Ballistics",
       "title_ru": "Сверхлетальная баллистика"
     },
@@ -35,13 +43,17 @@
       "id": 203,
       "slug": "chaos_protocol",
       "generated": false,
-      "multiplier": 0.40,
+      "multiplier": 0.4,
       "icon_0_0_id": 1715793369,
       "name_loc_id": 307,
       "desc_loc_id": 308,
       "secdesc_loc_id": 309,
-      "player_action_ids": [215],
-      "hostile_action_ids": [216],
+      "player_action_ids": [
+        215
+      ],
+      "hostile_action_ids": [
+        216
+      ],
       "title_en": "Chaos Protocol",
       "title_ru": "Протокол хаоса"
     },
@@ -54,8 +66,12 @@
       "name_loc_id": 310,
       "desc_loc_id": 311,
       "secdesc_loc_id": 312,
-      "player_action_ids": [217],
-      "hostile_action_ids": [218],
+      "player_action_ids": [
+        217
+      ],
+      "hostile_action_ids": [
+        218
+      ],
       "title_en": "Credits Economy",
       "title_ru": "Кредитная экономика"
     },
@@ -63,13 +79,17 @@
       "id": 205,
       "slug": "coop_buddy_shield",
       "generated": false,
-      "multiplier": 0.20,
+      "multiplier": 0.2,
       "icon_0_0_id": 1226415881,
       "name_loc_id": 313,
       "desc_loc_id": 314,
       "secdesc_loc_id": 315,
-      "player_action_ids": [219],
-      "hostile_action_ids": [220],
+      "player_action_ids": [
+        219
+      ],
+      "hostile_action_ids": [
+        220
+      ],
       "title_en": "Co-op Buddy Shield",
       "title_ru": "Щит напарника"
     },
@@ -77,13 +97,17 @@
       "id": 206,
       "slug": "armored_vanguard",
       "generated": false,
-      "multiplier": 0.30,
+      "multiplier": 0.3,
       "icon_0_0_id": 1725778923,
       "name_loc_id": 316,
       "desc_loc_id": 317,
       "secdesc_loc_id": 318,
-      "player_action_ids": [221],
-      "hostile_action_ids": [222],
+      "player_action_ids": [
+        221
+      ],
+      "hostile_action_ids": [
+        222
+      ],
       "title_en": "Armored Vanguard",
       "title_ru": "Бронированный авангард"
     },
@@ -91,12 +115,14 @@
       "id": 251,
       "slug": "hair_trigger_bolt",
       "generated": true,
-      "multiplier": 0.30,
+      "multiplier": 0.3,
       "icon_0_0_id": 2053696341,
       "name_loc_id": 651,
       "desc_loc_id": 652,
       "secdesc_loc_id": 653,
-      "player_action_ids": [501],
+      "player_action_ids": [
+        501
+      ],
       "hostile_action_ids": [],
       "title_en": "Hair-Trigger Bolt",
       "desc_en": "Higher jamming chance and slower eject. Failed active reload locks firing for 2s and drains shield. Perfect reload boosts damage and vents heat.",
@@ -123,12 +149,14 @@
       "id": 252,
       "slug": "redline_cooling",
       "generated": true,
-      "multiplier": 0.30,
+      "multiplier": 0.3,
       "icon_0_0_id": 184152513,
       "name_loc_id": 654,
       "desc_loc_id": 655,
       "secdesc_loc_id": 656,
-      "player_action_ids": [502],
+      "player_action_ids": [
+        502
+      ],
       "hostile_action_ids": [],
       "title_en": "Redline Cooling",
       "desc_en": "Weapons heat faster and cool slower, but high heat boosts fire rate and damage. Overheating damages your chassis and triggers a thermal blast.",
@@ -160,8 +188,12 @@
       "name_loc_id": 657,
       "desc_loc_id": 658,
       "secdesc_loc_id": 659,
-      "player_action_ids": [503],
-      "hostile_action_ids": [504],
+      "player_action_ids": [
+        503
+      ],
+      "hostile_action_ids": [
+        504
+      ],
       "title_en": "Ricochet Kickback",
       "desc_en": "Heavy recoil knockback pushes you back as you fire. High deflection ricochet chance on both sides, faster enemy shots, and bonus armor penetration.",
       "secdesc_en": "Heavy recoil pushback and frequent deflection ricochets.",
@@ -206,8 +238,12 @@
       "name_loc_id": 660,
       "desc_loc_id": 661,
       "secdesc_loc_id": 662,
-      "player_action_ids": [505],
-      "hostile_action_ids": [506],
+      "player_action_ids": [
+        505
+      ],
+      "hostile_action_ids": [
+        506
+      ],
       "title_en": "Dead Stop",
       "desc_en": "Standing still for 2s drains shield and increases damage taken. Staying mobile grants speed, dodge, and moving accuracy. Enemies spot you from afar.",
       "secdesc_en": "Standing still exposes you. Moving boosts evasion.",
@@ -252,8 +288,12 @@
       "name_loc_id": 663,
       "desc_loc_id": 664,
       "secdesc_loc_id": 665,
-      "player_action_ids": [507],
-      "hostile_action_ids": [508],
+      "player_action_ids": [
+        507
+      ],
+      "hostile_action_ids": [
+        508
+      ],
       "title_en": "Volatile Reactors",
       "desc_en": "Destroyed machines can detonate and enrage nearby allies for 5s. Weakpoint kills restore shield and vent weapon heat.",
       "secdesc_en": "Machines explode on death and enrage nearby units.",
@@ -293,13 +333,17 @@
       "id": 256,
       "slug": "squad_tether",
       "generated": true,
-      "multiplier": 0.30,
+      "multiplier": 0.3,
       "icon_0_0_id": 878998807,
       "name_loc_id": 666,
       "desc_loc_id": 667,
       "secdesc_loc_id": 668,
-      "player_action_ids": [509],
-      "hostile_action_ids": [510],
+      "player_action_ids": [
+        509
+      ],
+      "hostile_action_ids": [
+        510
+      ],
       "title_en": "Squad Tether",
       "desc_en": "Stay within 14m of an ally, or 10m of enemies solo, for bonus damage and reload speed. Breaking range raises damage taken and weakens shields. Tougher enemies.",
       "secdesc_en": "Hold tether range for buffs. Breaking range punishes.",
@@ -344,8 +388,12 @@
       "name_loc_id": 669,
       "desc_loc_id": 670,
       "secdesc_loc_id": 671,
-      "player_action_ids": [511],
-      "hostile_action_ids": [512],
+      "player_action_ids": [
+        511
+      ],
+      "hostile_action_ids": [
+        512
+      ],
       "title_en": "Blood Tax",
       "desc_en": "Normal Credit drops and healing are reduced. Weakpoint kills pay flat bonus Credits, while health hits deduct heavy Credits. Enemies hit harder with armor.",
       "secdesc_en": "Lower drops. Weakpoint Credit bounty, steep health-hit fee.",
@@ -385,13 +433,17 @@
       "id": 258,
       "slug": "siphon_protocol",
       "generated": true,
-      "multiplier": 0.40,
+      "multiplier": 0.4,
       "icon_0_0_id": 1977336495,
       "name_loc_id": 672,
       "desc_loc_id": 673,
       "secdesc_loc_id": 674,
-      "player_action_ids": [513],
-      "hostile_action_ids": [514],
+      "player_action_ids": [
+        513
+      ],
+      "hostile_action_ids": [
+        514
+      ],
       "title_en": "Siphon Protocol",
       "desc_en": "Healing and shield regen are heavily cut, and combat steadily drains shields. Kills restore health and shields and build speed. Enemies steal shields.",
       "secdesc_en": "Weak regen and combat drain. Kills sustain your squad.",
@@ -436,8 +488,12 @@
       "name_loc_id": 675,
       "desc_loc_id": 676,
       "secdesc_loc_id": 677,
-      "player_action_ids": [515],
-      "hostile_action_ids": [516],
+      "player_action_ids": [
+        515
+      ],
+      "hostile_action_ids": [
+        516
+      ],
       "title_en": "Live Ordnance",
       "desc_en": "Self and friendly explosions deal full lethal damage. Players gain weakpoint damage, armor penetration, and speed. Enemies hit harder but fear blasts too.",
       "secdesc_en": "Lethal friendly blasts. Bonus weakpoint and armor pen.",
@@ -482,7 +538,9 @@
       "name_loc_id": 678,
       "desc_loc_id": 679,
       "secdesc_loc_id": 680,
-      "player_action_ids": [517],
+      "player_action_ids": [
+        517
+      ],
       "hostile_action_ids": [],
       "title_en": "Tactical Scarcity",
       "desc_en": "Smaller magazines, scarce reserve ammo, and wasteful early ejects trigger an extra heat and jam penalty. Higher weapon and crit damage. Weakpoint kills chamber rounds.",
@@ -509,13 +567,17 @@
       "id": 261,
       "slug": "plating_protocol",
       "generated": true,
-      "multiplier": 0.30,
+      "multiplier": 0.3,
       "icon_0_0_id": 964929349,
       "name_loc_id": 761,
       "desc_loc_id": 762,
       "secdesc_loc_id": 763,
-      "player_action_ids": [518],
-      "hostile_action_ids": [519],
+      "player_action_ids": [
+        518
+      ],
+      "hostile_action_ids": [
+        519
+      ],
       "title_en": "Plating Protocol",
       "desc_en": "Lower max shield and shield regen, higher armor and max plating. Kills restore plating. Enemies have extra armor and shield penetration.",
       "secdesc_en": "Plating armor build. Kills replenish plating.",
@@ -560,8 +622,12 @@
       "name_loc_id": 764,
       "desc_loc_id": 765,
       "secdesc_loc_id": 766,
-      "player_action_ids": [520],
-      "hostile_action_ids": [521],
+      "player_action_ids": [
+        520
+      ],
+      "hostile_action_ids": [
+        521
+      ],
       "title_en": "Glass Capacitor",
       "desc_en": "Lower max health and slower shield regen start, but stronger abilities and items with faster cooldowns. Using class abilities vents heat and restores shield. Enemies hit faster.",
       "secdesc_en": "Fragile chassis, high ability and item power.",
@@ -601,13 +667,17 @@
       "id": 263,
       "slug": "flank_doctrine",
       "generated": true,
-      "multiplier": 0.30,
+      "multiplier": 0.3,
       "icon_0_0_id": 748538250,
       "name_loc_id": 767,
       "desc_loc_id": 768,
       "secdesc_loc_id": 769,
-      "player_action_ids": [522],
-      "hostile_action_ids": [523],
+      "player_action_ids": [
+        522
+      ],
+      "hostile_action_ids": [
+        523
+      ],
       "title_en": "Flank Doctrine",
       "desc_en": "Lower max health and higher damage taken, rewarded with faster movement plus strong backstab and weakpoint damage. Enemies move faster and spot from afar.",
       "secdesc_en": "Glass flanker build. Big backstab and weakpoint bonuses.",
@@ -647,13 +717,17 @@
       "id": 264,
       "slug": "kinetic_surge",
       "generated": true,
-      "multiplier": 0.30,
+      "multiplier": 0.3,
       "icon_0_0_id": 535613331,
       "name_loc_id": 770,
       "desc_loc_id": 771,
       "secdesc_loc_id": 772,
-      "player_action_ids": [524],
-      "hostile_action_ids": [525],
+      "player_action_ids": [
+        524
+      ],
+      "hostile_action_ids": [
+        525
+      ],
       "title_en": "Kinetic Surge",
       "desc_en": "Heavier recoil and wider spread, balanced by high extra shot chance, free ammo chance, and armor damage. Enemies are tougher and fire faster.",
       "secdesc_en": "Wild spray with extra shots, free ammo, and armor shred.",
@@ -698,8 +772,12 @@
       "name_loc_id": 773,
       "desc_loc_id": 774,
       "secdesc_loc_id": 775,
-      "player_action_ids": [526],
-      "hostile_action_ids": [527],
+      "player_action_ids": [
+        526
+      ],
+      "hostile_action_ids": [
+        527
+      ],
       "title_en": "Berserk Calibration",
       "desc_en": "Lower healing gain and max shield. Below half health, weapon damage, fire rate, and dodge surge. Enemies deal higher health damage.",
       "secdesc_en": "Low-HP frenzy. Reduced healing and max shield.",
@@ -744,8 +822,12 @@
       "name_loc_id": 776,
       "desc_loc_id": 777,
       "secdesc_loc_id": 778,
-      "player_action_ids": [528],
-      "hostile_action_ids": [529],
+      "player_action_ids": [
+        528
+      ],
+      "hostile_action_ids": [
+        529
+      ],
       "title_en": "Heavy Trigger",
       "desc_en": "Heavier movement slowdown while firing, slower reloads, and longer bursts, traded for heavy weapon, crit, and elite damage. Tougher armored enemies.",
       "secdesc_en": "Slow, heavy gunfire with high weapon and elite damage.",
@@ -785,13 +867,17 @@
       "id": 267,
       "slug": "bounty_protocol",
       "generated": true,
-      "multiplier": 0.30,
+      "multiplier": 0.3,
       "icon_0_0_id": 655074201,
       "name_loc_id": 779,
       "desc_loc_id": 780,
       "secdesc_loc_id": 781,
-      "player_action_ids": [530],
-      "hostile_action_ids": [531],
+      "player_action_ids": [
+        530
+      ],
+      "hostile_action_ids": [
+        531
+      ],
       "title_en": "Bounty Protocol",
       "desc_en": "Lower max shield and higher recoil, rewarded with stronger boss and elite damage, better loot find, and flat Credits on multikills. Tougher enemies.",
       "secdesc_en": "Bonus boss and elite damage plus multikill Credit bounties.",
@@ -831,13 +917,17 @@
       "id": 268,
       "slug": "shield_overload",
       "generated": true,
-      "multiplier": 0.40,
+      "multiplier": 0.4,
       "icon_0_0_id": 1804192923,
       "name_loc_id": 782,
       "desc_loc_id": 783,
       "secdesc_loc_id": 784,
-      "player_action_ids": [532],
-      "hostile_action_ids": [533],
+      "player_action_ids": [
+        532
+      ],
+      "hostile_action_ids": [
+        533
+      ],
       "title_en": "Shield Overload",
       "desc_en": "Higher max shield and regen with longer delay. When shield breaks, damage taken surges and speed drops. Enemies gain stronger shields and shield pierce.",
       "secdesc_en": "Oversized shields. Severe penalty when shield breaks.",
@@ -890,6 +980,26 @@
       "title_ru": "Спокойный сектор",
       "desc_ru": "Отключает события сектора на весь забег. Награды за сложность не меняются.",
       "secdesc_ru": "Отключает события сектора на весь забег.",
+      "player_actions": [],
+      "hostile_actions": []
+    },
+    {
+      "id": 270,
+      "slug": "rival_squad",
+      "generated": true,
+      "multiplier": 0.35,
+      "icon_0_0_id": 763435265,
+      "name_loc_id": 952,
+      "desc_loc_id": 953,
+      "secdesc_loc_id": 954,
+      "player_action_ids": [],
+      "hostile_action_ids": [],
+      "title_en": "Rival Squad",
+      "desc_en": "Every 5 minutes a rival hunting squad matching team size advances from the far edge with random combat modules. Clear the squad for 250 Credits each.",
+      "secdesc_en": "Every 5 minutes a geared rival squad hunts you. Bounty on wipe.",
+      "title_ru": "Вражеский отряд",
+      "desc_ru": "Каждые 5 минут с дальнего края карты наступает вражеский отряд по числу игроков со случайными модулями. За полную зачистку 250 кредитов каждому.",
+      "secdesc_ru": "Каждые 5 минут наступает отряд соперников с модулями. Награда за зачистку.",
       "player_actions": [],
       "hostile_actions": []
     }

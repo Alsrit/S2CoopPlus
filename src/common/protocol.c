@@ -13,6 +13,7 @@
 #define S2CP_PAYLOAD_STATE_CHECKSUM_LEN 24u
 #define S2CP_PAYLOAD_RESYNC_LEN         60u
 #define S2CP_PAYLOAD_CHEST_EVENT_LEN    16u
+#define S2CP_PAYLOAD_RIVAL_EVENT_LEN    14u
 
 uint32_t s2cp_fnv1a_32_init(void) {
     return S2CP_FNV1A_32_OFFSET;
@@ -107,6 +108,7 @@ static uint16_t s2cp_expected_payload_len(uint8_t msg_type) {
         case S2CP_MSG_STATE_CHECKSUM: return S2CP_PAYLOAD_STATE_CHECKSUM_LEN;
         case S2CP_MSG_RESYNC:         return S2CP_PAYLOAD_RESYNC_LEN;
         case S2CP_MSG_CHEST_EVENT:    return S2CP_PAYLOAD_CHEST_EVENT_LEN;
+        case S2CP_MSG_RIVAL_EVENT:    return S2CP_PAYLOAD_RIVAL_EVENT_LEN;
         default:                      return 0u;
     }
 }
@@ -224,6 +226,29 @@ s2cp_status_t s2cp_encode_frame(const s2cp_frame_t *frame,
             p[9] = ce->variant;
             s2cp_write_u16_le(p + 10, ce->flags);
             s2cp_write_u32_le(p + 12, ce->opener_entity_id);
+            break;
+        }
+        case S2CP_MSG_RIVAL_EVENT: {
+            const s2cp_rival_event_t *re = &frame->body.rival_event;
+            if (re->event_kind > (uint8_t)S2CP_RIVAL_EVENT_ELIMINATED ||
+                re->squad_size < 1u || re->squad_size > 4u) {
+                return S2CP_ERR_INVALID_ARG;
+            }
+            s2cp_write_u32_le(p + 0, re->level_seed);
+            p[4] = re->event_kind;
+            p[5] = re->squad_size;
+            for (uint32_t i = 0u; i < 4u; ++i) {
+                if (i < (uint32_t)re->squad_size) {
+                    if (re->roles[i] > 7u || re->perks[i] > 9u) {
+                        return S2CP_ERR_INVALID_ARG;
+                    }
+                    p[6u + i]  = re->roles[i];
+                    p[10u + i] = re->perks[i];
+                } else {
+                    p[6u + i]  = 0u;
+                    p[10u + i] = 0u;
+                }
+            }
             break;
         }
         default:
@@ -356,6 +381,29 @@ s2cp_status_t s2cp_decode_frame(const uint8_t *in_buf,
             ce->opener_entity_id = s2cp_read_u32_le(p + 12);
             if (ce->kind != 1u && ce->kind != 2u) {
                 return S2CP_ERR_BAD_LENGTH;
+            }
+            break;
+        }
+        case S2CP_MSG_RIVAL_EVENT: {
+            s2cp_rival_event_t *re = &out_frame->body.rival_event;
+            re->level_seed = s2cp_read_u32_le(p + 0);
+            re->event_kind = p[4];
+            re->squad_size = p[5];
+            if (re->event_kind > (uint8_t)S2CP_RIVAL_EVENT_ELIMINATED ||
+                re->squad_size < 1u || re->squad_size > 4u) {
+                return S2CP_ERR_BAD_LENGTH;
+            }
+            for (uint32_t i = 0u; i < 4u; ++i) {
+                if (i < (uint32_t)re->squad_size) {
+                    re->roles[i] = p[6u + i];
+                    re->perks[i] = p[10u + i];
+                    if (re->roles[i] > 7u || re->perks[i] > 9u) {
+                        return S2CP_ERR_BAD_LENGTH;
+                    }
+                } else {
+                    re->roles[i] = 0u;
+                    re->perks[i] = 0u;
+                }
             }
             break;
         }

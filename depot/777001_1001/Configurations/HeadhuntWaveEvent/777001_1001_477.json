@@ -1,0 +1,90 @@
+{
+  "$type": "FlowFire.Framework.AssetManagement.Depots.ConfigurationTypes.GameplayEvents.HeadhuntWaveEventConfiguration, Framework",
+  "DebugName": "S2CP Wave - Rival Assassin",
+  "ResourceID": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 777001,
+      "ID": 1001
+    },
+    "_idInDepot": 477
+  },
+  "ConfigState": 1,
+  "SpawnDistanceMin": 40.0,
+  "SpawnDistanceMax": 75.0,
+  "SpawnPositionMaxSnapDistance": 35.0,
+  "SpawnAmountScalingPerAdditionalPlayer": 0.0,
+  "PreviewEntityConfiguration": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 0,
+      "ID": 0
+    },
+    "_idInDepot": 2111434976
+  },
+  "EntitySpawningPreviewDuration": 2.5,
+  "StartDelay": 1.0,
+  "EntitiesFirstWave": [
+    {
+      "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+      "_depotID": {
+        "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+        "CreatorID": 0,
+        "ID": 0
+      },
+      "_idInDepot": 662923303
+    }
+  ],
+  "ActionsToSpawnOnEntitiesInFirstWave": [],
+  "EntityRanksFirstWave": [
+    0,
+    1,
+    1
+  ],
+  "ActionsToSpawnOnPlayersAfterFirstWave": [],
+  "WaitUntilFirstWaveDied": false,
+  "SkipWaitingWhenFirstWaveDied": true,
+  "DelaySecondWave": 0.0,
+  "EntitiesSecondWave": [],
+  "ActionsToSpawnOnEntitiesInSecondWave": [],
+  "EntityRanksSecondWave": null,
+  "ActionsToSpawnOnPlayersAfterSecondWave": [],
+  "WaitUntilSecondWaveDied": false,
+  "SkipWaitingWhenSecondWaveDied": true,
+  "DelayThirdWave": 0.0,
+  "EntitiesThirdWave": [],
+  "ActionsToSpawnOnEntitiesInThirdWave": [],
+  "EntityRanksThirdWave": null,
+  "ActionsToSpawnOnPlayersAfterThirdWave": [],
+  "WaitUntilThirdWaveDied": false,
+  "SkipWaitingWhenThirdWaveDied": true,
+  "DelayFourthWave": 0.0,
+  "EntitiesFourthWave": [],
+  "ActionsToSpawnOnEntitiesInFourthWave": [],
+  "EntityRanksFourthWave": null,
+  "ActionsToSpawnOnPlayersAfterFourthWave": [],
+  "WaitUntilFourthWaveDied": false,
+  "SkipWaitingWhenFourthWaveDied": true,
+  "DelayFifthWave": 0.0,
+  "EntitiesFifthWave": [],
+  "ActionsToSpawnOnEntitiesInFifthWave": [],
+  "EntityRanksFifthWave": null,
+  "ActionsToSpawnOnPlayersAfterFifthWave": [],
+  "WaitUntilFifthWaveDied": false,
+  "SkipWaitingWhenFifthWaveDied": true,
+  "Name": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 777001,
+      "ID": 1001
+    },
+    "_idInDepot": 967
+  },
+  "Description": null,
+  "SecondayDescription": null,
+  "Thumbnail": null,
+  "Categories": []
+}

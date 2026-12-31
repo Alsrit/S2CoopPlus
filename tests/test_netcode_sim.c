@@ -49,6 +49,8 @@ static void test_config_ini(void) {
     CHECK(fabsf(cfg.elite_power_scale - 1.0f) < 1e-5f, "default ElitePowerScale");
     CHECK(cfg.fix_shield_drone_plating == true, "default FixShieldDronePlating");
     CHECK(cfg.hud_banner_right == true, "default HudBannerPosition=right");
+    CHECK(cfg.enable_rival_squad == true, "default EnableRivalSquad");
+    CHECK(fabsf(cfg.rival_squad_interval_sec - 300.0f) < 1e-5f, "default RivalSquadIntervalSeconds");
 
     const char *sample_ini =
         "\xEF\xBB\xBF"
@@ -79,6 +81,8 @@ static void test_config_ini(void) {
         "ElitePowerScale = 1.75\r\n"
         "FixShieldDronePlating = false\r\n"
         "HudBannerPosition = top\r\n"
+        "EnableRivalSquad = 0\r\n"
+        "RivalSquadIntervalSeconds = 240.0\r\n"
         "LogLevel = 2\r\n";
 
     CHECK(s2cp_config_parse_string(&cfg, sample_ini, strlen(sample_ini)), "parse INI string");
@@ -107,6 +111,8 @@ static void test_config_ini(void) {
     CHECK(fabsf(cfg.elite_power_scale - 1.75f) < 1e-5f, "parsed ElitePowerScale");
     CHECK(cfg.fix_shield_drone_plating == false, "parsed FixShieldDronePlating=false");
     CHECK(cfg.hud_banner_right == false, "parsed HudBannerPosition=top");
+    CHECK(cfg.enable_rival_squad == false, "parsed EnableRivalSquad=0");
+    CHECK(fabsf(cfg.rival_squad_interval_sec - 240.0f) < 1e-5f, "parsed RivalSquadIntervalSeconds");
 
     const char *bad_ini =
         "NoMessageTimeoutSeconds = not_a_number\n"
@@ -125,7 +131,8 @@ static void test_config_ini(void) {
         "LoadingScreenSafetyTimeoutSeconds = 1.0\n"
         "UpgradeKitDropScale = -2.0\n"
         "ElitePowerScale = -1.5\n"
-        "HudBannerPosition = invalid_pos\n";
+        "HudBannerPosition = invalid_pos\n"
+        "RivalSquadIntervalSeconds = 15.0\n";
     CHECK(s2cp_config_parse_string(&cfg, bad_ini, strlen(bad_ini)), "parse low-clamped INI safely");
     CHECK(fabsf(cfg.no_message_timeout_sec - 15.0f) < 1e-5f, "invalid float keeps safe default");
     CHECK(fabsf(cfg.event_interval_sec - 10.0f) < 1e-5f, "EventIntervalSeconds clamped >= 10.0");
@@ -144,6 +151,7 @@ static void test_config_ini(void) {
     CHECK(fabsf(cfg.upgrade_kit_drop_scale - 0.0f) < 1e-5f, "UpgradeKitDropScale clamped >= 0.0");
     CHECK(fabsf(cfg.elite_power_scale - 0.0f) < 1e-5f, "ElitePowerScale clamped >= 0.0");
     CHECK(cfg.hud_banner_right == true, "invalid HudBannerPosition keeps default right");
+    CHECK(fabsf(cfg.rival_squad_interval_sec - 60.0f) < 1e-5f, "RivalSquadIntervalSeconds clamped >= 60.0");
 
     const char *invalid_interval_ini =
         "EventIntervalSeconds = nan_value\n"
@@ -169,7 +177,8 @@ static void test_config_ini(void) {
         "LoadingScreenSafetyTimeoutSeconds = 999.0\n"
         "UpgradeKitDropScale = 5.0\n"
         "ElitePowerScale = 12.0\n"
-        "HudBannerPosition = RIGHT\n";
+        "HudBannerPosition = RIGHT\n"
+        "RivalSquadIntervalSeconds = 9999.0\n";
     CHECK(s2cp_config_parse_string(&cfg, high_ini, strlen(high_ini)), "parse high-clamped INI safely");
     CHECK(fabsf(cfg.event_interval_sec - 600.0f) < 1e-5f, "EventIntervalSeconds clamped <= 600.0");
     CHECK(fabsf(cfg.chaos_event_interval_sec - 600.0f) < 1e-5f, "ChaosEventIntervalSeconds clamped <= 600.0");
@@ -185,6 +194,7 @@ static void test_config_ini(void) {
     CHECK(fabsf(cfg.upgrade_kit_drop_scale - 1.0f) < 1e-5f, "UpgradeKitDropScale clamped <= 1.0");
     CHECK(fabsf(cfg.elite_power_scale - 3.0f) < 1e-5f, "ElitePowerScale clamped <= 3.0");
     CHECK(cfg.hud_banner_right == true, "HudBannerPosition=RIGHT parsed as right");
+    CHECK(fabsf(cfg.rival_squad_interval_sec - 900.0f) < 1e-5f, "RivalSquadIntervalSeconds clamped <= 900.0");
 
     CHECK(s2cp_config_load_file(&cfg, "assets/S2CoopPlus.ini"), "load repo assets/S2CoopPlus.ini");
     CHECK(cfg.enable_event_director == true &&
@@ -198,7 +208,9 @@ static void test_config_ini(void) {
           fabsf(cfg.upgrade_kit_drop_scale - 0.25f) < 1e-5f &&
           fabsf(cfg.elite_power_scale - 1.0f) < 1e-5f &&
           cfg.fix_shield_drone_plating == true &&
-          cfg.hud_banner_right == true,
+          cfg.hud_banner_right == true &&
+          cfg.enable_rival_squad == true &&
+          fabsf(cfg.rival_squad_interval_sec - 300.0f) < 1e-5f,
           "assets/S2CoopPlus.ini matches defaults");
 }
 
@@ -680,6 +692,64 @@ static void test_dynamic_depot_tree_hash_and_wire_size(void) {
     evf.body.event_trigger.intensity_bps = 10000u;
     evf.body.event_trigger.tick = 1234u;
     evf.body.event_trigger.target_entity_id = 99u;
+
+    /* Verify S2CP_MSG_RIVAL_EVENT = 7 wire payload (14 bytes, frame = 30 bytes) roundtrip + bounds checks. */
+    {
+        uint8_t rbuf[S2CP_MAX_FRAME_SIZE];
+        size_t rlen = 0u;
+        s2cp_frame_t rf, rdec;
+        memset(&rf, 0, sizeof(rf));
+        rf.msg_type = S2CP_MSG_RIVAL_EVENT;
+        rf.body.rival_event.level_seed = 0x13579BDFu;
+        rf.body.rival_event.event_kind = S2CP_RIVAL_EVENT_DEPLOYED;
+        rf.body.rival_event.squad_size = 3u;
+        rf.body.rival_event.roles[0] = 0u;
+        rf.body.rival_event.roles[1] = 4u;
+        rf.body.rival_event.roles[2] = 7u;
+        rf.body.rival_event.perks[0] = 1u;
+        rf.body.rival_event.perks[1] = 5u;
+        rf.body.rival_event.perks[2] = 9u;
+        CHECK(s2cp_encode_frame(&rf, rbuf, sizeof(rbuf), &rlen) == S2CP_OK, "encode S2CP_MSG_RIVAL_EVENT");
+        CHECK(rlen == (size_t)S2CP_HEADER_SIZE + 14u + (size_t)S2CP_TRAILER_SIZE, "S2CP_MSG_RIVAL_EVENT wire size = 30B");
+        CHECK(s2cp_decode_frame(rbuf, rlen, &rdec) == S2CP_OK, "decode S2CP_MSG_RIVAL_EVENT");
+        CHECK(rdec.msg_type == S2CP_MSG_RIVAL_EVENT &&
+              rdec.body.rival_event.level_seed == 0x13579BDFu &&
+              rdec.body.rival_event.event_kind == S2CP_RIVAL_EVENT_DEPLOYED &&
+              rdec.body.rival_event.squad_size == 3u &&
+              rdec.body.rival_event.roles[0] == 0u &&
+              rdec.body.rival_event.roles[1] == 4u &&
+              rdec.body.rival_event.roles[2] == 7u &&
+              rdec.body.rival_event.roles[3] == 0u &&
+              rdec.body.rival_event.perks[0] == 1u &&
+              rdec.body.rival_event.perks[1] == 5u &&
+              rdec.body.rival_event.perks[2] == 9u &&
+              rdec.body.rival_event.perks[3] == 0u,
+              "S2CP_MSG_RIVAL_EVENT roundtrip exact match");
+
+        /* Eliminated event_kind = 1 */
+        rf.body.rival_event.event_kind = S2CP_RIVAL_EVENT_ELIMINATED;
+        CHECK(s2cp_encode_frame(&rf, rbuf, sizeof(rbuf), &rlen) == S2CP_OK &&
+              s2cp_decode_frame(rbuf, rlen, &rdec) == S2CP_OK &&
+              rdec.body.rival_event.event_kind == S2CP_RIVAL_EVENT_ELIMINATED,
+              "S2CP_MSG_RIVAL_EVENT ELIMINATED roundtrip");
+
+        /* Reject out-of-range fields */
+        rf.body.rival_event.squad_size = 5u;
+        CHECK(s2cp_encode_frame(&rf, rbuf, sizeof(rbuf), &rlen) == S2CP_ERR_INVALID_ARG,
+              "reject rival squad_size > 4");
+        rf.body.rival_event.squad_size = 1u;
+        rf.body.rival_event.roles[0] = 8u;
+        CHECK(s2cp_encode_frame(&rf, rbuf, sizeof(rbuf), &rlen) == S2CP_ERR_INVALID_ARG,
+              "reject rival role > 7");
+        rf.body.rival_event.roles[0] = 0u;
+        rf.body.rival_event.perks[0] = 10u;
+        CHECK(s2cp_encode_frame(&rf, rbuf, sizeof(rbuf), &rlen) == S2CP_ERR_INVALID_ARG,
+              "reject rival perk > 9");
+        rf.body.rival_event.perks[0] = 0u;
+        rf.body.rival_event.event_kind = 2u;
+        CHECK(s2cp_encode_frame(&rf, rbuf, sizeof(rbuf), &rlen) == S2CP_ERR_INVALID_ARG,
+              "reject rival event_kind > 1");
+    }
     evf.body.event_trigger.param = 42u;
     evf.body.event_trigger.rng_seed = 0x1122334455667788ULL;
     uint8_t wire[S2CP_MAX_FRAME_SIZE];
