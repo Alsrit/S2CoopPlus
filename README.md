@@ -61,3 +61,7 @@ powershell -ExecutionPolicy Bypass -File .\uninstall_windows.ps1
 - `packaging/windows/` — скрипты установки/удаления и памятка для Windows Steam.
 - `scripts/` — сборка, тесты, установка/откат Linux и тихая headless-проверка через `Xvfb`.
 - `tests/` — модульные, схемные, статический аудит и Wine x64 тесты.
+
+## Разработчики
+- **Alsrit** ([@Alsrit](https://github.com/Alsrit)) — автор идеи, тестирование, постановка задач и координация.
+- **Antigravity** (Google DeepMind) — разработка архитектуры, анализ IL2CPP, исправления netcode, система событий, локализация, тесты и сборка.
