@@ -1,0 +1,127 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v1.4.0; defaults to git tag on HEAD)'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Reproducible Release & Provenance Attestation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Resolve and validate release tag
+        id: resolve_tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${INPUT_TAG}" ]]; then
+            RELEASE_TAG="${INPUT_TAG}"
+          elif [[ "${REF_TYPE}" == "tag" ]]; then
+            RELEASE_TAG="${REF_NAME}"
+          else
+            RELEASE_TAG="$(git describe --tags --exact-match HEAD 2>/dev/null || true)"
+          fi
+
+          if [[ -z "${RELEASE_TAG}" ]]; then
+            echo "ERROR: No release tag specified and HEAD has no exact tag." >&2
+            exit 1
+          fi
+          if [[ ! "${RELEASE_TAG}" =~ ^v[0-9A-Za-z._-]+$ ]]; then
+            echo "ERROR: Invalid release tag format: ${RELEASE_TAG}" >&2
+            exit 1
+          fi
+          if ! git rev-parse -q --verify "refs/tags/${RELEASE_TAG}" >/dev/null; then
+            echo "ERROR: Tag does not exist in repository: ${RELEASE_TAG}" >&2
+            exit 1
+          fi
+
+          echo "Resolved release tag: ${RELEASE_TAG}"
+          printf 'tag=%s\n' "${RELEASE_TAG}" >> "${GITHUB_OUTPUT}"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install build dependencies
+        run: |
+          set -euo pipefail
+          if ! command -v gcc >/dev/null 2>&1 || ! command -v zip >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends gcc zip
+          fi
+          python3 -m pip install --disable-pip-version-check ziglang
+
+      - name: Build host tests, Win64 DLLs, archives, and SHA256SUMS
+        run: bash scripts/build.sh
+
+      - name: Run CI test suite (C17, Depot, Non-AI, Text/Parity, PE Imports)
+        env:
+          S2CP_SKIP_WINE: '1'
+          SYNTHETIK2_GAME_DIR: /nonexistent
+          SYNTHETIK2_APPDATA_DIR: /nonexistent
+        run: bash scripts/run_tests.sh
+
+      - name: Verify and print SHA256SUMS.txt
+        run: |
+          set -euo pipefail
+          test -s dist/SHA256SUMS.txt
+          cat dist/SHA256SUMS.txt
+
+      - name: Generate Build Provenance Attestations
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/S2CoopPlus-Win64.zip
+            dist/S2CoopPlus-Linux.tar.gz
+            dist/SHA256SUMS.txt
+            build/win64/version.dll
+            build/win64/S2CoopPlus.dll
+
+      - name: Publish GitHub Release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.resolve_tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" \
+              dist/S2CoopPlus-Win64.zip \
+              dist/S2CoopPlus-Linux.tar.gz \
+              dist/SHA256SUMS.txt \
+              --clobber
+          else
+            gh release create "${RELEASE_TAG}" \
+              dist/S2CoopPlus-Win64.zip \
+              dist/S2CoopPlus-Linux.tar.gz \
+              dist/SHA256SUMS.txt \
+              --title "S2CoopPlus ${RELEASE_TAG}" \
+              --generate-notes
+          fi

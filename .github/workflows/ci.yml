@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-and-test:
+    name: Build & Test (Ubuntu x64 -> Win64 PE)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install build dependencies
+        run: |
+          set -euo pipefail
+          if ! command -v gcc >/dev/null 2>&1 || ! command -v zip >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends gcc zip
+          fi
+          python3 -m pip install --disable-pip-version-check ziglang
+
+      - name: Build host tests, Win64 DLLs, archives, and SHA256SUMS
+        run: bash scripts/build.sh
+
+      - name: Run CI test suite (C17, Depot, Non-AI, Text/Parity, PE Imports)
+        env:
+          S2CP_SKIP_WINE: '1'
+          SYNTHETIK2_GAME_DIR: /nonexistent
+          SYNTHETIK2_APPDATA_DIR: /nonexistent
+        run: bash scripts/run_tests.sh
+
+      - name: Verify and print SHA256SUMS.txt
+        run: |
+          set -euo pipefail
+          test -s dist/SHA256SUMS.txt
+          cat dist/SHA256SUMS.txt
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: S2CoopPlus-dist
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            dist/S2CoopPlus-Win64.zip
+            dist/S2CoopPlus-Linux.tar.gz
+            dist/SHA256SUMS.txt

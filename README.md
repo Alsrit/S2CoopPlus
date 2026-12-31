@@ -1,5 +1,7 @@
 # S2CoopPlus — Netcode Fixes, Crossplay Parity & Sector Events for Synthetik 2
 
+[![CI](https://github.com/Alsrit/S2CoopPlus/actions/workflows/ci.yml/badge.svg)](https://github.com/Alsrit/S2CoopPlus/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 **English** | [Русский](README.ru.md)
 
 **S2CoopPlus v1.4.0** is a runtime and Depot mod for **Synthetik 2** (Steam, Linux Proton <-> Windows Steam crossplay) that fixes co-op disconnects and desyncs without modifying `Synthetik2.exe` or `GameAssembly.dll` on disk, adds post-disconnect rejoin support, **25 difficulty modifiers** (with up to **6 active lobby slots** instead of 3), **30 data-driven local sector events**, and full integration into the in-game **Compendium**.
@@ -82,6 +84,12 @@ To pack a ready-to-share diagnostic archive (`S2CoopPlus.log`, `S2CoopPlus-prev.
 
 Attach the generated archive when opening a [GitHub Issue](https://github.com/Alsrit/S2CoopPlus/issues/new/choose) (for co-op issues, include both Host and Client archives when possible).
 
+## Security & Transparency
+- **100% Open Source & Reproducible Builds**: All C17, Python, and Depot JSON source is licensed under [MIT](LICENSE) and can be rebuilt from source in one command (`bash scripts/build.sh`).
+- **Minimal PE Imports (Zero Network/Shell/Registry/Crypto APIs)**: Both `version.dll` and `S2CoopPlus.dll` import only `KERNEL32.dll` and standard Windows UCRT (`api-ms-win-crt-*`), enforced automatically on every build by `tests/test_security_imports.py`.
+- **Verifiable Releases**: GitHub Actions publishes `SHA256SUMS.txt` and cryptographic **GitHub Build Provenance Attestations** (`gh attestation verify S2CoopPlus-Win64.zip --repo Alsrit/S2CoopPlus`), and you can also inspect any release archive on VirusTotal.
+- **Zero Disk Modification & SmartScreen Note**: `Synthetik2.exe` and `GameAssembly.dll` are never modified on disk. Like BepInEx or MelonLoader, `version.dll` proxy loading and in-process `VirtualProtect` hooks in unsigned community DLLs can occasionally trigger Windows SmartScreen or heuristic AV notices; full technical verification instructions are documented in [`SECURITY.md`](SECURITY.md).
+
 ## Project Structure
 - `src/common/` — portable C17 code (`S2CP` `0xF9` protocol, netcode policies, INI parser, built-in `s2cp_json` parser, `SplitMix64` data-driven event and chest directors).
 - `src/native/` — `version.dll` proxy, `hook_x64` decoder/trampoline, IL2CPP bridge, netcode and gameplay hooks.
@@ -89,7 +97,7 @@ Attach the generated archive when opening a [GitHub Issue](https://github.com/Al
 - `tools/` & `scripts/` — content generators (`tools/build_events.py`, `scripts/gen_modifiers.py`), build, test, Linux install/uninstall, log collection (`scripts/collect_logs_linux.sh`), and headless `Xvfb` verification scripts.
 - `assets/S2CoopPlus.ini` — configurable timeouts, minimap lock, event intervals/entry delay, mimic chest chance, and log verbosity.
 - `packaging/windows/` — Windows Steam install/uninstall scripts, log collector (`collect_logs_windows.ps1` / `.bat`), and guide.
-- `tests/` — unit, schema, static audit, 4-way SHA-256 parity, and Wine x64 tests.
+- `tests/` — unit, schema, static audit, PE import security (`test_security_imports.py`), 4-way SHA-256 parity, and Wine x64 tests.
 
 ## Developers
 - **Alsrit** ([@Alsrit](https://github.com/Alsrit)) — concept, testing, requirements, and project coordination.

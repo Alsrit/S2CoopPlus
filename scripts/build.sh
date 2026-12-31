@@ -41,8 +41,18 @@ echo "[build] Compiling host Linux test binaries with ${HOST_CC}..."
     "${COMMON_SRCS[@]}" tests/test_event_director.c \
     -lm -o "${HOST_OUT}/test_event_director"
 
-echo "[build] Compiling Windows PE64 DLLs via ziglang cc (x86_64-windows-gnu)..."
-ZIG_CC=(uv run --offline --with ziglang python -m ziglang cc -target x86_64-windows-gnu)
+echo "[build] Compiling Windows PE64 DLLs via zig cc (x86_64-windows-gnu)..."
+if command -v zig >/dev/null 2>&1; then
+    ZIG_CC=(zig cc -target x86_64-windows-gnu)
+elif python3 -c "import ziglang" >/dev/null 2>&1; then
+    ZIG_CC=(python3 -m ziglang cc -target x86_64-windows-gnu)
+elif command -v uv >/dev/null 2>&1; then
+    ZIG_CC=(uv run --offline --with ziglang python -m ziglang cc -target x86_64-windows-gnu)
+else
+    echo "ERROR: Neither 'zig', 'python3 -m ziglang', nor 'uv' (with ziglang) found." >&2
+    echo "       Install via: pip install ziglang" >&2
+    exit 1
+fi
 
 "${ZIG_CC[@]}" "${CFLAGS_COMMON[@]}" -shared \
     src/native/version_proxy.c \
@@ -106,7 +116,31 @@ fi
 rm -f "${DIST_OUT}/S2CoopPlus-Linux.tar.gz"
 tar -czf "${DIST_OUT}/S2CoopPlus-Linux.tar.gz" -C "${LIN_STAGE}" .
 
+echo "[build] Generating dist/SHA256SUMS.txt..."
+python3 - "${DIST_OUT}" "${WIN64_OUT}" <<'PYEOF'
+import hashlib
+import sys
+from pathlib import Path
+
+dist_out = Path(sys.argv[1])
+win64_out = Path(sys.argv[2])
+
+entries = [
+    ("S2CoopPlus-Win64.zip", dist_out / "S2CoopPlus-Win64.zip"),
+    ("S2CoopPlus-Linux.tar.gz", dist_out / "S2CoopPlus-Linux.tar.gz"),
+    ("game/version.dll", win64_out / "version.dll"),
+    ("game/S2CoopPlus.dll", win64_out / "S2CoopPlus.dll"),
+]
+
+lines = []
+for label, path in entries:
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    lines.append(f"{digest}  {label}\n")
+
+(dist_out / "SHA256SUMS.txt").write_text("".join(lines), encoding="utf-8")
+PYEOF
+
 echo "[build] Done:"
 ls -lh "${HOST_OUT}/test_netcode_sim" "${HOST_OUT}/test_event_director" \
        "${WIN64_OUT}/version.dll" "${WIN64_OUT}/S2CoopPlus.dll" "${WIN64_OUT}/S2CoopPlus.ini" \
-       "${DIST_OUT}/S2CoopPlus-Win64.zip" "${DIST_OUT}/S2CoopPlus-Linux.tar.gz"
+       "${DIST_OUT}/S2CoopPlus-Win64.zip" "${DIST_OUT}/S2CoopPlus-Linux.tar.gz" "${DIST_OUT}/SHA256SUMS.txt"

@@ -1,5 +1,7 @@
 # S2CoopPlus — Исправление сетевого кода, кроссплей и события сектора для Synthetik 2
 
+[![CI](https://github.com/Alsrit/S2CoopPlus/actions/workflows/ci.yml/badge.svg)](https://github.com/Alsrit/S2CoopPlus/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 [English](README.md) | **Русский**
 
 Модификация **S2CoopPlus v1.4.0** для **Synthetik 2** (Steam, кроссплей Linux Proton <-> Windows Steam), исправляющая сетевые вылеты и рассинхроны без модификации `Synthetik2.exe` / `GameAssembly.dll` на диске, добавляющая поддержку переподключения после дисконнекта, **25 модификаторов сложности** (до **6 слотов** в лобби вместо 3), **30 событий сектора** на data-driven локальной логике и интеграцию во внутриигровую энциклопедию «БАЗА ДАННЫХ» (Compendium).
@@ -82,6 +84,12 @@ bash scripts/uninstall_linux.sh
 
 Приложите полученный архив при создании [GitHub Issue](https://github.com/Alsrit/S2CoopPlus/issues/new/choose) (при проблемах в кооперативе желательно прикрепить архивы и хоста, и клиента).
 
+## Безопасность и прозрачность
+- **Полностью открытый исходный код и воспроизводимые сборки**: весь код на C17, Python и JSON распространяется под лицензией [MIT](LICENSE) и собирается из исходников одной командой (`bash scripts/build.sh`).
+- **Минимальная таблица импорта PE (ноль сетевых, shell-, реестровых и крипто-API)**: `version.dll` и `S2CoopPlus.dll` импортируют только `KERNEL32.dll` и стандартный Windows UCRT (`api-ms-win-crt-*`), что автоматически проверяется при каждой сборке тестом `tests/test_security_imports.py`.
+- **Проверяемые релизы**: GitHub Actions публикует `SHA256SUMS.txt` и криптографические аттестации **GitHub Build Provenance Attestations** (`gh attestation verify S2CoopPlus-Win64.zip --repo Alsrit/S2CoopPlus`); любой релизный архив также можно проверить на VirusTotal.
+- **Без правки файлов игры и заметка про SmartScreen**: `Synthetik2.exe` и `GameAssembly.dll` на диске не изменяются. Как и у BepInEx или MelonLoader, прокси-загрузка `version.dll` и внутрипроцессный `VirtualProtect` в неподписанных DLL сообщества иногда вызывают предупреждения SmartScreen или эвристики антивируса; подробная инструкция по независимой проверке приведена в [`SECURITY.md`](SECURITY.md).
+
 ## Структура проекта
 - `src/common/` — переносимый C17 код (`S2CP` протокол `0xF9`, политика netcode, INI-парсер, встроенный JSON-парсер `s2cp_json`, `SplitMix64` data-driven директора событий и сундуков).
 - `src/native/` — `version.dll` прокси, `hook_x64` декодер/трамплин, IL2CPP-мост, сетевые и геймплейные хуки.
@@ -89,7 +97,7 @@ bash scripts/uninstall_linux.sh
 - `tools/` и `scripts/` — генераторы контента (`tools/build_events.py`, `scripts/gen_modifiers.py`), сборка, тесты, установка/откат Linux, сбор логов (`scripts/collect_logs_linux.sh`) и тихая headless-проверка через `Xvfb`.
 - `assets/S2CoopPlus.ini` — настройки таймаутов, миникарты, задержки и интервалов событий, шанса сундука-мимика и уровня логирования.
 - `packaging/windows/` — скрипты установки/удаления, сборщик логов (`collect_logs_windows.ps1` / `.bat`) и памятка для Windows Steam.
-- `tests/` — модульные, схемные, статический аудит, SHA-256 паритет и Wine x64 тесты.
+- `tests/` — модульные, схемные, статический аудит, проверка PE-импортов (`test_security_imports.py`), SHA-256 паритет и Wine x64 тесты.
 
 ## Разработчики
 - **Alsrit** ([@Alsrit](https://github.com/Alsrit)) — автор идеи, тестирование, постановка задач и координация.
