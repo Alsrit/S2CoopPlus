@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Event description",
   "LanguagesValues": [
-    "EMP surge drains shields, stalls modules, and deploys a patrol.",
+    "EMP surge drains shields, stalls modules, and draws a patrol.",
     null,
     null,
-    "ЭМИ-импульс снимает щит, замедляет модули и вызывает патруль.",
+    "ЭМИ-импульс снимает щит, замедляет модули и наводит патруль.",
     null,
     null,
     null,

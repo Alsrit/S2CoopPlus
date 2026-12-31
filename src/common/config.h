@@ -25,6 +25,8 @@ typedef struct s2cp_config {
     float    chaos_event_interval_sec;
     bool     unlock_all_modifiers_in_lobby;
     float    chaos_scale;
+    float    event_entry_delay_sec;
+    uint32_t mimic_chest_chance_pct;
     int32_t  log_level;
     /* R6/R7 Netcode hardening & reconnect/rejoin fields */
     uint32_t reliable_resend_min_ms;

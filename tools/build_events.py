@@ -382,6 +382,7 @@ def make_action(
     icon_id: int = 1715793369,
     remove_on_death: bool = True,
     compendium_category_ids: list = None,
+    unique_pipeline: bool = True,
 ) -> dict:
     categories = [depot_ref(1911625277)] if is_debuff else []
     for cid in (compendium_category_ids or []):
@@ -421,7 +422,7 @@ def make_action(
         "IgnoreAnyPathActivationUIEffects": False,
         "HideInActionBar": True,
         "ShowPopupOnGranted": False,
-        "UniquePipeline": True,
+        "UniquePipeline": unique_pipeline,
         "ShowTooltipOnGranted": False,
         "HideInMainMenu": True,
         "RemoveResultsOnEntityDeath": remove_on_death,
@@ -472,6 +473,8 @@ def make_headhunt_wave(
     delay_second: float = 0.0,
     actions_after_second_wave: list = None,
     wait_second: bool = False,
+    preview_dur: float = 2.5,
+    start_delay: float = 1.5,
 ) -> dict:
     has_w2 = bool(second_wave_entities)
     return {
@@ -484,8 +487,8 @@ def make_headhunt_wave(
         "SpawnPositionMaxSnapDistance": 25.0,
         "SpawnAmountScalingPerAdditionalPlayer": 0.5,
         "PreviewEntityConfiguration": depot_ref(2111434976),
-        "EntitySpawningPreviewDuration": 2.5,
-        "StartDelay": 1.5,
+        "EntitySpawningPreviewDuration": float(preview_dur),
+        "StartDelay": float(start_delay),
         "EntitiesFirstWave": [depot_ref(eid) for eid in first_wave_entities],
         "ActionsToSpawnOnEntitiesInFirstWave": [mod_ref(aid) for aid in (actions_on_first_wave_entities or [])],
         "EntityRanksFirstWave": [0, 1, 1],
@@ -571,9 +574,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 321,
             "loc_desc_subid": 322,
             "title_en": "CHAMBER OVERPRESSURE",
-            "desc_en": "Fire-rate spikes. Heat, recoil, and jam risk increased.",
+            "desc_en": "Fire rate surges. Heat, recoil, and jam risk rise.",
             "title_ru": "ИЗБЫТОЧНОЕ ДАВЛЕНИЕ",
-            "desc_ru": "Скорострельность выше. Растут нагрев, отдача и риск заклинивания.",
+            "desc_ru": "Темп стрельбы выше. Оружие быстрее греется, сильнее бьёт и чаще клинит.",
             "base_cooldown_sec": 42.0,
             "priority": 5,
             "trigger": {
@@ -597,7 +600,7 @@ EVENTS_REGISTRY = {
             "title_en": "HUNTER SQUAD",
             "desc_en": "Legion kill-team deployed to your sector.",
             "title_ru": "ОТРЯД ЗАЧИСТКИ",
-            "desc_ru": "Карательный отряд Легиона высажен в секторе.",
+            "desc_ru": "В сектор высажен карательный отряд Легиона.",
             "base_cooldown_sec": 75.0,
             "priority": 5,
             "trigger": {
@@ -626,9 +629,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 325,
             "loc_desc_subid": 326,
             "title_en": "ORBITAL LOCK",
-            "desc_en": "Hostile orbital beam tracking your position.",
+            "desc_en": "Orbital beam locked onto your coordinates. Keep moving.",
             "title_ru": "ОРБИТАЛЬНЫЙ ЗАХВАТ",
-            "desc_ru": "Вражеский орбитальный луч наведён на вашу позицию.",
+            "desc_ru": "Орбитальный удар наведён на ваш квадрат. Смените позицию.",
             "base_cooldown_sec": 75.0,
             "priority": 5,
             "trigger": {
@@ -655,7 +658,7 @@ EVENTS_REGISTRY = {
             "title_en": "THERMAL RUPTURE",
             "desc_en": "Overheated weapon vents into armor and shield.",
             "title_ru": "ТЕРМИЧЕСКИЙ ПРОБОЙ",
-            "desc_ru": "Перегрев оружия бьёт по броне и сбрасывает щит.",
+            "desc_ru": "Перегрев оружия пробивает броню и срывает щит.",
             "base_cooldown_sec": 28.0,
             "priority": 6,
             "trigger": {
@@ -677,9 +680,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 329,
             "loc_desc_subid": 330,
             "title_en": "SHIELD INTERFERENCE",
-            "desc_en": "Close allies disrupt shields and armor while boosting weapon damage.",
+            "desc_en": "Close allies weaken shields and armor while boosting damage.",
             "title_ru": "ПОМЕХИ ЩИТАМ",
-            "desc_ru": "При сближении отряда щит и броня слабеют, но урон оружия растёт.",
+            "desc_ru": "Рядом с напарником слабеют щит и броня, но растёт урон.",
             "base_cooldown_sec": 45.0,
             "priority": 5,
             "trigger": {
@@ -702,9 +705,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 331,
             "loc_desc_subid": 332,
             "title_en": "CHASSIS BREACH",
-            "desc_en": "Low integrity detected. Hunters inbound, shield regen disrupted.",
+            "desc_en": "Low integrity detected. Hunters inbound, shield regen cut.",
             "title_ru": "ПРОБОЙ КОРПУСА",
-            "desc_ru": "Критическое повреждение. Высланы охотники, восстановление щита снижено.",
+            "desc_ru": "Корпус повреждён. Охотники на подходе, регенерация щита снижена.",
             "base_cooldown_sec": 55.0,
             "priority": 7,
             "trigger": {
@@ -726,9 +729,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 333,
             "loc_desc_subid": 334,
             "title_en": "RIGGED DROP",
-            "desc_en": "Sabotaged cache drains shield and arms mines. Credits recovered.",
+            "desc_en": "Booby-trapped crate strips shield and arms mines. Credits looted.",
             "title_ru": "ЗАМИНИРОВАННЫЙ СБРОС",
-            "desc_ru": "Груз с ловушкой: щит снят, вокруг мины. Получены кредиты.",
+            "desc_ru": "Контейнер заминирован: щит сорван, периметр в минах. Кредиты изъяты.",
             "base_cooldown_sec": 40.0,
             "priority": 6,
             "trigger": {
@@ -751,9 +754,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 335,
             "loc_desc_subid": 336,
             "title_en": "GRID BLACKOUT",
-            "desc_en": "EMP surge drains shields, stalls modules, and deploys a patrol.",
+            "desc_en": "EMP surge drains shields, stalls modules, and draws a patrol.",
             "title_ru": "СБОЙ ЭНЕРГОСЕТИ",
-            "desc_ru": "ЭМИ-импульс снимает щит, замедляет модули и вызывает патруль.",
+            "desc_ru": "ЭМИ-импульс снимает щит, замедляет модули и наводит патруль.",
             "base_cooldown_sec": 80.0,
             "priority": 5,
             "trigger": {
@@ -780,7 +783,7 @@ EVENTS_REGISTRY = {
             "title_en": "ACIDIC FALLOUT",
             "desc_en": "Corrosive mist strips armor and slows movement.",
             "title_ru": "КОРРОЗИЙНЫЙ ВЫБРОС",
-            "desc_ru": "Кислотный туман разъедает броню и замедляет передвижение.",
+            "desc_ru": "Едкий туман разъедает броню и снижает скорость.",
             "base_cooldown_sec": 50.0,
             "priority": 5,
             "trigger": {
@@ -805,9 +808,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 339,
             "loc_desc_subid": 340,
             "title_en": "SNIPER OVERWATCH",
-            "desc_en": "Legion marksmen deployed. Stay in cover.",
+            "desc_en": "Legion marksmen deployed. Hold cover.",
             "title_ru": "СНАЙПЕРСКАЯ ЗАСАДА",
-            "desc_ru": "В секторе снайперы Легиона. Держитесь в укрытии.",
+            "desc_ru": "В секторе снайперы Легиона. Держите укрытие.",
             "base_cooldown_sec": 75.0,
             "priority": 5,
             "trigger": {
@@ -832,9 +835,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 365,
             "loc_desc_subid": 366,
             "title_en": "MAGAZINE LOCK",
-            "desc_en": "Weapon jam risk surges and reload slows for 15s.",
+            "desc_en": "Jam risk spikes and reload slows for 15s.",
             "title_ru": "СБОЙ ПОДАЧИ",
-            "desc_ru": "Резко растёт риск заклинивания, перезарядка замедлена на 15 с.",
+            "desc_ru": "Оружие чаще клинит, перезарядка замедлена на 15 с.",
             "base_cooldown_sec": 48.0,
             "priority": 5,
             "trigger": {
@@ -859,9 +862,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 367,
             "loc_desc_subid": 368,
             "title_en": "SHOCK ASSAULT",
-            "desc_en": "Heavy shock unit teleporting in. Eliminate for Credits.",
+            "desc_en": "Heavy shock team teleporting in. Bounty in Credits.",
             "title_ru": "ШТУРМОВОЙ ДЕСАНТ",
-            "desc_ru": "Тяжёлая группа прорыва на подходе. Уничтожьте ради кредитов.",
+            "desc_ru": "Высаживается тяжёлая группа прорыва. Награда: кредиты.",
             "base_cooldown_sec": 75.0,
             "priority": 5,
             "trigger": {
@@ -891,9 +894,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 601,
             "loc_desc_subid": 602,
             "title_en": "PRIORITY TARGET",
-            "desc_en": "One ally is marked, slowed, and hunted. Protect them and clear the squad for Credits.",
+            "desc_en": "One ally is marked and hunted. Keep them alive for a Credits payout.",
             "title_ru": "ПРИОРИТЕТНАЯ ЦЕЛЬ",
-            "desc_ru": "Напарник помечен и замедлен, на него идёт засада. Прикройте его ради кредитов.",
+            "desc_ru": "Напарник под прицелом, за ним идёт засада. Защитите его за награду.",
             "base_cooldown_sec": 75.0,
             "priority": 6,
             "trigger": {
@@ -917,9 +920,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 603,
             "loc_desc_subid": 604,
             "title_en": "SUPPRESSION PYLONS",
-            "desc_en": "EMP pylon and orbital tower active under guard. Destroy both for Credits.",
+            "desc_en": "EMP pylon and orbital tower guarded nearby. Wreck both for Credits.",
             "title_ru": "ПИЛОНЫ ПОДАВЛЕНИЯ",
-            "desc_ru": "В секторе развёрнуты ЭМИ-пилон и орбитальная вышка. Уничтожьте их ради кредитов.",
+            "desc_ru": "Развёрнуты ЭМИ-пилон и орбитальная вышка под охраной. Снесите за награду.",
             "base_cooldown_sec": 75.0,
             "priority": 5,
             "trigger": {
@@ -944,9 +947,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 605,
             "loc_desc_subid": 606,
             "title_en": "EXECUTION WARRANT",
-            "desc_en": "Two-stage kill squad inbound. Fallen units detonate. Clear both waves for Credits.",
+            "desc_en": "Two kill-waves inbound. Fallen units explode. Clear both for a bounty.",
             "title_ru": "ОРДЕР НА ЛИКВИДАЦИЮ",
-            "desc_ru": "Две волны карателей. Враги детонируют при гибели. Уничтожьте обе волны ради кредитов.",
+            "desc_ru": "Идут две волны карателей, павшие взрываются. Премия за полную зачистку.",
             "base_cooldown_sec": 100.0,
             "priority": 6,
             "trigger": {
@@ -972,9 +975,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 607,
             "loc_desc_subid": 608,
             "title_en": "DOUBLE-FEED SURGE",
-            "desc_en": "Double shots burn twice the ammo with heavy kickback and wider spread.",
-            "title_ru": "ДВОЙНАЯ ПОДАЧА",
-            "desc_ru": "Двойные выстрелы за двойной расход патронов. Сильная отдача и разброс.",
+            "desc_en": "Twin shots burn double ammo with heavy recoil and spread.",
+            "title_ru": "ДВОЙНОЙ ЗАЛП",
+            "desc_ru": "Дуплеты тратят вдвое больше патронов. Отдача и разброс выше.",
             "base_cooldown_sec": 55.0,
             "priority": 5,
             "trigger": {
@@ -999,9 +1002,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 609,
             "loc_desc_subid": 610,
             "title_en": "MORTAR BARRAGE",
-            "desc_en": "Mortar battery deployed and blast resistance cut. Destroy the battery for Credits.",
+            "desc_en": "Mortar battery deployed and blast armor cut. Knock it out for Credits.",
             "title_ru": "МИНОМЁТНЫЙ НАЛЁТ",
-            "desc_ru": "Высажена миномётная батарея, защита от взрывов снижена. Уничтожьте её ради кредитов.",
+            "desc_ru": "Развёрнута батарея миномётов, уязвимость к взрывам. Премия за подрыв.",
             "base_cooldown_sec": 75.0,
             "priority": 5,
             "trigger": {
@@ -1023,9 +1026,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 611,
             "loc_desc_subid": 612,
             "title_en": "CHRONO RIFT",
-            "desc_en": "Temporal rift cuts weapon range and speed. Clear Chrono units for Credits.",
+            "desc_en": "Temporal rift cuts range and speed. Wipe the Chrono squad for Credits.",
             "title_ru": "ХРОНО-РАЗЛОМ",
-            "desc_ru": "Разлом снижает дальность огня и скорость. Уничтожьте отряд Хроно ради кредитов.",
+            "desc_ru": "Разлом режет дальность огня и скорость. Кредиты за разгром отряда Хроно.",
             "base_cooldown_sec": 85.0,
             "priority": 5,
             "trigger": {
@@ -1050,9 +1053,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 613,
             "loc_desc_subid": 614,
             "title_en": "TOXIC CONTAINMENT",
-            "desc_en": "Chemical emitter, mines, and spider pack deployed. Destroy them for Credits.",
+            "desc_en": "Gas emitter, mines, and spider pack active. Neutralize for Credits.",
             "title_ru": "ХИМИЧЕСКАЯ ЗАВЕСА",
-            "desc_ru": "В секторе развёрнуты химический эмиттер, мины и пауки. Уничтожьте их ради кредитов.",
+            "desc_ru": "В секторе химустановка, мины и пауки. За зачистку положены кредиты.",
             "base_cooldown_sec": 85.0,
             "priority": 5,
             "trigger": {
@@ -1075,9 +1078,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 615,
             "loc_desc_subid": 616,
             "title_en": "FIREBOX AIRDROP",
-            "desc_en": "Enemy turrets and plasma mines deployed nearby. Destroy them for Credits.",
+            "desc_en": "Enemy turrets and plasma mines dropped nearby. Clear them for Credits.",
             "title_ru": "ОГНЕВОЙ ПЕРИМЕТР",
-            "desc_ru": "Рядом высажены турели и плазменные мины. Уничтожьте турели ради кредитов.",
+            "desc_ru": "Сброшены турели и плазменные мины. Премия в кредитах за ликвидацию.",
             "base_cooldown_sec": 80.0,
             "priority": 5,
             "trigger": {
@@ -1100,9 +1103,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 617,
             "loc_desc_subid": 618,
             "title_en": "OPTICS JAMMING",
-            "desc_en": "Targeting optics disrupted. Accuracy on the move drops and weapon swaps stall.",
-            "title_ru": "ПОМЕХИ ОПТИКИ",
-            "desc_ru": "Прицельная оптика сбоит. Точность в движении падает, смена оружия задерживает огонь.",
+            "desc_en": "Optics scrambled. Moving accuracy drops and weapon swaps stall fire.",
+            "title_ru": "ПОМЕХИ ОПТИКЕ",
+            "desc_ru": "Оптика сбоит. В движении падает точность, смена оружия сбивает огонь.",
             "base_cooldown_sec": 60.0,
             "priority": 5,
             "trigger": {
@@ -1126,9 +1129,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 715,
             "loc_desc_subid": 716,
             "title_en": "RIOT PHALANX",
-            "desc_en": "Shielded riot unit and shock escorts incoming. Clear squad for Credits.",
+            "desc_en": "Shielded riot unit with shock escorts inbound. Bounty on clear.",
             "title_ru": "ЩИТОВОЙ ЗАСЛОН",
-            "desc_ru": "Высадка щитовика с шоковым прикрытием. Уничтожьте отряд ради кредитов.",
+            "desc_ru": "Выдвинулся щитовик с шоковым прикрытием. Премия за уничтожение.",
             "base_cooldown_sec": 80.0,
             "priority": 5,
             "trigger": {
@@ -1157,9 +1160,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 717,
             "loc_desc_subid": 718,
             "title_en": "ION LANCE SWEEP",
-            "desc_en": "Ion squad and precision laser strike inbound. Clear units for Credits.",
-            "title_ru": "ИОННЫЙ ПРОЖЕКТОР",
-            "desc_ru": "Ионный отряд и точечный лазерный удар на подходе. Устраните ради кредитов.",
+            "desc_en": "Ion squad and orbital laser strike inbound. Take them out for Credits.",
+            "title_ru": "ИОННЫЙ УДАР",
+            "desc_ru": "Ионный отряд и лазерный налёт на подходе. Кредиты за зачистку квадрата.",
             "base_cooldown_sec": 85.0,
             "priority": 5,
             "trigger": {
@@ -1184,9 +1187,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 719,
             "loc_desc_subid": 720,
             "title_en": "ARC STORM FRONT",
-            "desc_en": "Shock squad and lightning strikes disrupt movement. Clear for Credits.",
+            "desc_en": "Shock squad and lightning strikes slow movement. Clear for a payout.",
             "title_ru": "ДУГОВОЙ ШТОРМ",
-            "desc_ru": "Шоковый отряд и разряды молний замедляют отряд. Зачистите ради кредитов.",
+            "desc_ru": "Шоковый отряд и молнии сковывают движение. За ликвидацию назначена премия.",
             "base_cooldown_sec": 80.0,
             "priority": 5,
             "trigger": {
@@ -1211,9 +1214,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 721,
             "loc_desc_subid": 722,
             "title_en": "RECOIL FEEDBACK",
-            "desc_en": "Weapon stabilizers fail for 25s. Heavy kickback and slower recovery.",
-            "title_ru": "ОТКАТ СТАБИЛИЗАТОРА",
-            "desc_ru": "Стабилизаторы сбоят 25 с. Сильная отдача и медленный возврат прицела.",
+            "desc_en": "Stabilizers fail for 25s. Heavy kickback and slow aim recovery.",
+            "title_ru": "СБОЙ СТАБИЛИЗАТОРА",
+            "desc_ru": "Компенсатор отдачи сбоит 25 с. Выстрелы уводят ствол, прицел плывёт.",
             "base_cooldown_sec": 55.0,
             "priority": 5,
             "trigger": {
@@ -1238,9 +1241,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 723,
             "loc_desc_subid": 724,
             "title_en": "THERMAL THROTTLE",
-            "desc_en": "Cooling manifolds choke for 25s. Heat surges and bursts stall.",
-            "title_ru": "ТЕПЛОВОЕ ДРОССЕЛИРОВАНИЕ",
-            "desc_ru": "Охлаждение нарушено на 25 с. Растёт нагрев, тормозятся очереди и сброс.",
+            "desc_en": "Cooling chokes for 25s. Heat spikes and bursts stall.",
+            "title_ru": "ПЕРЕГРЕВ ОХЛАЖДЕНИЯ",
+            "desc_ru": "Охлаждение сбоит 25 с. Ствол быстро греется, очереди вязнут.",
             "base_cooldown_sec": 52.0,
             "priority": 5,
             "trigger": {
@@ -1265,9 +1268,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 725,
             "loc_desc_subid": 726,
             "title_en": "SIEGE SPIDER NEST",
-            "desc_en": "Armored spider pack and laser mines deployed. Clear pack for Credits.",
+            "desc_en": "Armored spider pack and laser mines deployed. Clear for Credits.",
             "title_ru": "ОСАДНЫЙ РОЙ ПАУКОВ",
-            "desc_ru": "Высажены осадные пауки и лазерные мины. Уничтожьте стаю ради кредитов.",
+            "desc_ru": "Выпущены осадные пауки и лазерные мины. Ликвидация принесёт кредиты.",
             "base_cooldown_sec": 85.0,
             "priority": 5,
             "trigger": {
@@ -1290,9 +1293,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 727,
             "loc_desc_subid": 728,
             "title_en": "BREACHER SPEARHEAD",
-            "desc_en": "Juggernaut spearhead and trophy defense deployed. Clear for Credits.",
+            "desc_en": "Juggernaut spearhead and trophy defense deployed. Bounty on clear.",
             "title_ru": "ТАРАННЫЙ ПРОРЫВ",
-            "desc_ru": "Джаггернаут и защитная установка на подходе. Устраните ради кредитов.",
+            "desc_ru": "Джаггернаут и система ПВО уже в секторе. За прорывную группу: премия.",
             "base_cooldown_sec": 95.0,
             "priority": 6,
             "trigger": {
@@ -1318,9 +1321,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 729,
             "loc_desc_subid": 730,
             "title_en": "SIGNAL DISRUPTOR",
-            "desc_en": "Relay station and patrol jam modules and armor. Destroy station for Credits.",
+            "desc_en": "Relay station and patrol jam modules and armor. Wreck relay for Credits.",
             "title_ru": "ПОДАВИТЕЛЬ СИГНАЛА",
-            "desc_ru": "Реле помех и патруль ослабляют модули и броню. Разрушьте реле ради кредитов.",
+            "desc_ru": "Станция помех и патруль глушат модули и броню. Кредиты за подрыв реле.",
             "base_cooldown_sec": 80.0,
             "priority": 5,
             "trigger": {
@@ -1347,7 +1350,7 @@ EVENTS_REGISTRY = {
             "title_en": "CROSSFIRE PROTOCOL",
             "desc_en": "Chrono strike team and repeater disrupt aim and reload. Clear for Credits.",
             "title_ru": "ПЕРЕКРЁСТНЫЙ ОГОНЬ",
-            "desc_ru": "Отряд Хроно и ретранслятор сбивают прицел и перезарядку. Зачистите ради кредитов.",
+            "desc_ru": "Отряд Хроно и ретранслятор сбивают прицел. Награда в кредитах за зачистку.",
             "base_cooldown_sec": 85.0,
             "priority": 6,
             "trigger": {
@@ -1385,13 +1388,26 @@ def build_all() -> None:
     # 1. Write S2CoopPlus_events.json
     write_json(EVENTS_JSON_PATH, EVENTS_REGISTRY)
 
-    # 2. Build new LocalizationTerms (601..648)
+    # 2. Build/update LocalizationTerms for all 30 events + helpers + mimic/buff chests
     locs = {}
     for ev in EVENTS_REGISTRY["events"]:
+        tid, did = ev["loc_title_subid"], ev["loc_desc_subid"]
         if ev["id"] >= 13:
-            tid, did = ev["loc_title_subid"], ev["loc_desc_subid"]
             locs[tid] = make_loc(tid, f"S2CP Event - {ev['title_en']} Title", "Event title", ev["title_en"], ev["title_ru"])
             locs[did] = make_loc(did, f"S2CP Event - {ev['title_en']} Desc", "Event description", ev["desc_en"], ev["desc_ru"])
+        else:
+            for lid, txt_en, txt_ru, fallback_ctx in (
+                (tid, ev["title_en"], ev["title_ru"], "Event title"),
+                (did, ev["desc_en"], ev["desc_ru"], "Event description"),
+            ):
+                lp = LOC_DIR / f"{CREATOR_ID}_{DEPOT_ID}_{lid}.json"
+                if lp.is_file():
+                    loc_data = json.loads(lp.read_text(encoding="utf-8"))
+                    loc_data["LanguagesValues"][0] = txt_en
+                    loc_data["LanguagesValues"][3] = txt_ru
+                    locs[lid] = loc_data
+                else:
+                    locs[lid] = make_loc(lid, f"S2CP Event - {ev['title_en']} {fallback_ctx}", fallback_ctx, txt_en, txt_ru)
 
     extra_locs = [
         # Client-local actions 131..135
@@ -1450,6 +1466,46 @@ def build_all() -> None:
         (752, "S2CP Reward - Spearhead Bounty Desc", "Reward description", "Credits awarded for neutralizing the armored spearhead.", "Кредиты за уничтожение бронированной группы прорыва."),
         (753, "S2CP Reward - Crossfire Bounty Name", "Reward title", "Crossfire Cleared", "Засада устранена"),
         (754, "S2CP Reward - Crossfire Bounty Desc", "Reward description", "Credits awarded for eliminating the Chrono strike squad.", "Кредиты за уничтожение ударной группы Хроно."),
+        # Mimic Waves 465..467, HUD banners, & Mimic/Buff Chest Actions 896..911 (827..840, 912..937)
+        (827, "S2CP Wave - Mimic Cyber Commando Ambush Name", "Mimic wave title", "Cyber Commando Ambush", "Засада кибер-коммандос"),
+        (828, "S2CP Wave - Mimic Sniper Commando Squad Name", "Mimic wave title", "Sniper Commando Squad", "Отряд снайперов-коммандос"),
+        (829, "S2CP Wave - Mimic Breacher Vanguard Name", "Mimic wave title", "Breacher Vanguard", "Авангард штурмовиков"),
+        (830, "S2CP Banner - Mimic Ambush Title", "HUD banner title", "MIMIC AMBUSH", "ЗАСАДА МИМИКА"),
+        (831, "S2CP Banner - Mimic Ambush Desc", "HUD banner description", "Rigged chest. Hostile commando unit inbound.", "Ложный тайник. Вражеский отряд высажен рядом."),
+        (832, "S2CP Banner - Buff Cache Title", "HUD banner title", "BUFF CACHE", "ТАЙНИК УСИЛЕНИЯ"),
+        (833, "S2CP Banner - Buff Cache Desc", "HUD banner description", "Combat module synced. Extra stat upgrade granted.", "Боевой модуль активирован. Получено усиление характеристик."),
+        (834, "S2CP Mimic - Cyber Commando Ambush Name", "Mimic action title", "Mimic Ambush", "Ловушка мимика"),
+        (835, "S2CP Mimic - Cyber Commando Ambush Desc", "Mimic action description", "Commando ambush squad deployed from rigged chest.", "Ложный тайник вызвал засаду коммандос."),
+        (836, "S2CP Mimic - Sniper Commando Squad Name", "Mimic action title", "Mimic Ambush", "Ловушка мимика"),
+        (837, "S2CP Mimic - Sniper Commando Squad Desc", "Mimic action description", "Sniper commando squad deployed from rigged chest.", "Ложный тайник вызвал отряд снайперов-коммандос."),
+        (838, "S2CP Mimic - Breacher Vanguard Name", "Mimic action title", "Mimic Ambush", "Ловушка мимика"),
+        (839, "S2CP Mimic - Breacher Vanguard Desc", "Mimic action description", "Breacher vanguard deployed from rigged chest.", "Ложный тайник вызвал авангард штурмовиков."),
+        (912, "S2CP Reward - Mimic Commando Bounty Name", "Reward title", "Ambush Bounty", "Награда за засаду"),
+        (913, "S2CP Reward - Mimic Commando Bounty Desc", "Reward description", "Credits awarded for clearing the mimic ambush.", "Кредиты за ликвидацию засады из мимика."),
+        (914, "S2CP Reward - Mimic Sniper Bounty Name", "Reward title", "Ambush Bounty", "Награда за засаду"),
+        (915, "S2CP Reward - Mimic Sniper Bounty Desc", "Reward description", "Credits awarded for clearing the sniper ambush.", "Кредиты за ликвидацию снайперской засады."),
+        (916, "S2CP Reward - Mimic Breacher Bounty Name", "Reward title", "Ambush Bounty", "Награда за засаду"),
+        (917, "S2CP Reward - Mimic Breacher Bounty Desc", "Reward description", "Credits awarded for clearing the breacher ambush.", "Кредиты за ликвидацию авангарда штурмовиков."),
+        (918, "S2CP ChestBuff - Max HP Name", "Buff cache action title", "+12% Max Health", "+12% к макс. здоровью"),
+        (919, "S2CP ChestBuff - Max HP Desc", "Buff cache action description", "Permanent +12% maximum health upgrade.", "Постоянное усиление: +12% к максимальному здоровью."),
+        (920, "S2CP ChestBuff - Shield Capacity Name", "Buff cache action title", "+15% Shield Capacity", "+15% к ёмкости щита"),
+        (921, "S2CP ChestBuff - Shield Capacity Desc", "Buff cache action description", "Permanent +15% maximum shield upgrade.", "Постоянное усиление: +15% к максимальной ёмкости щита."),
+        (922, "S2CP ChestBuff - Armor Penetration Name", "Buff cache action title", "+15 Armor Penetration", "+15 к бронебойности"),
+        (923, "S2CP ChestBuff - Armor Penetration Desc", "Buff cache action description", "Permanent +15 flat armor penetration upgrade.", "Постоянное усиление: +15 к бронебойности."),
+        (924, "S2CP ChestBuff - Move Speed Name", "Buff cache action title", "+10% Move Speed", "+10% к скорости движения"),
+        (925, "S2CP ChestBuff - Move Speed Desc", "Buff cache action description", "Permanent +10% movement speed upgrade.", "Постоянное усиление: +10% к скорости передвижения."),
+        (926, "S2CP ChestBuff - Fire Rate Name", "Buff cache action title", "+12% Fire Rate", "+12% к скорострельности"),
+        (927, "S2CP ChestBuff - Fire Rate Desc", "Buff cache action description", "Permanent +12% weapon fire rate upgrade.", "Постоянное усиление: +12% к скорострельности."),
+        (928, "S2CP ChestBuff - Reload Speed Name", "Buff cache action title", "+15% Reload Speed", "+15% к скорости перезарядки"),
+        (929, "S2CP ChestBuff - Reload Speed Desc", "Buff cache action description", "Permanent +15% weapon reload speed upgrade.", "Постоянное усиление: +15% к скорости перезарядки."),
+        (930, "S2CP ChestBuff - Crit Chance Name", "Buff cache action title", "+12% Crit Chance", "+12% к шансу крита"),
+        (931, "S2CP ChestBuff - Crit Chance Desc", "Buff cache action description", "Permanent +12% critical hit chance upgrade.", "Постоянное усиление: +12% к шансу критического удара."),
+        (932, "S2CP ChestBuff - All Damage Name", "Buff cache action title", "+15% All Damage", "+15% ко всему урону"),
+        (933, "S2CP ChestBuff - All Damage Desc", "Buff cache action description", "Permanent +15% all damage upgrade.", "Постоянное усиление: +15% ко всему наносимому урону."),
+        (934, "S2CP ChestBuff - Module Cooldowns Name", "Buff cache action title", "+20% Module Cooldowns", "+20% к откату модулей"),
+        (935, "S2CP ChestBuff - Module Cooldowns Desc", "Buff cache action description", "Permanent +20% module cooldown recovery upgrade.", "Постоянное усиление: +20% к скорости восстановления модулей."),
+        (936, "S2CP ChestBuff - Damage Absorption Name", "Buff cache action title", "+15% Damage Absorption", "+15% к поглощению урона"),
+        (937, "S2CP ChestBuff - Damage Absorption Desc", "Buff cache action description", "Permanent +15% damage absorption and +15 armor.", "Постоянное усиление: +15% к поглощению урона и +15 брони."),
     ]
     for lid, dname, ctx, en, ru in extra_locs:
         locs[lid] = make_loc(lid, dname, ctx, en, ru)
@@ -1594,7 +1650,84 @@ def build_all() -> None:
         ),
         446: make_reward_action(446, "S2CP Reward - Spearhead Bounty", 751, 752, 225.0),
         447: make_reward_action(447, "S2CP Reward - Crossfire Bounty", 753, 754, 200.0),
+        # Mimic ambush wave bounty rewards 899..901
+        899: make_reward_action(899, "S2CP Reward - Mimic Commando Bounty", 912, 913, 200.0),
+        900: make_reward_action(900, "S2CP Reward - Mimic Sniper Bounty", 914, 915, 225.0),
+        901: make_reward_action(901, "S2CP Reward - Mimic Breacher Bounty", 916, 917, 250.0),
     }
+
+    # Mimic ambush spawn actions 896..898 and Buff/Stat chest actions 902..911 (Categories: [])
+    def make_mimic_action(sub_id: int, dbg: str, name_id: int, desc_id: int, wave_id: int, icon_id: int) -> dict:
+        return make_action(
+            sub_id=sub_id,
+            debug_name=dbg,
+            name_loc_id=name_id,
+            desc_loc_id=desc_id,
+            paths=[
+                make_path(
+                    0,
+                    [
+                        res_spawn_headhunt(wave_id),
+                        res_show_particles(430804955, 2.0),
+                        res_play_sound(425872381),
+                    ],
+                    explanation=f"Host-only Mimic ambush wave {wave_id}",
+                )
+            ],
+            is_debuff=False,
+            use_lifetime=True,
+            lifetime=3.0,
+            icon_id=icon_id,
+            remove_on_death=False,
+        )
+
+    def make_buff_action(sub_id: int, dbg: str, name_id: int, desc_id: int, stats: list, icon_id: int) -> dict:
+        return make_action(
+            sub_id=sub_id,
+            debug_name=dbg,
+            name_loc_id=name_id,
+            desc_loc_id=desc_id,
+            paths=[
+                make_path(
+                    0,
+                    [
+                        res_play_sound(558507557, 0.9),
+                        res_show_particles(916545125, 1.0),
+                    ],
+                    explanation="Buff cache activation feedback",
+                ),
+                make_path(
+                    5,
+                    [res_modify_stat(stats, duration=0.0, remove_on_delete=True)],
+                    explanation=f"Permanent stat grant: {dbg}",
+                ),
+            ],
+            is_debuff=False,
+            use_lifetime=False,
+            lifetime=0.0,
+            icon_id=icon_id,
+            remove_on_death=True,
+            unique_pipeline=False,
+        )
+
+    chest_actions = {
+        896: make_mimic_action(896, "S2CP Mimic - Cyber Commando Ambush", 834, 835, 465, 1819671176),
+        897: make_mimic_action(897, "S2CP Mimic - Sniper Commando Squad", 836, 837, 466, 1862217066),
+        898: make_mimic_action(898, "S2CP Mimic - Breacher Vanguard", 838, 839, 467, 498897811),
+        902: make_buff_action(902, "S2CP ChestBuff - +12% Max HP", 918, 919, [(153599829, 0.0, 0.12)], 741420919),
+        903: make_buff_action(903, "S2CP ChestBuff - +15% Shield Capacity", 920, 921, [(822887716, 0.0, 0.15)], 712275467),
+        904: make_buff_action(904, "S2CP ChestBuff - +15 Armor Penetration", 922, 923, [(559326214, 15.0, 0.0)], 718474524),
+        905: make_buff_action(905, "S2CP ChestBuff - +10% Move Speed", 924, 925, [(1367031376, 0.0, 0.10)], 679031890),
+        906: make_buff_action(906, "S2CP ChestBuff - +12% Fire Rate", 926, 927, [(1634668876, 0.0, 0.12)], 1889056255),
+        907: make_buff_action(907, "S2CP ChestBuff - +15% Reload Speed", 928, 929, [(528272674, 0.0, 0.15)], 1570312248),
+        908: make_buff_action(908, "S2CP ChestBuff - +12% Crit Chance", 930, 931, [(957670142, 12.0, 0.0)], 1570424197),
+        909: make_buff_action(909, "S2CP ChestBuff - +15% All Damage", 932, 933, [(1089130890, 0.0, 0.15)], 326672692),
+        910: make_buff_action(910, "S2CP ChestBuff - +20% Module Cooldowns", 934, 935, [(1282290419, 0.0, 0.20), (488744870, 20.0, 0.0)], 1759355038),
+        911: make_buff_action(911, "S2CP ChestBuff - +15% Damage Absorption", 936, 937, [(293297814, 0.0, -0.15), (79595502, 15.0, 0.0)], 1112701471),
+    }
+
+    for aid, data in chest_actions.items():
+        write_json(ACTION_DIR / f"{CREATOR_ID}_{DEPOT_ID}_{aid}.json", data)
 
     for aid, data in helper_actions.items():
         write_json(ACTION_DIR / f"{CREATOR_ID}_{DEPOT_ID}_{aid}.json", data)
@@ -1743,6 +1876,43 @@ def build_all() -> None:
             first_wave_entities=[416843523, 1888721237],
             actions_after_first_wave=[447],
             wait_first=True,
+        ),
+        # Mimic ambush HeadhuntWaveEvents 465..467
+        465: make_headhunt_wave(
+            sub_id=465,
+            debug_name="S2CP Wave - Mimic Cyber Commando Ambush",
+            name_loc_id=827,
+            min_dist=6.0,
+            max_dist=12.0,
+            first_wave_entities=[2086793250, 662923303],
+            actions_after_first_wave=[899],
+            wait_first=True,
+            preview_dur=2.0,
+            start_delay=0.5,
+        ),
+        466: make_headhunt_wave(
+            sub_id=466,
+            debug_name="S2CP Wave - Mimic Sniper Commando Squad",
+            name_loc_id=828,
+            min_dist=8.0,
+            max_dist=15.0,
+            first_wave_entities=[945238403, 478491386],
+            actions_after_first_wave=[900],
+            wait_first=True,
+            preview_dur=2.0,
+            start_delay=0.5,
+        ),
+        467: make_headhunt_wave(
+            sub_id=467,
+            debug_name="S2CP Wave - Mimic Breacher Vanguard",
+            name_loc_id=829,
+            min_dist=7.0,
+            max_dist=13.0,
+            first_wave_entities=[879342922, 1415220437],
+            actions_after_first_wave=[901],
+            wait_first=True,
+            preview_dur=2.0,
+            start_delay=0.5,
         ),
     }
 
@@ -2744,8 +2914,8 @@ def build_all() -> None:
     print(
         f"Generated {EVENTS_JSON_PATH.name} ({len(EVENTS_REGISTRY['events'])} events), "
         f"{len(event_actions)} event/local actions, {len(helper_actions)} helper actions, "
-        f"{len(waves)} headhunt waves, {len(locs)} localization terms "
-        f"(tagged {patched_baseline} static baseline event actions)."
+        f"{len(chest_actions)} chest/mimic actions, {len(waves)} headhunt waves, "
+        f"{len(locs)} localization terms (tagged {patched_baseline} static baseline event actions)."
     )
 
 

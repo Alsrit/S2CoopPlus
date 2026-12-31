@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Event description",
   "LanguagesValues": [
-    "Chemical emitter, mines, and spider pack deployed. Destroy them for Credits.",
+    "Gas emitter, mines, and spider pack active. Neutralize for Credits.",
     null,
     null,
-    "В секторе развёрнуты химический эмиттер, мины и пауки. Уничтожьте их ради кредитов.",
+    "В секторе химустановка, мины и пауки. За зачистку положены кредиты.",
     null,
     null,
     null,

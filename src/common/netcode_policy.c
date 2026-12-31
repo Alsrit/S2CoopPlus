@@ -571,6 +571,41 @@ float s2cp_normalize_minimap_rotation(float raw_deg,
     return norm;
 }
 
+s2cp_minimap_vec3_t s2cp_minimap_north_local_pos(s2cp_minimap_vec3_t player_pos,
+                                                 s2cp_minimap_vec3_t map_scale,
+                                                 float parent_rot_y_deg,
+                                                 bool lock_north,
+                                                 bool is_multiplayer) {
+    float px = isfinite(player_pos.x) ? player_pos.x : 0.0f;
+    float py = isfinite(player_pos.y) ? player_pos.y : 0.0f;
+    float pz = isfinite(player_pos.z) ? player_pos.z : 0.0f;
+
+    float sx = isfinite(map_scale.x) ? map_scale.x : 1.0f;
+    float sy = isfinite(map_scale.y) ? map_scale.y : 1.0f;
+    float sz = isfinite(map_scale.z) ? map_scale.z : 1.0f;
+
+    float vx = -(px * sx);
+    float vy = -(py * sy);
+    float vz = -(pz * sz);
+
+    if (lock_north && is_multiplayer) {
+        s2cp_minimap_vec3_t out = { vx, vy, vz };
+        return out;
+    }
+
+    float yaw = isfinite(parent_rot_y_deg) ? parent_rot_y_deg : 0.0f;
+    float rad = -yaw * (3.14159265358979323846f / 180.0f);
+    float c = cosf(rad);
+    float s = sinf(rad);
+
+    /* Unity Quaternion.Euler(0, -parentRotY, 0) * v */
+    s2cp_minimap_vec3_t out;
+    out.x = vx * c + vz * s;
+    out.y = vy;
+    out.z = -vx * s + vz * c;
+    return out;
+}
+
 /* ---------------- N6: Desync Detection ---------------- */
 
 uint64_t s2cp_compute_state_checksum(uint32_t tick,
@@ -612,6 +647,42 @@ s2cp_desync_result_t s2cp_check_state_checksum(const s2cp_state_checksum_t *loca
         return S2CP_SYNC_TICK_SKEW;
     }
     return S2CP_SYNC_MISMATCH_RECONCILE;
+}
+
+bool s2cp_is_authoritative_mismatch(const s2cp_state_checksum_t *local_state,
+                                    const s2cp_state_checksum_t *remote_state) {
+    if (!local_state || !remote_state) {
+        return true;
+    }
+    if (local_state->level_seed != remote_state->level_seed) {
+        return true;
+    }
+    if (local_state->player_count != remote_state->player_count) {
+        return true;
+    }
+    if (local_state->flags != remote_state->flags) {
+        return true;
+    }
+    if (local_state->last_event_seq != remote_state->last_event_seq) {
+        return true;
+    }
+    return false;
+}
+
+bool s2cp_is_authoritative_resync_mismatch(const s2cp_state_checksum_t *local_state,
+                                           const s2cp_state_checksum_t *remote_state,
+                                           uint64_t local_mod_mask_lo,
+                                           uint64_t local_mod_mask_hi,
+                                           uint64_t remote_mod_mask_lo,
+                                           uint64_t remote_mod_mask_hi) {
+    if (s2cp_is_authoritative_mismatch(local_state, remote_state)) {
+        return true;
+    }
+    if (local_mod_mask_lo != remote_mod_mask_lo ||
+        local_mod_mask_hi != remote_mod_mask_hi) {
+        return true;
+    }
+    return false;
 }
 
 void s2cp_desync_filter_init(s2cp_desync_filter_t *f, uint32_t threshold) {
@@ -1237,4 +1308,53 @@ bool s2cp_reconnect_is_loading_timed_out(const s2cp_reconnect_fsm_t *fsm, uint64
         return false;
     }
     return (now_ms - fsm->loading_screen_started_ms) >= (uint64_t)fsm->loading_timeout_ms;
+}
+
+/* ---------------- R1: Bounded Event Replay Backoff ---------------- */
+
+void s2cp_replay_backoff_reset(s2cp_replay_backoff_t *rb) {
+    if (!rb) {
+        return;
+    }
+    memset(rb, 0, sizeof(*rb));
+}
+
+bool s2cp_replay_backoff_allow(s2cp_replay_backoff_t *rb,
+                               uint32_t req_seq,
+                               uint32_t target_seq,
+                               uint64_t now_ms,
+                               uint32_t *out_delay_ms) {
+    if (out_delay_ms) {
+        *out_delay_ms = 0u;
+    }
+    if (!rb) {
+        return false;
+    }
+    if (req_seq >= target_seq) {
+        s2cp_replay_backoff_reset(rb);
+        return false;
+    }
+    if (rb->last_req_seq != req_seq || rb->last_target_seq != target_seq) {
+        rb->last_req_seq    = req_seq;
+        rb->last_target_seq = target_seq;
+        rb->burst_count     = 0u;
+        rb->next_allowed_ms = now_ms;
+    }
+    if (rb->burst_count >= S2CP_EVENT_REPLAY_MAX_BURSTS) {
+        return false;
+    }
+    if (now_ms < rb->next_allowed_ms) {
+        return false;
+    }
+    rb->burst_count++;
+    uint32_t shift = rb->burst_count - 1u;
+    if (shift > 2u) {
+        shift = 2u;
+    }
+    uint32_t delay_ms = 5000u << shift; /* 5000ms -> 10000ms -> 20000ms */
+    rb->next_allowed_ms = now_ms + (uint64_t)delay_ms;
+    if (out_delay_ms) {
+        *out_delay_ms = delay_ms;
+    }
+    return true;
 }

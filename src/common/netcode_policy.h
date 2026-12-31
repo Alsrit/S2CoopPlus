@@ -191,10 +191,22 @@ void s2cp_defer_clear(s2cp_defer_queue_t *q,
                       s2cp_defer_expire_cb on_expire,
                       void *user_ctx);
 
-/* N5: Minimap North Lock Policy */
+/* N5: Minimap North Lock Policy & R2 Tab Map Projection */
+typedef struct s2cp_minimap_vec3 {
+    float x;
+    float y;
+    float z;
+} s2cp_minimap_vec3_t;
+
 float s2cp_normalize_minimap_rotation(float raw_deg,
                                       bool lock_north,
                                       bool is_multiplayer);
+
+s2cp_minimap_vec3_t s2cp_minimap_north_local_pos(s2cp_minimap_vec3_t player_pos,
+                                                 s2cp_minimap_vec3_t map_scale,
+                                                 float parent_rot_y_deg,
+                                                 bool lock_north,
+                                                 bool is_multiplayer);
 
 /* N6: Deterministic State Checksum & Desync Detection */
 typedef enum s2cp_desync_result {
@@ -213,6 +225,16 @@ uint64_t s2cp_compute_state_checksum(uint32_t tick,
 s2cp_desync_result_t s2cp_check_state_checksum(const s2cp_state_checksum_t *local_state,
                                                const s2cp_state_checksum_t *remote_state,
                                                uint32_t max_tick_skew);
+
+bool s2cp_is_authoritative_mismatch(const s2cp_state_checksum_t *local_state,
+                                    const s2cp_state_checksum_t *remote_state);
+
+bool s2cp_is_authoritative_resync_mismatch(const s2cp_state_checksum_t *local_state,
+                                           const s2cp_state_checksum_t *remote_state,
+                                           uint64_t local_mod_mask_lo,
+                                           uint64_t local_mod_mask_hi,
+                                           uint64_t remote_mod_mask_lo,
+                                           uint64_t remote_mod_mask_hi);
 
 typedef struct s2cp_desync_filter {
     uint32_t consecutive_mismatches;
@@ -295,6 +317,22 @@ typedef struct s2cp_peer_table {
 s2cp_replay_status_t s2cp_anti_replay_check(uint32_t *last_seq,
                                             uint64_t *bitmap64,
                                             uint32_t incoming_seq);
+
+#define S2CP_EVENT_REPLAY_MAX_BURSTS 3u
+
+typedef struct s2cp_replay_backoff {
+    uint32_t last_req_seq;
+    uint32_t last_target_seq;
+    uint32_t burst_count;
+    uint64_t next_allowed_ms;
+} s2cp_replay_backoff_t;
+
+void s2cp_replay_backoff_reset(s2cp_replay_backoff_t *rb);
+bool s2cp_replay_backoff_allow(s2cp_replay_backoff_t *rb,
+                               uint32_t req_seq,
+                               uint32_t target_seq,
+                               uint64_t now_ms,
+                               uint32_t *out_delay_ms);
 
 void s2cp_peer_table_init(s2cp_peer_table_t *t);
 s2cp_peer_slot_t *s2cp_peer_table_upsert_active(s2cp_peer_table_t *t,

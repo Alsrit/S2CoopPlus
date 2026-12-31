@@ -122,6 +122,7 @@ FORBIDDEN_0_0_ASSET_IDS = {
     1468714716: "positive status TypeDescription (0_0_1468714716)",
     408631279: "snd_feedback_Use_ammoRegeneration (0_0_408631279)",
     1137296146: "forbidden Scrap currency (0_0_1137296146)",
+    1900740015: "forbidden Data currency (0_0_1900740015)",
     500727718: "ExcludedFromGame unit (0_0_500727718)",
     720809256: "ExcludedFromGame config (0_0_720809256)",
     2124044515: "unused 0_0 stat (0_0_2124044515)",
@@ -240,6 +241,10 @@ class TestTextAndHarshnessAudit(unittest.TestCase):
             cls.title_loc_ids.add(ev["loc_title_subid"])
             cls.desc_loc_ids.add(ev["loc_desc_subid"])
 
+        # HUD banners for Mimic Ambush & Buff Cache
+        cls.title_loc_ids.update({830, 832})
+        cls.desc_loc_ids.update({831, 833})
+
         cls.c_builtins = extract_c_builtin_events()
         assert len(cls.c_builtins) == 12, f"Expected 12 kBuiltins entries in event_director.c, got {len(cls.c_builtins)}"
 
@@ -270,8 +275,9 @@ class TestTextAndHarshnessAudit(unittest.TestCase):
         # 3. All 30 events in S2CoopPlus_events.json (and verify 25 modifiers loaded)
         self.assertEqual(len(self.events), 30, f"Expected 30 events, got {len(self.events)}")
         self.assertEqual(len(self.modifiers), 25, f"Expected 25 modifiers, got {len(self.modifiers)}")
-        for lid in (817, 818, 819, 821, 822, 823, 824, 825, 826):
-            self.assertIn(lid, self.locs, f"Missing expected v1.3 LocalizationTerm {lid}")
+        chest_loc_ids = list(range(827, 840)) + list(range(912, 938))
+        for lid in list((817, 818, 819, 821, 822, 823, 824, 825, 826)) + chest_loc_ids:
+            self.assertIn(lid, self.locs, f"Missing expected LocalizationTerm {lid}")
         for ev in self.events:
             for field in ("title_en", "desc_en", "title_ru", "desc_ru"):
                 violations.extend(self._scan_text(f"events[{ev['id']}].{field}", ev[field], True))
@@ -290,6 +296,8 @@ class TestTextAndHarshnessAudit(unittest.TestCase):
                 violations.extend(self._scan_text(f"{rel}:{idx}", line, False))
                 if "1137296146" in line:
                     violations.append(f"{rel}:{idx}: forbidden Scrap ID 1137296146")
+                if "1900740015" in line:
+                    violations.append(f"{rel}:{idx}: forbidden Data ID 1900740015")
 
         # Neutral public tone check on README / docs / INSTALL_WINDOWS.txt
         for doc_path in PUBLIC_DOCS:
@@ -465,6 +473,35 @@ class TestTextAndHarshnessAudit(unittest.TestCase):
                 for field in ("code_name", "title_en", "desc_en", "title_ru", "desc_ru"):
                     if cb[field] != ev[field]:
                         errors.append(f"kBuiltins[{eid}].{field} {cb[field]!r} != events.json {ev[field]!r}")
+
+        # 3. Chest/Mimic LocalizationTerms (827..839, 912..937) & Actions (896..911)
+        for lid in list(range(827, 840)) + list(range(912, 938)):
+            lv = self.locs[lid]["LanguagesValues"]
+            en, ru = (lv[0] or "").strip(), (lv[3] or "").strip()
+            if lid in self.title_loc_ids:
+                if not (1 <= len(en) <= 36):
+                    errors.append(f"loc_{lid}[EN] chest/mimic title len {len(en)} > 36: {en!r}")
+                if not (1 <= len(ru) <= 36):
+                    errors.append(f"loc_{lid}[RU] chest/mimic title len {len(ru)} > 36: {ru!r}")
+            else:
+                if not (1 <= len(en) <= 95):
+                    errors.append(f"loc_{lid}[EN] chest/mimic desc len {len(en)} > 95: {en!r}")
+                if not (1 <= len(ru) <= 95):
+                    errors.append(f"loc_{lid}[RU] chest/mimic desc len {len(ru)} > 95: {ru!r}")
+
+        for aid in range(896, 912):
+            p = ACTION_DIR / f"777001_1001_{aid}.json"
+            if not p.is_file():
+                errors.append(f"Missing chest/mimic action {p.name}")
+                continue
+            act_data = json.loads(p.read_text(encoding="utf-8"))
+            for ref_id in collect_0_0_asset_ids(act_data):
+                if ref_id in FORBIDDEN_0_0_ASSET_IDS:
+                    errors.append(f"{p.name}: forbidden {FORBIDDEN_0_0_ASSET_IDS[ref_id]}")
+            n_id = (act_data.get("Name") or {}).get("_idInDepot")
+            d_id = (act_data.get("Description") or {}).get("_idInDepot")
+            if n_id not in self.locs or d_id not in self.locs:
+                errors.append(f"{p.name}: missing Name ({n_id}) or Description ({d_id}) loc")
 
         self.assertEqual(errors, [], "Conciseness/sync violations:\n" + "\n".join(errors))
 

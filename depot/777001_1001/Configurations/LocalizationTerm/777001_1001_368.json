@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Event description",
   "LanguagesValues": [
-    "Heavy shock unit teleporting in. Eliminate for Credits.",
+    "Heavy shock team teleporting in. Bounty in Credits.",
     null,
     null,
-    "Тяжёлая группа прорыва на подходе. Уничтожьте ради кредитов.",
+    "Высаживается тяжёлая группа прорыва. Награда: кредиты.",
     null,
     null,
     null,

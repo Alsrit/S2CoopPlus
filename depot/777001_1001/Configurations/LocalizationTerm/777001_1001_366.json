@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Event description",
   "LanguagesValues": [
-    "Weapon jam risk surges and reload slows for 15s.",
+    "Jam risk spikes and reload slows for 15s.",
     null,
     null,
-    "Резко растёт риск заклинивания, перезарядка замедлена на 15 с.",
+    "Оружие чаще клинит, перезарядка замедлена на 15 с.",
     null,
     null,
     null,

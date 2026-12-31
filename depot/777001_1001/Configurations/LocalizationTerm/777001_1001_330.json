@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Event description",
   "LanguagesValues": [
-    "Close allies disrupt shields and armor while boosting weapon damage.",
+    "Close allies weaken shields and armor while boosting damage.",
     null,
     null,
-    "При сближении отряда щит и броня слабеют, но урон оружия растёт.",
+    "Рядом с напарником слабеют щит и броня, но растёт урон.",
     null,
     null,
     null,

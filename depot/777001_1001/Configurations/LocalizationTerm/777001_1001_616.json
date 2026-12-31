@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Event description",
   "LanguagesValues": [
-    "Enemy turrets and plasma mines deployed nearby. Destroy them for Credits.",
+    "Enemy turrets and plasma mines dropped nearby. Clear them for Credits.",
     null,
     null,
-    "Рядом высажены турели и плазменные мины. Уничтожьте турели ради кредитов.",
+    "Сброшены турели и плазменные мины. Премия в кредитах за ликвидацию.",
     null,
     null,
     null,

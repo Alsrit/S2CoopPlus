@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Event description",
   "LanguagesValues": [
-    "Double shots burn twice the ammo with heavy kickback and wider spread.",
+    "Twin shots burn double ammo with heavy recoil and spread.",
     null,
     null,
-    "Двойные выстрелы за двойной расход патронов. Сильная отдача и разброс.",
+    "Дуплеты тратят вдвое больше патронов. Отдача и разброс выше.",
     null,
     null,
     null,

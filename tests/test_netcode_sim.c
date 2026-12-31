@@ -1,3 +1,4 @@
+#include "chest_director.h"
 #include "config.h"
 #include "event_director.h"
 #include "netcode_policy.h"
@@ -33,6 +34,8 @@ static void test_config_ini(void) {
     CHECK(fabsf(cfg.chaos_event_interval_sec - 60.0f) < 1e-5f, "default ChaosEventIntervalSeconds");
     CHECK(cfg.unlock_all_modifiers_in_lobby == true, "default UnlockAllModifiersInLobby");
     CHECK(fabsf(cfg.chaos_scale - 1.0f) < 1e-5f, "default ChaosScale");
+    CHECK(fabsf(cfg.event_entry_delay_sec - 25.0f) < 1e-5f, "default EventEntryDelaySeconds");
+    CHECK(cfg.mimic_chest_chance_pct == 35u, "default MimicChestChancePercent");
     CHECK(cfg.log_level == 1, "default LogLevel");
     CHECK(cfg.reliable_resend_min_ms == 600u, "default ReliableResendMinMs");
     CHECK(fabsf(cfg.reliable_failure_timeout_sec - 45.0f) < 1e-5f, "default ReliableFailureTimeoutSeconds");
@@ -64,6 +67,8 @@ static void test_config_ini(void) {
         "ChaosEventIntervalSeconds = 45.0\r\n"
         "UnlockAllModifiersInLobby = off\r\n"
         "ChaosScale = 2.0\r\n"
+        "EventEntryDelaySeconds = 18.0\r\n"
+        "MimicChestChancePercent = 50\r\n"
         "LogLevel = 2\r\n";
 
     CHECK(s2cp_config_parse_string(&cfg, sample_ini, strlen(sample_ini)), "parse INI string");
@@ -77,6 +82,8 @@ static void test_config_ini(void) {
     CHECK(fabsf(cfg.chaos_event_interval_sec - 45.0f) < 1e-5f, "parsed ChaosEventIntervalSeconds");
     CHECK(cfg.unlock_all_modifiers_in_lobby == false, "parsed UnlockAllModifiersInLobby");
     CHECK(fabsf(cfg.chaos_scale - 2.0f) < 1e-5f, "parsed ChaosScale");
+    CHECK(fabsf(cfg.event_entry_delay_sec - 18.0f) < 1e-5f, "parsed EventEntryDelaySeconds");
+    CHECK(cfg.mimic_chest_chance_pct == 50u, "parsed MimicChestChancePercent");
     CHECK(cfg.log_level == 2, "parsed LogLevel");
     CHECK(cfg.reliable_resend_min_ms == 850u, "parsed ReliableResendMinMs");
     CHECK(fabsf(cfg.reliable_failure_timeout_sec - 60.0f) < 1e-5f, "parsed ReliableFailureTimeoutSeconds");
@@ -91,6 +98,8 @@ static void test_config_ini(void) {
         "EventIntervalSeconds = 2.0\n"
         "ChaosEventIntervalSeconds = 1.0\n"
         "ChaosScale = 999.0\n"
+        "EventEntryDelaySeconds = -10.0\n"
+        "MimicChestChancePercent = -5\n"
         "MaxConnectRetries = 0\n"
         "ReliableResendMinMs = 50\n"
         "ReliableFailureTimeoutSeconds = 1.0\n"
@@ -104,6 +113,8 @@ static void test_config_ini(void) {
     CHECK(fabsf(cfg.event_interval_sec - 10.0f) < 1e-5f, "EventIntervalSeconds clamped >= 10.0");
     CHECK(fabsf(cfg.chaos_event_interval_sec - 5.0f) < 1e-5f, "ChaosEventIntervalSeconds clamped >= 5.0");
     CHECK(fabsf(cfg.chaos_scale - 4.0f) < 1e-5f, "chaos_scale clamped to 4.0");
+    CHECK(fabsf(cfg.event_entry_delay_sec - 0.0f) < 1e-5f, "EventEntryDelaySeconds clamped >= 0.0");
+    CHECK(cfg.mimic_chest_chance_pct == 35u, "negative MimicChestChancePercent keeps safe default 35");
     CHECK(cfg.max_connect_retries == 1u, "max_connect_retries clamped to >= 1");
     CHECK(cfg.reliable_resend_min_ms == 200u, "ReliableResendMinMs clamped >= 200");
     CHECK(fabsf(cfg.reliable_failure_timeout_sec - 15.0f) < 1e-5f, "ReliableFailureTimeoutSeconds clamped >= 15");
@@ -126,6 +137,8 @@ static void test_config_ini(void) {
     const char *high_ini =
         "EventIntervalSeconds = 9999.0\n"
         "ChaosEventIntervalSeconds = 9999.0\n"
+        "EventEntryDelaySeconds = 500.0\n"
+        "MimicChestChancePercent = 250\n"
         "ReliableResendMinMs = 99999\n"
         "ReliableFailureTimeoutSeconds = 999.0\n"
         "DeferTimeoutMs = 999999\n"
@@ -136,6 +149,8 @@ static void test_config_ini(void) {
     CHECK(s2cp_config_parse_string(&cfg, high_ini, strlen(high_ini)), "parse high-clamped INI safely");
     CHECK(fabsf(cfg.event_interval_sec - 600.0f) < 1e-5f, "EventIntervalSeconds clamped <= 600.0");
     CHECK(fabsf(cfg.chaos_event_interval_sec - 600.0f) < 1e-5f, "ChaosEventIntervalSeconds clamped <= 600.0");
+    CHECK(fabsf(cfg.event_entry_delay_sec - 120.0f) < 1e-5f, "EventEntryDelaySeconds clamped <= 120.0");
+    CHECK(cfg.mimic_chest_chance_pct == 100u, "MimicChestChancePercent clamped <= 100");
     CHECK(cfg.reliable_resend_min_ms == 5000u, "ReliableResendMinMs clamped <= 5000");
     CHECK(fabsf(cfg.reliable_failure_timeout_sec - 180.0f) < 1e-5f, "ReliableFailureTimeoutSeconds clamped <= 180");
     CHECK(cfg.defer_timeout_ms == 60000u, "DeferTimeoutMs clamped <= 60000");
@@ -148,9 +163,11 @@ static void test_config_ini(void) {
     CHECK(cfg.enable_event_director == true &&
           fabsf(cfg.event_interval_sec - 120.0f) < 1e-5f &&
           fabsf(cfg.chaos_event_interval_sec - 60.0f) < 1e-5f &&
+          fabsf(cfg.event_entry_delay_sec - 25.0f) < 1e-5f &&
+          cfg.mimic_chest_chance_pct == 35u &&
           cfg.reliable_resend_min_ms == 600u &&
           cfg.defer_timeout_ms == 10000u && cfg.auto_reconnect_attempts == 3u,
-          "assets/S2CoopPlus.ini matches v1.3 defaults");
+          "assets/S2CoopPlus.ini matches defaults");
 }
 
 static void test_protocol_wire_and_handshake(void) {
@@ -1053,6 +1070,194 @@ static void test_m4_gate2_regressions(void) {
           "kill_count_total preserved in 76B S2CP_MSG_RESYNC (op=2) snapshot");
 }
 
+static void test_m1_chest_protocol_minimap_desync_and_director(void) {
+    /* 1. S2CP_MSG_CHEST_EVENT (16B payload -> 32B frame) encode/decode round-trip */
+    uint8_t wire[S2CP_MAX_FRAME_SIZE];
+    size_t wire_len = 0u;
+    s2cp_frame_t tx, rx;
+    memset(&tx, 0, sizeof(tx));
+    tx.msg_type = S2CP_MSG_CHEST_EVENT;
+    tx.flags = 0x01u;
+    tx.body.chest_event.chest_key = 0x9876543210ABCDEFULL;
+    tx.body.chest_event.kind = S2CP_CHEST_MIMIC;
+    tx.body.chest_event.variant = 2u;
+    tx.body.chest_event.flags = S2CP_CHEST_FLAG_SQUAD_GRANT | S2CP_CHEST_FLAG_LOCK_CHEST;
+    tx.body.chest_event.opener_entity_id = 4242u;
+
+    CHECK(s2cp_encode_frame(&tx, wire, sizeof(wire), &wire_len) == S2CP_OK,
+          "encode S2CP_MSG_CHEST_EVENT");
+    CHECK(wire_len == S2CP_HEADER_SIZE + 16u + S2CP_TRAILER_SIZE && wire_len == 32u,
+          "S2CP_MSG_CHEST_EVENT exact wire length 32B");
+    CHECK(s2cp_decode_frame(wire, wire_len, &rx) == S2CP_OK,
+          "decode S2CP_MSG_CHEST_EVENT");
+    CHECK(rx.msg_type == S2CP_MSG_CHEST_EVENT &&
+          rx.body.chest_event.chest_key == 0x9876543210ABCDEFULL &&
+          rx.body.chest_event.kind == S2CP_CHEST_MIMIC &&
+          rx.body.chest_event.variant == 2u &&
+          rx.body.chest_event.flags == (S2CP_CHEST_FLAG_SQUAD_GRANT | S2CP_CHEST_FLAG_LOCK_CHEST) &&
+          rx.body.chest_event.opener_entity_id == 4242u,
+          "S2CP_MSG_CHEST_EVENT payload fields roundtrip exactly");
+
+    tx.body.chest_event.kind = 0u;
+    CHECK(s2cp_encode_frame(&tx, wire, sizeof(wire), &wire_len) == S2CP_ERR_INVALID_ARG,
+          "encode rejects invalid chest kind 0");
+    tx.body.chest_event.kind = 3u;
+    CHECK(s2cp_encode_frame(&tx, wire, sizeof(wire), &wire_len) == S2CP_ERR_INVALID_ARG,
+          "encode rejects invalid chest kind 3");
+
+    /* 2. Authoritative desync check (ignores FPS tick skew & volatile state_hash64) */
+    s2cp_state_checksum_t local_cs = {
+        .tick = 1781u,
+        .level_seed = 0x55AA1122u,
+        .player_count = 2u,
+        .flags = 0u,
+        .last_event_seq = 3u,
+        .state_hash64 = 0x1111222233334444ULL
+    };
+    s2cp_state_checksum_t remote_cs = local_cs;
+    remote_cs.tick = 5226u; /* large FPS drift (3445 ticks) */
+    remote_cs.state_hash64 = 0x9999AAAABBBBCCCCULL;
+    CHECK(!s2cp_is_authoritative_mismatch(&local_cs, &remote_cs),
+          "authoritative mismatch ignores pure FPS tick skew when seed/players/seq match");
+    CHECK(!s2cp_is_authoritative_resync_mismatch(&local_cs, &remote_cs, 0xAULL, 0xBULL, 0xAULL, 0xBULL),
+          "authoritative resync mismatch passes when mod masks also match");
+
+    remote_cs.level_seed ^= 1u;
+    CHECK(s2cp_is_authoritative_mismatch(&local_cs, &remote_cs),
+          "authoritative mismatch catches level_seed divergence");
+    remote_cs.level_seed = local_cs.level_seed;
+
+    remote_cs.player_count = 1u;
+    CHECK(s2cp_is_authoritative_mismatch(&local_cs, &remote_cs),
+          "authoritative mismatch catches player_count divergence");
+    remote_cs.player_count = local_cs.player_count;
+
+    remote_cs.last_event_seq = 4u;
+    CHECK(s2cp_is_authoritative_mismatch(&local_cs, &remote_cs),
+          "authoritative mismatch catches last_event_seq divergence");
+    remote_cs.last_event_seq = local_cs.last_event_seq;
+
+    CHECK(s2cp_is_authoritative_resync_mismatch(&local_cs, &remote_cs, 0xAULL, 0xBULL, 0xCULL, 0xBULL),
+          "authoritative resync mismatch catches active_mod_mask divergence");
+
+    /* 3. Minimap North-lock local-position projection invariance */
+    s2cp_minimap_vec3_t player_pos = { 34.5f, 0.0f, -18.25f };
+    s2cp_minimap_vec3_t map_scale = { 2.0f, 1.0f, 2.0f };
+    s2cp_minimap_vec3_t ref_pos = s2cp_minimap_north_local_pos(player_pos, map_scale, 0.0f, true, true);
+    static const float kTestYaws[5] = { 0.0f, 45.0f, 137.5f, -90.0f, 270.0f };
+    for (size_t i = 0u; i < 5u; ++i) {
+        s2cp_minimap_vec3_t locked = s2cp_minimap_north_local_pos(player_pos, map_scale, kTestYaws[i], true, true);
+        CHECK(fabsf(locked.x - ref_pos.x) < 1e-5f &&
+              fabsf(locked.y - ref_pos.y) < 1e-5f &&
+              fabsf(locked.z - ref_pos.z) < 1e-5f,
+              "minimap north-lock localPosition invariant across arbitrary parentRotY");
+    }
+    s2cp_minimap_vec3_t unlocked_90 = s2cp_minimap_north_local_pos((s2cp_minimap_vec3_t){0.0f, 0.0f, -10.0f},
+                                                                   (s2cp_minimap_vec3_t){1.0f, 1.0f, 1.0f},
+                                                                   -90.0f, false, true);
+    /* -playerPos = (0,0,+10), Euler(0, -(-90), 0) = Euler(0, +90, 0) -> (+10, 0, 0) */
+    CHECK(fabsf(unlocked_90.x - 10.0f) < 1e-4f && fabsf(unlocked_90.z) < 1e-4f,
+          "unlocked minimap preserves Quaternion.Euler(0, -parentRotY, 0) projection");
+
+    /* 4. Bounded EVENT_REPLAY backoff (5s -> 10s -> 20s, max 3 bursts per gap) */
+    s2cp_replay_backoff_t rb;
+    s2cp_replay_backoff_reset(&rb);
+    uint32_t d_ms = 0u;
+    CHECK(!s2cp_replay_backoff_allow(&rb, 2u, 2u, 1000ULL, &d_ms), "caught-up seq skips replay");
+    CHECK(s2cp_replay_backoff_allow(&rb, 1u, 3u, 1000ULL, &d_ms) && d_ms == 5000u,
+          "replay burst 1 allowed with 5000ms backoff");
+    CHECK(!s2cp_replay_backoff_allow(&rb, 1u, 3u, 5999ULL, &d_ms), "replay debounced before 5000ms");
+    CHECK(s2cp_replay_backoff_allow(&rb, 1u, 3u, 6000ULL, &d_ms) && d_ms == 10000u,
+          "replay burst 2 allowed with 10000ms backoff");
+    CHECK(s2cp_replay_backoff_allow(&rb, 1u, 3u, 16000ULL, &d_ms) && d_ms == 20000u,
+          "replay burst 3 allowed with 20000ms backoff");
+    CHECK(!s2cp_replay_backoff_allow(&rb, 1u, 3u, 100000ULL, &d_ms),
+          "replay burst 4 capped after 3 identical bursts");
+    CHECK(s2cp_replay_backoff_allow(&rb, 2u, 4u, 100000ULL, &d_ms) && d_ms == 5000u,
+          "new gap resets replay burst budget");
+
+    /* 5. ChestDirector deterministic classification, single-trigger Mimic, per-player & squad Buffs */
+    uint64_t k1 = s2cp_chest_compute_key(451722301u, 12.1f, -4.2f);
+    uint64_t k2 = s2cp_chest_compute_key(451722301u, 12.2f, -4.1f); /* same 0.5m quantized cell (24, -8) */
+    uint64_t k3 = s2cp_chest_compute_key(451722301u, 20.0f, -4.0f);
+    uint64_t k_bonus = s2cp_chest_compute_key(817440341u, 12.1f, -4.2f);
+    CHECK(k1 != 0ULL && k1 == k2 && k1 != k3 && k1 != k_bonus,
+          "chest_key quantizes 0.5m grid deterministically and distinguishes cfg_id/pos");
+
+    s2cp_chest_director_t cd;
+    s2cp_chest_director_reset(&cd, 0x777001u, 35u);
+    uint64_t mimic_key = 0ULL;
+    uint64_t buff_key = 0ULL;
+    for (uint32_t i = 0u; i < 64u && (mimic_key == 0ULL || buff_key == 0ULL); ++i) {
+        uint64_t key = s2cp_chest_compute_key(451722301u, (float)i * 3.0f, (float)i * -2.0f);
+        uint8_t var = 0u;
+        s2cp_chest_kind_t kind = s2cp_chest_classify(&cd, key, &var);
+        if (kind == S2CP_CHEST_MIMIC && mimic_key == 0ULL) {
+            CHECK(var < S2CP_CHEST_MIMIC_COUNT, "mimic variant in 0..2");
+            mimic_key = key;
+        } else if (kind == S2CP_CHEST_BUFF_STAT && buff_key == 0ULL) {
+            CHECK(var < S2CP_CHEST_BUFF_COUNT, "buff variant in 0..9");
+            buff_key = key;
+        }
+    }
+    CHECK(mimic_key != 0ULL && buff_key != 0ULL, "35% roll produces both MIMIC and BUFF_STAT chests");
+
+    /* Strict single-trigger Mimic across 4 co-op players */
+    uint8_t mvar1 = 99u, mvar2 = 99u;
+    CHECK(!s2cp_chest_is_mimic_triggered(&cd, mimic_key), "mimic initially untriggered");
+    CHECK(s2cp_chest_try_trigger_mimic(&cd, mimic_key, &mvar1) && mvar1 < S2CP_CHEST_MIMIC_COUNT,
+          "1st player triggers mimic chest once");
+    CHECK(s2cp_chest_is_mimic_triggered(&cd, mimic_key), "mimic marked triggered");
+    for (int p = 2; p <= 4; ++p) {
+        CHECK(!s2cp_chest_try_trigger_mimic(&cd, mimic_key, &mvar2),
+              "2nd/3rd/4th players blocked from re-triggering mimic");
+    }
+    CHECK(!s2cp_chest_try_claim_buff(&cd, mimic_key, 101u, &mvar2),
+          "mimic chest never grants buff");
+
+    /* Remote mimic lock prevents local trigger */
+    uint64_t remote_mimic = s2cp_chest_compute_key(451722301u, 99.0f, 99.0f);
+    s2cp_chest_mark_mimic_remote(&cd, remote_mimic, 1u);
+    CHECK(s2cp_chest_is_mimic_triggered(&cd, remote_mimic) &&
+          !s2cp_chest_try_trigger_mimic(&cd, remote_mimic, &mvar2),
+          "remote mimic lock prevents duplicate local trigger");
+
+    /* Per-player buff claim tracking (claimed_entity_ids[8], zero double-claim) */
+    uint8_t bvar = 99u;
+    uint32_t players[4] = { 101u, 102u, 103u, 104u };
+    for (size_t i = 0u; i < 4u; ++i) {
+        CHECK(!s2cp_chest_is_buff_claimed(&cd, buff_key, players[i]), "player not yet claimed");
+        CHECK(s2cp_chest_try_claim_buff(&cd, buff_key, players[i], &bvar) && bvar < S2CP_CHEST_BUFF_COUNT,
+              "each co-op player can claim buff chest once");
+        CHECK(s2cp_chest_is_buff_claimed(&cd, buff_key, players[i]), "player marked claimed");
+        CHECK(!s2cp_chest_try_claim_buff(&cd, buff_key, players[i], &bvar),
+              "same player cannot double-claim buff chest");
+    }
+    CHECK(!s2cp_chest_try_claim_buff(&cd, buff_key, 0u, &bvar), "entity_id 0 rejected");
+    CHECK(!s2cp_chest_try_trigger_mimic(&cd, buff_key, &bvar), "buff chest cannot trigger mimic");
+
+    /* Squad grant on Bonus | Data Chest (0_0_817440341) */
+    s2cp_chest_director_t cd0;
+    s2cp_chest_director_reset(&cd0, 0x12345u, 0u); /* 0% mimic => always BUFF_STAT */
+    uint64_t squad_key = s2cp_chest_compute_key(817440341u, 15.0f, 25.0f);
+    uint32_t squad_ids[4] = { 201u, 202u, 203u, 204u };
+    CHECK(s2cp_chest_try_claim_squad_buff(&cd0, squad_key, squad_ids, 4u, &bvar),
+          "squad buff chest grants once for all living players");
+    CHECK(!s2cp_chest_try_claim_squad_buff(&cd0, squad_key, squad_ids, 4u, &bvar),
+          "squad buff chest cannot trigger a second time");
+    for (size_t i = 0u; i < 4u; ++i) {
+        CHECK(s2cp_chest_is_buff_claimed(&cd0, squad_key, squad_ids[i]) &&
+              !s2cp_chest_try_claim_buff(&cd0, squad_key, squad_ids[i], &bvar),
+              "squad members marked claimed so individual re-claim blocked");
+    }
+
+    /* Reset on new floor seed clears previous triggers/claims */
+    s2cp_chest_director_reset(&cd, 0x888002u, 35u);
+    CHECK(!s2cp_chest_is_mimic_triggered(&cd, mimic_key) &&
+          !s2cp_chest_is_buff_claimed(&cd, buff_key, 101u),
+          "chest_director_reset clears floor chest state");
+}
+
 int main(void) {
     test_config_ini();
     test_protocol_wire_and_handshake();
@@ -1064,6 +1269,7 @@ int main(void) {
     test_r6_rtt_peer_table_antireplay_and_n6_filter();
     test_r7_reconnect_fsm_grace_and_resync();
     test_m4_gate2_regressions();
+    test_m1_chest_protocol_minimap_desync_and_director();
 
     if (g_failures == 0) {
         printf("[PASS] test_netcode_sim: all assertions passed.\n");

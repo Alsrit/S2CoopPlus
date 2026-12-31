@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Event description",
   "LanguagesValues": [
-    "One ally is marked, slowed, and hunted. Protect them and clear the squad for Credits.",
+    "One ally is marked and hunted. Keep them alive for a Credits payout.",
     null,
     null,
-    "Напарник помечен и замедлен, на него идёт засада. Прикройте его ради кредитов.",
+    "Напарник под прицелом, за ним идёт засада. Защитите его за награду.",
     null,
     null,
     null,

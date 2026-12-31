@@ -170,6 +170,8 @@ void s2cp_net_hooks_shutdown(void);
 bool s2cp_net_is_host(void);
 bool s2cp_net_is_multiplayer(void);
 bool s2cp_net_broadcast_event(const s2cp_triggered_event_t *evt);
+void s2cp_net_on_level_reset(uint32_t new_seed);
+bool s2cp_net_broadcast_chest_event(const s2cp_chest_event_t *evt);
 void s2cp_net_send_state_checksum(uint32_t tick,
                                   uint32_t level_seed,
                                   uint16_t player_count,
@@ -197,6 +199,7 @@ typedef struct s2cp_resync_snapshot {
 bool s2cp_gameplay_hooks_install(void);
 void s2cp_gameplay_hooks_shutdown(void);
 void s2cp_gameplay_on_remote_event(const s2cp_event_trigger_t *wire_evt);
+void s2cp_gameplay_on_remote_chest_event(const s2cp_chest_event_t *evt);
 void s2cp_gameplay_on_desync_reconcile(const s2cp_state_checksum_t *remote_cs);
 uint64_t s2cp_gameplay_get_active_mod_mask(void);
 bool s2cp_gameplay_export_resync_state(s2cp_resync_snapshot_t *out_snap);

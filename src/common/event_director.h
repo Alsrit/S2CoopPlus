@@ -162,6 +162,7 @@ typedef struct s2cp_event_director {
     bool            floor_cleared; /* latched true until s2cp_event_director_init() on next floor */
     float           event_interval_sec;       /* Base global cooldown in normal mode (default 120.0f) */
     float           chaos_event_interval_sec; /* Base global cooldown under Chaos Protocol 203 (default 60.0f) */
+    float           entry_delay_sec;          /* Floor entry grace delay (default 0.0f in init; 25.0f via config) */
 } s2cp_event_director_t;
 
 /* Pure local SplitMix64 PRNG helpers. */
@@ -208,6 +209,10 @@ void s2cp_event_director_mix_entropy(s2cp_event_director_t *dir, uint64_t salt);
 void s2cp_event_director_set_intervals(s2cp_event_director_t *dir,
                                        float event_interval_sec,
                                        float chaos_event_interval_sec);
+
+/* Configure floor entry grace delay ([0..120]s; Chaos Protocol scales non-zero values by 0.6x with 10s floor). */
+void s2cp_event_director_set_entry_delay(s2cp_event_director_t *dir,
+                                         float delay_sec);
 
 /* Explicitly set or clear floor-cleared latch (cleared automatically by s2cp_event_director_init). */
 void s2cp_event_director_set_floor_cleared(s2cp_event_director_t *dir, bool cleared);

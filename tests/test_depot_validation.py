@@ -38,6 +38,7 @@ APPDATA_DIR = Path(
 
 BANNED_0_0_IDS = {
     1137296146: "Scrap currency (0_0_1137296146)",
+    1900740015: "Data currency (0_0_1900740015)",
     500727718: "ExcludedFromGame unit (0_0_500727718)",
     720809256: "ExcludedFromGame config (0_0_720809256)",
     2124044515: "Unused 0_0 stat (0_0_2124044515)",
@@ -539,8 +540,8 @@ class TestDepotValidation(unittest.TestCase):
         required_keys = hw_schema["required"]
         self.assertEqual(len(required_keys), 49, "Expected 49 required keys in HeadhuntWaveEventConfiguration")
 
-        self.assertEqual(len(self.waves_by_id), 19, f"Expected 19 HeadhuntWaveEvents, got {len(self.waves_by_id)}")
-        expected_wave_ids = set(range(401, 406)) | set(range(421, 431)) | set(range(461, 465))
+        self.assertEqual(len(self.waves_by_id), 22, f"Expected 22 HeadhuntWaveEvents, got {len(self.waves_by_id)}")
+        expected_wave_ids = set(range(401, 406)) | set(range(421, 431)) | set(range(461, 468))
         self.assertEqual(
             set(self.waves_by_id.keys()),
             expected_wave_ids,
@@ -638,6 +639,9 @@ class TestDepotValidation(unittest.TestCase):
             461: 443,
             462: 446,
             464: 447,
+            465: 899,
+            466: 900,
+            467: 901,
         }
         for hid, reward_aid in expected_after_w1.items():
             after_w1 = self.waves_by_id[hid].get("ActionsToSpawnOnPlayersAfterFirstWave") or []
@@ -769,8 +773,29 @@ class TestDepotValidation(unittest.TestCase):
                     f"Action {aid} delayed path must include DeleteSelfAction",
                 )
 
-        # Every HeadhuntWaveEvent must be used by at least one event action
-        self.assertEqual(set(spawn_wave_events.values()), set(self.waves_by_id.keys()))
+        # Every Sector Event HeadhuntWaveEvent must be used by at least one event action;
+        # Mimic ambush waves 465..467 are dispatched by Mimic Actions 896..898.
+        mimic_wave_ids = {465, 466, 467}
+        self.assertEqual(
+            set(spawn_wave_events.values()),
+            set(self.waves_by_id.keys()) - mimic_wave_ids,
+        )
+        for mimic_aid, expected_wid in ((896, 465), (897, 466), (898, 467)):
+            self.assertIn(mimic_aid, self.actions_by_id, f"Missing Mimic Action {mimic_aid}")
+            mimic_act = self.actions_by_id[mimic_aid]
+            spawned_waves = [
+                iid
+                for p in (mimic_act.get("Paths") or [])
+                for res in (p.get("Results") or [])
+                if isinstance(res, dict) and "SpawnHeadhuntEvent" in res.get("$type", "")
+                for _, cid, did, iid in collect_depot_refs(res)
+                if cid == 777001 and did == 1001
+            ]
+            self.assertEqual(
+                spawned_waves,
+                [expected_wid],
+                f"Mimic Action {mimic_aid} must spawn HeadhuntWaveEvent {expected_wid}",
+            )
 
         # 2. OnDeath enemy explosions (439 & 508) MUST use TeamAffiliation == 1, SpawnPosition == 7, SnapToNavMesh == False
         for aid in (439, 508):
@@ -1074,13 +1099,24 @@ class TestDepotValidation(unittest.TestCase):
             30,
             f"All 30 Sector Events (101..130) must have unique icons, got {len(set(event_icon_ids))}/30 unique",
         )
-        for helper_act in list(range(131, 140)) + list(range(431, 448)):
+        for helper_act in list(range(131, 140)) + list(range(431, 448)) + list(range(896, 912)):
             if helper_act in self.actions_by_id:
                 self.assertNotIn(
                     841,
                     cat_ids(self.actions_by_id[helper_act]),
-                    f"Helper Action {helper_act} must NOT be tagged with Category 841",
+                    f"Non-event Action {helper_act} must NOT be tagged with Category 841",
                 )
+                if helper_act >= 896:
+                    self.assertNotIn(
+                        842,
+                        cat_ids(self.actions_by_id[helper_act]),
+                        f"Chest/Mimic Action {helper_act} must NOT be tagged with Category 842",
+                    )
+                    self.assertEqual(
+                        self.actions_by_id[helper_act].get("Categories"),
+                        [],
+                        f"Chest/Mimic Action {helper_act} must have Categories: []",
+                    )
 
         # 4. All 25 modifier demo Actions (871..895) match modifiers 201..206, 251..269 in order
         ordered_mods = sorted(self.modifiers_spec["modifiers"], key=lambda m: m["id"])
@@ -1145,7 +1181,7 @@ class TestDepotValidation(unittest.TestCase):
             self.assertIn("+20 к бронебойности", ru)
             self.assertNotIn("+20% к бронебойности", ru)
 
-        # All Credits reward actions (107, 411, 431..436, 441..444, 446, 447) must award Credits 0_0_1010736343
+        # All Credits reward actions (107, 411, 431..436, 441..444, 446, 447, 899..901) must award Credits 0_0_1010736343
         for aid, min_amt in (
             (107, 150.0),
             (411, 125.0),
@@ -1161,6 +1197,9 @@ class TestDepotValidation(unittest.TestCase):
             (444, 100.0),
             (446, 225.0),
             (447, 200.0),
+            (899, 200.0),
+            (900, 225.0),
+            (901, 250.0),
         ):
             act = self.actions_by_id[aid]
             curr_results = [
@@ -1175,6 +1214,21 @@ class TestDepotValidation(unittest.TestCase):
                 self.assertEqual(cid, 1010736343, f"Action {aid} must award Credits 0_0_1010736343")
                 self.assertIs(cr.get("UseCurrencyGainStat"), True, f"Action {aid} UseCurrencyGainStat must be True")
                 self.assertGreaterEqual(float(cr.get("Amount", 0.0)), min_amt)
+
+        # Buff/Stat chest actions 902..911 must grant pure ModifyStat upgrades with zero currency/Data/Scrap
+        for buff_aid in range(902, 912):
+            self.assertIn(buff_aid, self.actions_by_id, f"Missing Buff/Stat Action {buff_aid}")
+            bact = self.actions_by_id[buff_aid]
+            self.assertIs(bact.get("UniquePipeline"), False, f"Buff Action {buff_aid} UniquePipeline must be False to allow stacking")
+            self.assertIs(bact.get("UseActionLifetime"), False, f"Buff Action {buff_aid} UseActionLifetime must be False")
+            stats_map = get_stat_mod_pairs(bact)
+            self.assertTrue(stats_map, f"Buff Action {buff_aid} must modify at least one stat")
+            for sid in stats_map:
+                self.assertIn(sid, self.official_ids, f"Buff Action {buff_aid} stat 0_0_{sid} missing in 0_0")
+            for p in (bact.get("Paths") or []):
+                for res in (p.get("Results") or []):
+                    if isinstance(res, dict):
+                        self.assertNotIn("ModifyCurrency", res.get("$type", ""), f"Buff Action {buff_aid} must not modify currency")
 
         # 530 (Bounty Protocol [Squad]): flat +12 Credits (UseCurrencyGainStat == False) via Operands.OnMultiKilled
         act530 = self.actions_by_id[530]

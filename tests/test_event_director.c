@@ -2006,6 +2006,67 @@ static void test_antirepeat_window_floors_and_seed_diversity(void) {
     s2cp_event_registry_reset_builtin();
 }
 
+static void test_floor_entry_delay(void) {
+    s2cp_event_director_t dir;
+    s2cp_triggered_event_t evt;
+
+    /* Default init keeps entry_delay_sec == 0.0f so existing tests stay unbroken */
+    s2cp_event_director_init(&dir, 0xE47001u, true);
+    CHECK(fabsf(dir.entry_delay_sec) < 1e-6f, "init defaults entry_delay_sec to 0.0f");
+
+    /* Set 25.0f entry delay: (a) zero events fire during 0..24.9s despite hot conditions */
+    s2cp_event_director_set_entry_delay(&dir, 25.0f);
+    CHECK(fabsf(dir.entry_delay_sec - 25.0f) < 1e-5f, "set_entry_delay stores 25.0f");
+
+    s2cp_game_snapshot_t hot_snap = make_neutral_snap(50000u);
+    hot_snap.player_count = 2u;
+    hot_snap.terror_level = 5u;
+    hot_snap.kills_in_last_10s = 10u;
+    hot_snap.any_player_overheating = true;
+    hot_snap.overheat_target_entity_id = 42u;
+    hot_snap.min_player_health_pct = 0.10f;
+    hot_snap.coop_min_ally_distance_m = 3.0f;
+
+    CHECK(!s2cp_event_director_step(&dir, 10.0f, &hot_snap, &evt),
+          "entry_delay=25.0s blocks hot triggers at t=10.0s");
+    CHECK(!s2cp_event_director_step(&dir, 14.9f, &hot_snap, &evt),
+          "entry_delay=25.0s blocks hot triggers at t=24.9s");
+
+    /* (b) Eligible event triggers once level_time_sec >= 25.0f */
+    CHECK(s2cp_event_director_step(&dir, 0.2f, &hot_snap, &evt) && evt.event_id != EVT_NONE,
+          "entry_delay=25.0s allows eligible event at t=25.1s");
+
+    /* (c) reset_level preserves entry_delay_sec=25.0f and re-arms delay on next floor */
+    s2cp_event_director_reset_level(&dir, 0xE47002u, true, true);
+    CHECK(fabsf(dir.entry_delay_sec - 25.0f) < 1e-5f && fabsf(dir.level_time_sec) < 1e-6f,
+          "reset_level preserves 25.0s entry_delay_sec and resets level_time_sec");
+    CHECK(!s2cp_event_director_step(&dir, 24.5f, &hot_snap, &evt),
+          "next floor blocks events until 25.0s after reset_level");
+    CHECK(s2cp_event_director_step(&dir, 0.6f, &hot_snap, &evt) && evt.event_id != EVT_NONE,
+          "next floor fires event once 25.0s elapsed");
+
+    /* (d) Chaos Protocol scales 25.0s -> 15.0s while keeping 0.0s -> 0.0s */
+    s2cp_event_director_init(&dir, 0xE47003u, true);
+    s2cp_event_director_set_entry_delay(&dir, 25.0f);
+    s2cp_game_snapshot_t chaos_snap = hot_snap;
+    chaos_snap.chaos_protocol_active = true;
+    CHECK(!s2cp_event_director_step(&dir, 14.9f, &chaos_snap, &evt),
+          "Chaos Protocol scales 25.0s entry delay to 15.0s (blocks at 14.9s)");
+    CHECK(s2cp_event_director_step(&dir, 0.2f, &chaos_snap, &evt) && evt.event_id != EVT_NONE,
+          "Chaos Protocol fires once scaled 15.0s entry delay elapses");
+
+    s2cp_event_director_init(&dir, 0xE47004u, true);
+    s2cp_event_director_set_entry_delay(&dir, 0.0f);
+    CHECK(s2cp_event_director_step(&dir, 0.1f, &chaos_snap, &evt) && evt.event_id != EVT_NONE,
+          "entry_delay=0.0s stays 0.0s even under Chaos Protocol");
+
+    /* Clamping [0.0f, 120.0f] */
+    s2cp_event_director_set_entry_delay(&dir, -5.0f);
+    CHECK(fabsf(dir.entry_delay_sec - 0.0f) < 1e-6f, "set_entry_delay clamps <0 to 0.0f");
+    s2cp_event_director_set_entry_delay(&dir, 999.0f);
+    CHECK(fabsf(dir.entry_delay_sec - 120.0f) < 1e-5f, "set_entry_delay clamps >120 to 120.0f");
+}
+
 int main(void) {
     test_splitmix64_reference_vectors();
     test_event_metadata_table();
@@ -2021,6 +2082,7 @@ int main(void) {
     test_disable_event_director_and_quiet_sector();
     test_custom_intervals_and_chaos_scale();
     test_antirepeat_window_floors_and_seed_diversity();
+    test_floor_entry_delay();
 
     if (g_failures == 0) {
         printf("[PASS] test_event_director: all assertions passed.\n");

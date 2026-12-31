@@ -12,6 +12,7 @@
 #define S2CP_PAYLOAD_EVENT_TRIGGER_LEN  28u
 #define S2CP_PAYLOAD_STATE_CHECKSUM_LEN 24u
 #define S2CP_PAYLOAD_RESYNC_LEN         60u
+#define S2CP_PAYLOAD_CHEST_EVENT_LEN    16u
 
 uint32_t s2cp_fnv1a_32_init(void) {
     return S2CP_FNV1A_32_OFFSET;
@@ -105,6 +106,7 @@ static uint16_t s2cp_expected_payload_len(uint8_t msg_type) {
         case S2CP_MSG_EVENT_TRIGGER:  return S2CP_PAYLOAD_EVENT_TRIGGER_LEN;
         case S2CP_MSG_STATE_CHECKSUM: return S2CP_PAYLOAD_STATE_CHECKSUM_LEN;
         case S2CP_MSG_RESYNC:         return S2CP_PAYLOAD_RESYNC_LEN;
+        case S2CP_MSG_CHEST_EVENT:    return S2CP_PAYLOAD_CHEST_EVENT_LEN;
         default:                      return 0u;
     }
 }
@@ -210,6 +212,18 @@ s2cp_status_t s2cp_encode_frame(const s2cp_frame_t *frame,
             s2cp_write_u64_le(p + 40, rs->active_mod_mask_hi);
             s2cp_write_u64_le(p + 48, rs->director_rng_state);
             s2cp_write_u32_le(p + 56, rs->kill_count_total);
+            break;
+        }
+        case S2CP_MSG_CHEST_EVENT: {
+            const s2cp_chest_event_t *ce = &frame->body.chest_event;
+            if (ce->kind != 1u && ce->kind != 2u) {
+                return S2CP_ERR_INVALID_ARG;
+            }
+            s2cp_write_u64_le(p + 0, ce->chest_key);
+            p[8] = ce->kind;
+            p[9] = ce->variant;
+            s2cp_write_u16_le(p + 10, ce->flags);
+            s2cp_write_u32_le(p + 12, ce->opener_entity_id);
             break;
         }
         default:
@@ -329,6 +343,18 @@ s2cp_status_t s2cp_decode_frame(const uint8_t *in_buf,
             rs->kill_count_total      = s2cp_read_u32_le(p + 56);
             if (rs->op < (uint8_t)S2CP_RESYNC_OP_REQUEST ||
                 rs->op > (uint8_t)S2CP_RESYNC_OP_EVENT_REPLAY) {
+                return S2CP_ERR_BAD_LENGTH;
+            }
+            break;
+        }
+        case S2CP_MSG_CHEST_EVENT: {
+            s2cp_chest_event_t *ce = &out_frame->body.chest_event;
+            ce->chest_key        = s2cp_read_u64_le(p + 0);
+            ce->kind             = p[8];
+            ce->variant          = p[9];
+            ce->flags            = s2cp_read_u16_le(p + 10);
+            ce->opener_entity_id = s2cp_read_u32_le(p + 12);
+            if (ce->kind != 1u && ce->kind != 2u) {
                 return S2CP_ERR_BAD_LENGTH;
             }
             break;

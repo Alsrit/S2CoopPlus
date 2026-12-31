@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Event description",
   "LanguagesValues": [
-    "Mortar battery deployed and blast resistance cut. Destroy the battery for Credits.",
+    "Mortar battery deployed and blast armor cut. Knock it out for Credits.",
     null,
     null,
-    "Высажена миномётная батарея, защита от взрывов снижена. Уничтожьте её ради кредитов.",
+    "Развёрнута батарея миномётов, уязвимость к взрывам. Премия за подрыв.",
     null,
     null,
     null,

@@ -25,7 +25,8 @@ typedef enum s2cp_msg_type {
     S2CP_MSG_HEARTBEAT      = 2,
     S2CP_MSG_EVENT_TRIGGER  = 3,
     S2CP_MSG_STATE_CHECKSUM = 4,
-    S2CP_MSG_RESYNC         = 5
+    S2CP_MSG_RESYNC         = 5,
+    S2CP_MSG_CHEST_EVENT    = 6
 } s2cp_msg_type_t;
 
 /* Capability bits stored in s2cp_handshake_t.flags (backward-compatible with v1.1/v1.2 flags == 0). */
@@ -49,6 +50,10 @@ typedef enum s2cp_resync_op {
 
 #define S2CP_RESYNC_FLAG_FLOOR_CLEARED    0x01u
 #define S2CP_RESYNC_FLAG_SUSPEND_TRIGGERS 0x02u
+
+/* Chest event flags stored in s2cp_chest_event_t.flags. */
+#define S2CP_CHEST_FLAG_SQUAD_GRANT       1u
+#define S2CP_CHEST_FLAG_LOCK_CHEST        2u
 
 typedef enum s2cp_platform {
     S2CP_PLATFORM_UNKNOWN      = 0,
@@ -137,6 +142,15 @@ typedef struct s2cp_resync_msg {
     uint32_t kill_count_total;
 } s2cp_resync_msg_t;
 
+/* Fixed wire size: 16 bytes */
+typedef struct s2cp_chest_event {
+    uint64_t chest_key;
+    uint8_t  kind;
+    uint8_t  variant;
+    uint16_t flags;
+    uint32_t opener_entity_id;
+} s2cp_chest_event_t;
+
 typedef struct s2cp_frame {
     uint8_t msg_type;
     uint8_t flags;
@@ -146,6 +160,7 @@ typedef struct s2cp_frame {
         s2cp_event_trigger_t  event_trigger;
         s2cp_state_checksum_t state_checksum;
         s2cp_resync_msg_t     resync;
+        s2cp_chest_event_t    chest_event;
     } body;
 } s2cp_frame_t;
 

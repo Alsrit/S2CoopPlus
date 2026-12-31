@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Event description",
   "LanguagesValues": [
-    "Targeting optics disrupted. Accuracy on the move drops and weapon swaps stall.",
+    "Optics scrambled. Moving accuracy drops and weapon swaps stall fire.",
     null,
     null,
-    "Прицельная оптика сбоит. Точность в движении падает, смена оружия задерживает огонь.",
+    "Оптика сбоит. В движении падает точность, смена оружия сбивает огонь.",
     null,
     null,
     null,

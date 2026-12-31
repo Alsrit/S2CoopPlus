@@ -2,7 +2,7 @@
 
 **English** | [Русский](README.ru.md)
 
-**S2CoopPlus v1.3.4** is a runtime and Depot mod for **Synthetik 2** (Steam, Linux Proton <-> Windows Steam crossplay) that fixes co-op disconnects and desyncs without modifying `Synthetik2.exe` or `GameAssembly.dll` on disk, adds post-disconnect rejoin support, **25 difficulty modifiers** (with up to **6 active lobby slots** instead of 3), **30 data-driven local sector events**, and full integration into the in-game **Compendium**.
+**S2CoopPlus v1.4.0** is a runtime and Depot mod for **Synthetik 2** (Steam, Linux Proton <-> Windows Steam crossplay) that fixes co-op disconnects and desyncs without modifying `Synthetik2.exe` or `GameAssembly.dll` on disk, adds post-disconnect rejoin support, **25 difficulty modifiers** (with up to **6 active lobby slots** instead of 3), **30 data-driven local sector events**, and full integration into the in-game **Compendium**.
 
 ## Features
 - **Clean runtime loader (`version.dll` -> `S2CoopPlus.dll`)**:
@@ -16,6 +16,7 @@
   - `N5`: Minimap north-lock stabilization (`LockMinimapNorth=1`) in multiplayer.
   - `N6`: Crossplay `S2CP` protocol over `0xF9` frames on `NetworkingPipeline.Reliable (0)` (`SteamP2P` / `DirectP2P` / `NetFix`), sliding-window anti-replay protection, active state reconciliation and resync on desync, dynamic `g_depot_hash` (`FNV-1a` across `Depots/777001_1001/` with `CRLF->LF` normalization), and bypass of false mod mismatch warnings in `S2LobbyManager.SetPendingModMismatch` for `Depot 777001_1001`.
   - **Reconnect / Rejoin after disconnect**: host slot reservation and stale session cleanup (`ReconnectGraceSeconds=90.0`), rejoin handshake and state snapshot (`level_seed`, active modifiers, timers, and event history), automatic retry on transient drops (`AutoReconnectAttempts=3`, `AutoReconnectDelaySeconds=2.5`), loading-screen safety fallback (`LoadingScreenSafetyTimeoutSeconds=25.0`), and rejoin recovery on `AlreadyInLobby`.
+  - **Co-op stability & synchronization**: North-locked tactical map and minimap alignment (`LockMinimapNorth=1`) preventing Tab map drift, synchronized co-op dropped item pickup and lifetime handling, cached host updates for smoother frame pacing, and clean floor-transition resync stability.
 - **Content (`Depot 777001_1001` + Compendium + `EventDirector`)**:
   - **25 difficulty modifiers** with EN/RU localization (`201..206`, `251..269`, unified spec `modifiers_spec.json` + generator `scripts/gen_modifiers.py`) and **25 unique thematic icons** from Depot `0_0`, including the `+0%` **Quiet Sector** (`269`) modifier that disables sector events for the run.
   - **Up to 6 difficulty modifiers in lobby (up from 3)**: raises `DifficultyModifiersSwitchableSlots` from 3 to 6 in solo and co-op (Linux Proton <-> Windows Steam) with automatic profile migration.
@@ -24,7 +25,8 @@
   - **30 sector events** in the data-driven registry `Depots/777001_1001/S2CoopPlus_events.json` (built-in `s2cp_json` parser, up to 63 events without recompiling DLLs, safe 12-event fallback, `S2CP 0xF9` sync, **30 unique thematic icons** from Depot `0_0`).
   - **Automatic pause after floor clear**: once all enemies and bosses on the floor are eliminated (or the exit teleporter is activated), `EventDirector` pauses new events (`floor_cleared`) until the next level loads (`SetSeedForLevel`), leaving loot, shops, and extraction uninterrupted.
   - Co-op-safe `exec_scope` split (`HOST_ONLY_WORLD_SPAWN` + `client_local_action_subid` preventing duplicate spawns in multiplayer vs `LOCAL_ALL_PEERS`) and host-authoritative random target selection (`HOST_RANDOM_LIVING` via `SplitMix64` -> `wire_evt.target_entity_id`).
-  - Anti-spam rotation & balanced durations: default global pacing is **120 seconds (2 minutes)** in normal runs and **60 seconds (1 minute)** under **Chaos Protocol** (`203`), configurable via `EventIntervalSeconds` and `ChaosEventIntervalSeconds` in `S2CoopPlus.ini` with `ChaosScale` support; timed event effects last **8–25 seconds** (strict 25s ceiling), with a **rolling 8-event exclusion window** preserved across floors and runs, strict least-triggered-first selection, and host run/floor entropy so the same event does not repeat.
+  - Anti-spam rotation & balanced durations: default global pacing is **120 seconds (2 minutes)** in normal runs and **60 seconds (1 minute)** under **Chaos Protocol** (`203`), with a floor entry grace delay before events start (`EventEntryDelaySeconds=25.0` by default, scaled to **15 seconds** under Chaos Protocol), all configurable in `S2CoopPlus.ini` with `ChaosScale` support. Timed event effects last **8–25 seconds** (strict 25s ceiling), with a **rolling 8-event exclusion window** preserved across floors and runs, strict least-triggered-first selection, and host run/floor entropy so the same event does not repeat.
+  - **Repurposed Data Chests (Buff Caches & Mimic Chests)**: Data Chests on each floor become either a **Buff Cache** granting permanent character stat upgrades (with fair per-player or squad-wide claiming in co-op) or an ambush **Mimic Chest** spawning commando and elite squads with Credits bounties on clear. Mimic rate is configurable via `MimicChestChancePercent=35` in `S2CoopPlus.ini`, and each Mimic triggers strictly once across the entire co-op squad.
   - Native enemy wave spawning via `HeadhuntWaveEvent` (`401..405`, `421..430`, `461..464`) with teleport preview (`0_0_2111434976`), NavMesh validation, standard Credit drops, and localized EN/RU HUD banners via `LocalizeStringEvent`.
   - Full **Linux (Proton) <-> Windows (Steam)** crossplay parity for `S2CP (0xF9)` framing and `g_depot_hash` integrity verification across `Depots/777001_1001/`.
 
@@ -81,11 +83,11 @@ To pack a ready-to-share diagnostic archive (`S2CoopPlus.log`, `S2CoopPlus-prev.
 Attach the generated archive when opening a [GitHub Issue](https://github.com/Alsrit/S2CoopPlus/issues/new/choose) (for co-op issues, include both Host and Client archives when possible).
 
 ## Project Structure
-- `src/common/` — portable C17 code (`S2CP` `0xF9` protocol, netcode policies, INI parser, built-in `s2cp_json` parser, `SplitMix64` data-driven event director).
+- `src/common/` — portable C17 code (`S2CP` `0xF9` protocol, netcode policies, INI parser, built-in `s2cp_json` parser, `SplitMix64` data-driven event and chest directors).
 - `src/native/` — `version.dll` proxy, `hook_x64` decoder/trampoline, IL2CPP bridge, netcode and gameplay hooks.
 - `depot/777001_1001/` — official Depot mod layout (`S2CoopPlus_events.json`, `modifiers_spec.json`, `Configurations/` with modifiers, actions, waves, Compendium tabs, and EN/RU localization).
 - `tools/` & `scripts/` — content generators (`tools/build_events.py`, `scripts/gen_modifiers.py`), build, test, Linux install/uninstall, log collection (`scripts/collect_logs_linux.sh`), and headless `Xvfb` verification scripts.
-- `assets/S2CoopPlus.ini` — configurable timeouts, minimap lock, event intervals/toggles, and log verbosity.
+- `assets/S2CoopPlus.ini` — configurable timeouts, minimap lock, event intervals/entry delay, mimic chest chance, and log verbosity.
 - `packaging/windows/` — Windows Steam install/uninstall scripts, log collector (`collect_logs_windows.ps1` / `.bat`), and guide.
 - `tests/` — unit, schema, static audit, 4-way SHA-256 parity, and Wine x64 tests.
 

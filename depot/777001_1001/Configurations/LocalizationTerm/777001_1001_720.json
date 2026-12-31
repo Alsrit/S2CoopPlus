@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Event description",
   "LanguagesValues": [
-    "Shock squad and lightning strikes disrupt movement. Clear for Credits.",
+    "Shock squad and lightning strikes slow movement. Clear for a payout.",
     null,
     null,
-    "Шоковый отряд и разряды молний замедляют отряд. Зачистите ради кредитов.",
+    "Шоковый отряд и молнии сковывают движение. За ликвидацию назначена премия.",
     null,
     null,
     null,

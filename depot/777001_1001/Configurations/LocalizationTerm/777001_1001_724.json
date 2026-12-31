@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Event description",
   "LanguagesValues": [
-    "Cooling manifolds choke for 25s. Heat surges and bursts stall.",
+    "Cooling chokes for 25s. Heat spikes and bursts stall.",
     null,
     null,
-    "Охлаждение нарушено на 25 с. Растёт нагрев, тормозятся очереди и сброс.",
+    "Охлаждение сбоит 25 с. Ствол быстро греется, очереди вязнут.",
     null,
     null,
     null,

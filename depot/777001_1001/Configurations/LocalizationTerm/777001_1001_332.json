@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Event description",
   "LanguagesValues": [
-    "Low integrity detected. Hunters inbound, shield regen disrupted.",
+    "Low integrity detected. Hunters inbound, shield regen cut.",
     null,
     null,
-    "Критическое повреждение. Высланы охотники, восстановление щита снижено.",
+    "Корпус повреждён. Охотники на подходе, регенерация щита снижена.",
     null,
     null,
     null,

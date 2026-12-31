@@ -160,6 +160,8 @@ void s2cp_config_set_defaults(s2cp_config_t *cfg) {
     cfg->chaos_event_interval_sec     = 60.0f;
     cfg->unlock_all_modifiers_in_lobby = true;
     cfg->chaos_scale                  = 1.0f;
+    cfg->event_entry_delay_sec        = 25.0f;
+    cfg->mimic_chest_chance_pct       = 35u;
     cfg->log_level                    = 1;
     cfg->reliable_resend_min_ms             = 600u;
     cfg->reliable_failure_timeout_sec       = 45.0f;
@@ -203,6 +205,13 @@ void s2cp_config_sanitize(s2cp_config_t *cfg) {
     }
     cfg->chaos_event_interval_sec = s2cp_clamp_f32(cfg->chaos_event_interval_sec, 5.0f, 600.0f);
     cfg->chaos_scale = s2cp_clamp_f32(cfg->chaos_scale, 0.25f, 4.0f);
+    if (!isfinite(cfg->event_entry_delay_sec)) {
+        cfg->event_entry_delay_sec = 25.0f;
+    }
+    cfg->event_entry_delay_sec = s2cp_clamp_f32(cfg->event_entry_delay_sec, 0.0f, 120.0f);
+    if (cfg->mimic_chest_chance_pct > 100u) {
+        cfg->mimic_chest_chance_pct = 100u;
+    }
     if (cfg->log_level < 0) {
         cfg->log_level = 0;
     } else if (cfg->log_level > 3) {
@@ -258,6 +267,10 @@ static void s2cp_apply_kv(s2cp_config_t *cfg, const char *key, const char *val) 
         (void)s2cp_parse_bool(val, &cfg->unlock_all_modifiers_in_lobby);
     } else if (s2cp_ascii_strcasecmp(key, "ChaosScale") == 0) {
         (void)s2cp_parse_float(val, &cfg->chaos_scale);
+    } else if (s2cp_ascii_strcasecmp(key, "EventEntryDelaySeconds") == 0) {
+        (void)s2cp_parse_float(val, &cfg->event_entry_delay_sec);
+    } else if (s2cp_ascii_strcasecmp(key, "MimicChestChancePercent") == 0) {
+        (void)s2cp_parse_u32(val, &cfg->mimic_chest_chance_pct);
     } else if (s2cp_ascii_strcasecmp(key, "LogLevel") == 0) {
         (void)s2cp_parse_i32(val, &cfg->log_level);
     } else if (s2cp_ascii_strcasecmp(key, "ReliableResendMinMs") == 0) {

@@ -1,5 +1,6 @@
 #include "il2cpp_api.h"
 #include "hook_x64.h"
+#include "chest_director.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -10,6 +11,7 @@
 static CRITICAL_SECTION         g_net_cs;
 static bool                     g_net_cs_init = false;
 static DWORD                    g_n4_bypass_tls = TLS_OUT_OF_INDEXES;
+static DWORD                    g_entity_ask_tls = TLS_OUT_OF_INDEXES;
 
 static s2cp_p2p_policy_t        g_client_policy;
 static s2cp_p2p_policy_t        g_host_policy;
@@ -28,6 +30,7 @@ static Il2CppObject * volatile  g_active_direct_p2p    = NULL;
 static Il2CppObject * volatile  g_active_direct_srv_p2p = NULL;
 static Il2CppObject * volatile  g_active_lobby_mgr     = NULL;
 static Il2CppObject * volatile  g_active_loading_mgr   = NULL;
+static Il2CppObject * volatile  g_active_pickup_cli    = NULL;
 
 static volatile LONG g_current_tick        = 0;
 static volatile LONG g_heartbeat_seq       = 1;
@@ -47,6 +50,28 @@ static uint64_t      g_last_resync_req_ms       = 0ULL;
 #define S2CP_EVENT_RING_CAP 16u
 static s2cp_event_trigger_t g_host_event_ring[S2CP_EVENT_RING_CAP];
 static size_t               g_host_event_ring_count = 0u;
+
+/* R1: Per-peer EVENT_REPLAY exponential backoff & EntityAsk warning rate limit */
+#define S2CP_REPLAY_BACKOFF_CAP 16u
+typedef struct s2cp_peer_replay_backoff {
+    bool                  used;
+    int32_t               peer_id;
+    s2cp_replay_backoff_t st;
+} s2cp_peer_replay_backoff_t;
+static s2cp_peer_replay_backoff_t g_host_replay_backoff[S2CP_REPLAY_BACKOFF_CAP];
+
+static uint32_t g_entity_ask_warn_seen       = 0u;
+static uint32_t g_entity_ask_warn_suppressed = 0u;
+static uint64_t g_entity_ask_warn_win_ms     = 0ULL;
+
+/* R3: Client 500ms local pickup debounce table (never locks failed pickups permanently) */
+#define S2CP_PICKUP_DEBOUNCE_CAP 64u
+#define S2CP_PICKUP_DEBOUNCE_MS  500ULL
+typedef struct s2cp_pickup_debounce {
+    int32_t  pickup_eid;
+    uint64_t last_try_ms;
+} s2cp_pickup_debounce_t;
+static s2cp_pickup_debounce_t g_cli_pickup_debounce[S2CP_PICKUP_DEBOUNCE_CAP];
 
 /* Defer epoch incremented on CampaignEnd/shutdown so unlocked replays never requeue stale items */
 static uint32_t g_defer_epoch = 0u;
@@ -104,6 +129,22 @@ static Il2CppClass *g_cls_camp_started        = NULL;
 static Il2CppClass *g_cls_task_bool           = NULL;
 static Il2CppClass *g_cls_list_guid           = NULL;
 static Il2CppClass *g_cls_list_part_guid      = NULL;
+static Il2CppClass *g_cls_string              = NULL;
+static Il2CppClass *g_cls_pickup_host         = NULL;
+static Il2CppClass *g_cls_entity_host         = NULL;
+static Il2CppClass *g_cls_def_pickup          = NULL;
+static Il2CppClass *g_cls_wep_pickup          = NULL;
+static Il2CppClass *g_cls_interaction_mgr     = NULL;
+static Il2CppClass *g_cls_def_pickup_model    = NULL;
+static Il2CppClass *g_cls_pickup_rec_model    = NULL;
+static Il2CppClass *g_cls_def_pickup_cre      = NULL;
+static Il2CppClass *g_cls_wep_pickup_cre      = NULL;
+static Il2CppClass *g_cls_game_entity         = NULL;
+static Il2CppClass *g_cls_unity_obj           = NULL;
+static Il2CppClass *g_cls_game_object         = NULL;
+static Il2CppClass *g_cls_component           = NULL;
+static Il2CppClass *g_cls_transform           = NULL;
+static Il2CppClass *g_cls_unity_debug         = NULL;
 
 typedef Il2CppClass *(*fn_il2cpp_class_get_nested_types_t)(Il2CppClass *klass, void **iter);
 typedef const Il2CppType *(*fn_il2cpp_method_get_return_type_t)(const MethodInfo *method);
@@ -197,6 +238,32 @@ static int32_t g_off_list_size             = -1;
 static int32_t g_off_dict_entries          = -1;
 static int32_t g_off_dict_count            = -1;
 
+/* R2: MinimapManager & UnityEngine.Object offsets */
+static int32_t g_off_unity_cached_ptr      = -1;
+static int32_t g_off_minimap_parent        = -1;
+static int32_t g_off_minimap_cam_target    = -1;
+
+/* R3: Pickup & Entity offsets */
+static int32_t g_off_pickup_host_picked    = -1;
+static int32_t g_off_pickup_host_recycled  = -1;
+static int32_t g_off_pickup_host_sent_alt  = -1;
+static int32_t g_off_pickup_host_active    = -1;
+static int32_t g_off_pickup_cli_sent       = -1;
+static int32_t g_off_pickup_cli_active     = -1;
+static int32_t g_off_def_model_eid         = -1;
+static int32_t g_off_rec_model_eid         = -1;
+static int32_t g_off_def_cre_eid           = -1;
+static int32_t g_off_wep_cre_eid           = -1;
+static int32_t g_off_entity_id             = -1;
+static int32_t g_off_entity_is_local       = -1;
+static int32_t g_off_def_self_destruct     = -1;
+static int32_t g_off_def_destruct_timer    = -1;
+static int32_t g_off_def_is_setup          = -1;
+static int32_t g_off_def_source            = -1;
+static int32_t g_off_def_interacted_ids    = -1;
+static int32_t g_off_wep_is_setup          = -1;
+static int32_t g_off_wep_source            = -1;
+
 static const MethodInfo *g_mi_time_unscaled         = NULL;
 static const MethodInfo *g_mi_steam_get_writer      = NULL;
 static const MethodInfo *g_mi_steam_ret_writer      = NULL;
@@ -239,6 +306,12 @@ static const MethodInfo *g_mi_act_create            = NULL;
 static const MethodInfo *g_mi_shop_init             = NULL;
 static const MethodInfo *g_mi_campaign_end          = NULL;
 static const MethodInfo *g_mi_dict_contains_key     = NULL;
+static const MethodInfo *g_mi_go_get_transform      = NULL;
+static const MethodInfo *g_mi_comp_get_transform    = NULL;
+static const MethodInfo *g_mi_tr_get_position       = NULL;
+static const MethodInfo *g_mi_tr_get_local_scale    = NULL;
+static const MethodInfo *g_mi_tr_set_local_pos      = NULL;
+static const MethodInfo *g_mi_tr_set_local_rot      = NULL;
 
 /* Defer-replay auxiliary state for GCHandles */
 typedef struct s2cp_defer_aux {
@@ -323,6 +396,14 @@ typedef void (*fn_void_obj_t)(Il2CppObject *self, Il2CppObject *arg, const Metho
 typedef void (*fn_void_obj2_t)(Il2CppObject *self, Il2CppObject *a1, Il2CppObject *a2, const MethodInfo *mi);
 typedef void (*fn_void_i32_obj_t)(Il2CppObject *self, int32_t a1, Il2CppObject *a2, const MethodInfo *mi);
 typedef void (*fn_void_f32_t)(Il2CppObject *self, float arg, const MethodInfo *mi);
+typedef void (*fn_void_u8_t)(Il2CppObject *self, uint8_t arg, const MethodInfo *mi);
+typedef void (*fn_void_obj_u8_t)(Il2CppObject *self, Il2CppObject *a1, uint8_t a2, const MethodInfo *mi);
+typedef struct s2cp_quat {
+    float x;
+    float y;
+    float z;
+    float w;
+} s2cp_quat_t;
 typedef void (*fn_msg_recv_t)(Il2CppObject *self, int32_t conn_id, Il2CppObject *reader, const MethodInfo *mi);
 typedef void (*fn_net_send_t)(Il2CppObject *self, Il2CppObject *writer, int32_t pipeline, Il2CppObject *player, int32_t send_type, const MethodInfo *mi);
 typedef Il2CppObject *(*fn_obj0_t)(Il2CppObject *self, const MethodInfo *mi);
@@ -395,6 +476,18 @@ static s2cp_hook_t g_hk_shop_upd;
 static s2cp_hook_t g_hk_campaign_end;
 static s2cp_hook_t g_hk_s2net_graceful_disc;
 static s2cp_hook_t g_hk_minimap_rot;
+static s2cp_hook_t g_hk_minimap_show;
+static s2cp_hook_t g_hk_minimap_upd;
+static s2cp_hook_t g_hk_entity_host_recv;
+static s2cp_hook_t g_hk_debug_log_warn;
+static s2cp_hook_t g_hk_pickup_on_wep_created;
+static s2cp_hook_t g_hk_pickup_cli_cleanup;
+static s2cp_hook_t g_hk_pickup_host_recv;
+static s2cp_hook_t g_hk_pickup_host_cleanup;
+static s2cp_hook_t g_hk_def_pickup_upd;
+static s2cp_hook_t g_hk_def_pickup_pickup;
+static s2cp_hook_t g_hk_wep_pickup_pickup;
+static s2cp_hook_t g_hk_interaction_remove;
 
 static s2cp_hook_t g_hk_lobby_mismatch;
 static s2cp_hook_t g_hk_lobby_joined;
@@ -477,6 +570,18 @@ static fn_void0_t            orig_shop_upd              = NULL;
 static fn_void0_t            orig_campaign_end          = NULL;
 static fn_void0_t            orig_s2net_graceful_disc   = NULL;
 static fn_void_f32_t         orig_minimap_rot           = NULL;
+static fn_void_u8_t          orig_minimap_show          = NULL;
+static fn_void0_t            orig_minimap_upd           = NULL;
+static fn_void_obj2_t        orig_entity_host_recv      = NULL;
+static fn_static_void1_t     orig_debug_log_warn        = NULL;
+static fn_void_obj_t         orig_pickup_on_wep_created = NULL;
+static fn_void0_t            orig_pickup_cli_cleanup    = NULL;
+static fn_void_obj2_t        orig_pickup_host_recv      = NULL;
+static fn_void0_t            orig_pickup_host_cleanup   = NULL;
+static fn_void0_t            orig_def_pickup_upd        = NULL;
+static fn_void_obj_u8_t      orig_def_pickup_pickup     = NULL;
+static fn_void_obj_u8_t      orig_wep_pickup_pickup     = NULL;
+static fn_void_obj_t         orig_interaction_remove    = NULL;
 
 static fn_void_obj_t         orig_lobby_mismatch        = NULL;
 static fn_void_obj_t         orig_lobby_joined          = NULL;
@@ -928,6 +1033,313 @@ static void ensure_dict_offsets(Il2CppObject *dict) {
     if (!cls) return;
     if (g_off_dict_entries < 0) g_off_dict_entries = s2cp_il2cpp_get_field_offset(cls, "_entries");
     if (g_off_dict_count < 0)   g_off_dict_count   = s2cp_il2cpp_get_field_offset(cls, "_count");
+}
+
+static s2cp_replay_backoff_t *get_peer_replay_backoff_locked(int32_t peer_id) {
+    int free_idx = -1;
+    for (int i = 0; i < (int)S2CP_REPLAY_BACKOFF_CAP; ++i) {
+        if (g_host_replay_backoff[i].used && g_host_replay_backoff[i].peer_id == peer_id) {
+            return &g_host_replay_backoff[i].st;
+        }
+        if (!g_host_replay_backoff[i].used && free_idx < 0) {
+            free_idx = i;
+        }
+    }
+    int idx = (free_idx >= 0) ? free_idx : 0;
+    g_host_replay_backoff[idx].used    = true;
+    g_host_replay_backoff[idx].peer_id = peer_id;
+    s2cp_replay_backoff_reset(&g_host_replay_backoff[idx].st);
+    return &g_host_replay_backoff[idx].st;
+}
+
+static void clear_all_replay_backoffs_locked(void) {
+    for (size_t i = 0u; i < S2CP_REPLAY_BACKOFF_CAP; ++i) {
+        g_host_replay_backoff[i].used    = false;
+        g_host_replay_backoff[i].peer_id = 0;
+        s2cp_replay_backoff_reset(&g_host_replay_backoff[i].st);
+    }
+}
+
+static bool dict_contains_int_key(Il2CppObject *dict, int32_t key) {
+    if (!dict || !s2cp_is_readable_ptr(dict, 24u) || !g_il2cpp.object_get_class) {
+        return false;
+    }
+    Il2CppClass *dcls = g_il2cpp.object_get_class(dict);
+    if (!dcls) return false;
+    const MethodInfo *mi_ck = s2cp_il2cpp_find_method(dcls, "ContainsKey", 1);
+    if (!mi_ck) return false;
+    void *args[1] = { &key };
+    bool ok = false;
+    Il2CppObject *res = s2cp_il2cpp_invoke_safe(mi_ck, dict, args, &ok);
+    if (ok && res && g_il2cpp.object_unbox) {
+        uint8_t *b = (uint8_t *)g_il2cpp.object_unbox(res);
+        return (b && *b != 0u);
+    }
+    return false;
+}
+
+static Il2CppObject *dict_get_obj_by_int_key(Il2CppObject *dict, int32_t key) {
+    if (!dict || !s2cp_is_readable_ptr(dict, 24u) || !g_il2cpp.object_get_class) {
+        return NULL;
+    }
+    Il2CppClass *dcls = g_il2cpp.object_get_class(dict);
+    if (!dcls) return NULL;
+    const MethodInfo *mi_get = s2cp_il2cpp_find_method(dcls, "get_Item", 1);
+    if (!mi_get) return NULL;
+    void *args[1] = { &key };
+    bool ok = false;
+    Il2CppObject *res = s2cp_il2cpp_invoke_safe(mi_get, dict, args, &ok);
+    return ok ? res : NULL;
+}
+
+static int32_t get_list_size(Il2CppObject *list) {
+    if (!list || !s2cp_is_readable_ptr(list, 24u)) return -1;
+    ensure_list_offsets(list);
+    if (g_off_list_size < 0) return -1;
+    int32_t sz = -1;
+    return read_i32_field(list, g_off_list_size, &sz) ? sz : -1;
+}
+
+static Il2CppObject *get_list_elem(Il2CppObject *list, int32_t idx) {
+    if (!list || idx < 0 || !s2cp_is_readable_ptr(list, 24u)) return NULL;
+    ensure_list_offsets(list);
+    if (g_off_list_items < 0 || g_off_list_size < 0) return NULL;
+    int32_t sz = 0;
+    if (!read_i32_field(list, g_off_list_size, &sz) || idx >= sz) return NULL;
+    Il2CppArray *arr = (Il2CppArray *)read_obj_field(list, g_off_list_items);
+    if (!arr) return NULL;
+    uint32_t cap = 0u;
+    Il2CppObject **elems = (Il2CppObject **)s2cp_il2cpp_get_array_data(arr, &cap);
+    if (!elems || (uint32_t)idx >= cap) return NULL;
+    return elems[idx];
+}
+
+static bool list_remove_at(Il2CppObject *list, int32_t idx) {
+    if (!list || idx < 0 || !s2cp_is_readable_ptr(list, 24u) || !g_il2cpp.object_get_class) {
+        return false;
+    }
+    Il2CppClass *lcls = g_il2cpp.object_get_class(list);
+    if (!lcls) return false;
+    const MethodInfo *mi_ra = s2cp_il2cpp_find_method(lcls, "RemoveAt", 1);
+    if (!mi_ra) return false;
+    void *args[1] = { &idx };
+    bool ok = false;
+    (void)s2cp_il2cpp_invoke_safe(mi_ra, list, args, &ok);
+    return ok;
+}
+
+static bool coll_remove_int(Il2CppObject *coll, int32_t val) {
+    if (!coll || !s2cp_is_readable_ptr(coll, 24u) || !g_il2cpp.object_get_class) {
+        return false;
+    }
+    Il2CppClass *ccls = g_il2cpp.object_get_class(coll);
+    if (!ccls) return false;
+    const MethodInfo *mi_rem = s2cp_il2cpp_find_method(ccls, "Remove", 1);
+    if (!mi_rem) return false;
+    void *args[1] = { &val };
+    bool ok = false;
+    Il2CppObject *res = s2cp_il2cpp_invoke_safe(mi_rem, coll, args, &ok);
+    if (ok && res && g_il2cpp.object_unbox) {
+        uint8_t *b = (uint8_t *)g_il2cpp.object_unbox(res);
+        return (b && *b != 0u);
+    }
+    return ok;
+}
+
+static void coll_clear(Il2CppObject *coll) {
+    if (!coll || !s2cp_is_readable_ptr(coll, 24u) || !g_il2cpp.object_get_class) {
+        return;
+    }
+    Il2CppClass *ccls = g_il2cpp.object_get_class(coll);
+    if (!ccls) return;
+    const MethodInfo *mi_clr = s2cp_il2cpp_find_method(ccls, "Clear", 0);
+    if (!mi_clr) return;
+    bool ok = false;
+    (void)s2cp_il2cpp_invoke_safe(mi_clr, coll, NULL, &ok);
+}
+
+static int32_t get_pickup_entity_id(Il2CppObject *pickup, int32_t source_off) {
+    if (!pickup || source_off < 0 || g_off_entity_id < 0 || !s2cp_is_readable_ptr(pickup, 64u)) {
+        return -1;
+    }
+    Il2CppObject *src = read_obj_field(pickup, source_off);
+    if (!src || !s2cp_is_readable_ptr(src, 32u)) return -1;
+    int32_t eid = -1;
+    return read_i32_field(src, g_off_entity_id, &eid) ? eid : -1;
+}
+
+static bool is_pickup_still_active_on_host(Il2CppObject *host_mgr, int32_t pickup_eid) {
+    if (!host_mgr || pickup_eid <= 0 || g_off_pickup_host_active < 0 ||
+        !s2cp_is_readable_ptr(host_mgr, 64u)) {
+        return false;
+    }
+    Il2CppObject *active_dict = read_obj_field(host_mgr, g_off_pickup_host_active);
+    if (!active_dict || !dict_contains_int_key(active_dict, pickup_eid)) {
+        return false;
+    }
+    Il2CppObject *ctrl = dict_get_obj_by_int_key(active_dict, pickup_eid);
+    if (!ctrl || !s2cp_is_readable_ptr(ctrl, 64u) || !g_il2cpp.object_get_class) {
+        return false;
+    }
+    Il2CppClass *ccls = g_il2cpp.object_get_class(ctrl);
+    bool is_setup = false;
+    if (ccls == g_cls_def_pickup && g_off_def_is_setup >= 0) {
+        if (read_bool_field(ctrl, g_off_def_is_setup, &is_setup)) {
+            return is_setup;
+        }
+    } else if (ccls == g_cls_wep_pickup && g_off_wep_is_setup >= 0) {
+        if (read_bool_field(ctrl, g_off_wep_is_setup, &is_setup)) {
+            return is_setup;
+        }
+    }
+    /* Present in _activePickupsID even if unknown controller subtype */
+    return true;
+}
+
+static bool cli_debounce_allow_and_record(int32_t pickup_eid, uint64_t now_ms) {
+    if (pickup_eid <= 0 || !g_net_cs_init) return true;
+    bool allowed = true;
+    int free_idx = -1;
+    int match_idx = -1;
+    EnterCriticalSection(&g_net_cs);
+    for (int i = 0; i < (int)S2CP_PICKUP_DEBOUNCE_CAP; ++i) {
+        if (g_cli_pickup_debounce[i].pickup_eid == pickup_eid) {
+            match_idx = i;
+            break;
+        }
+        if (g_cli_pickup_debounce[i].pickup_eid <= 0 && free_idx < 0) {
+            free_idx = i;
+        }
+    }
+    if (match_idx >= 0) {
+        uint64_t prev = g_cli_pickup_debounce[match_idx].last_try_ms;
+        if (now_ms >= prev && (now_ms - prev) < S2CP_PICKUP_DEBOUNCE_MS) {
+            allowed = false;
+        } else {
+            g_cli_pickup_debounce[match_idx].last_try_ms = now_ms;
+        }
+    } else {
+        int idx = (free_idx >= 0) ? free_idx : (int)(now_ms % S2CP_PICKUP_DEBOUNCE_CAP);
+        g_cli_pickup_debounce[idx].pickup_eid  = pickup_eid;
+        g_cli_pickup_debounce[idx].last_try_ms = now_ms;
+    }
+    LeaveCriticalSection(&g_net_cs);
+    return allowed;
+}
+
+static void cli_debounce_clear(int32_t pickup_eid) {
+    if (!g_net_cs_init) return;
+    EnterCriticalSection(&g_net_cs);
+    if (pickup_eid <= 0) {
+        memset(g_cli_pickup_debounce, 0, sizeof(g_cli_pickup_debounce));
+    } else {
+        for (size_t i = 0u; i < S2CP_PICKUP_DEBOUNCE_CAP; ++i) {
+            if (g_cli_pickup_debounce[i].pickup_eid == pickup_eid) {
+                g_cli_pickup_debounce[i].pickup_eid  = 0;
+                g_cli_pickup_debounce[i].last_try_ms = 0ULL;
+            }
+        }
+    }
+    LeaveCriticalSection(&g_net_cs);
+}
+
+static bool is_unity_obj_alive(Il2CppObject *obj) {
+    int32_t off = (g_off_unity_cached_ptr >= 0) ? g_off_unity_cached_ptr : 0x10;
+    if (!obj || !s2cp_is_readable_ptr(obj, (size_t)off + sizeof(void *))) {
+        return false;
+    }
+    void *cached = NULL;
+    s2cp_veh_guard_t guard;
+    if (S2CP_VEH_TRY(&guard)) {
+        cached = *(void *const *)((const uint8_t *)obj + off);
+        S2CP_VEH_END(&guard);
+    } else {
+        S2CP_VEH_END(&guard);
+        return false;
+    }
+    return cached != NULL;
+}
+
+static Il2CppObject *get_transform_of_obj(Il2CppObject *obj) {
+    if (!is_unity_obj_alive(obj) || !g_il2cpp.object_get_class) {
+        return NULL;
+    }
+    Il2CppClass *cls = g_il2cpp.object_get_class(obj);
+    if (!cls) return NULL;
+    if (cls == g_cls_transform) {
+        return obj;
+    }
+    const MethodInfo *mi = NULL;
+    if (cls == g_cls_game_object && g_mi_go_get_transform) {
+        mi = g_mi_go_get_transform;
+    } else if (g_mi_comp_get_transform) {
+        mi = g_mi_comp_get_transform;
+    }
+    if (!mi) return NULL;
+
+    bool ok = false;
+    Il2CppObject *tr = s2cp_il2cpp_invoke_safe(mi, obj, NULL, &ok);
+    if (!ok || !is_unity_obj_alive(tr)) {
+        return NULL;
+    }
+    return tr;
+}
+
+static void apply_minimap_north_lock(Il2CppObject *minimap_mgr) {
+    if (!is_unity_obj_alive(minimap_mgr) ||
+        g_off_minimap_parent < 0 || g_off_minimap_cam_target < 0 ||
+        !g_mi_tr_get_position || !g_mi_tr_get_local_scale ||
+        !g_mi_tr_set_local_pos || !g_mi_tr_set_local_rot ||
+        !g_il2cpp.object_unbox) {
+        return;
+    }
+    Il2CppObject *map_parent = read_obj_field(minimap_mgr, g_off_minimap_parent);
+    Il2CppObject *cam_target = read_obj_field(minimap_mgr, g_off_minimap_cam_target);
+    if (!is_unity_obj_alive(map_parent) || !is_unity_obj_alive(cam_target)) {
+        return;
+    }
+    Il2CppObject *map_tr = get_transform_of_obj(map_parent);
+    Il2CppObject *cam_tr = get_transform_of_obj(cam_target);
+    if (!is_unity_obj_alive(map_tr) || !is_unity_obj_alive(cam_tr)) {
+        return;
+    }
+
+    bool ok_pos = false;
+    Il2CppObject *pos_box = s2cp_il2cpp_invoke_safe(g_mi_tr_get_position, cam_tr, NULL, &ok_pos);
+    if (!ok_pos || !pos_box) {
+        return;
+    }
+    const s2cp_minimap_vec3_t *cam_pos = (const s2cp_minimap_vec3_t *)g_il2cpp.object_unbox(pos_box);
+    if (!cam_pos || !s2cp_is_readable_ptr(cam_pos, sizeof(s2cp_minimap_vec3_t))) {
+        return;
+    }
+
+    if (!is_unity_obj_alive(map_tr)) {
+        return;
+    }
+    bool ok_scale = false;
+    Il2CppObject *scale_box = s2cp_il2cpp_invoke_safe(g_mi_tr_get_local_scale, map_tr, NULL, &ok_scale);
+    if (!ok_scale || !scale_box) {
+        return;
+    }
+    const s2cp_minimap_vec3_t *map_scale = (const s2cp_minimap_vec3_t *)g_il2cpp.object_unbox(scale_box);
+    if (!map_scale || !s2cp_is_readable_ptr(map_scale, sizeof(s2cp_minimap_vec3_t))) {
+        return;
+    }
+
+    if (!is_unity_obj_alive(map_tr)) {
+        return;
+    }
+    s2cp_minimap_vec3_t pos_xz = { cam_pos->x, 0.0f, cam_pos->z };
+    s2cp_minimap_vec3_t target_local = s2cp_minimap_north_local_pos(
+        pos_xz, *map_scale, 0.0f, g_cfg.lock_minimap_north, s2cp_net_is_multiplayer());
+    s2cp_quat_t identity = { 0.0f, 0.0f, 0.0f, 1.0f };
+
+    bool ok_set = false;
+    void *pos_args[1] = { &target_local };
+    (void)s2cp_il2cpp_invoke_safe(g_mi_tr_set_local_pos, map_tr, pos_args, &ok_set);
+    void *rot_args[1] = { &identity };
+    (void)s2cp_il2cpp_invoke_safe(g_mi_tr_set_local_rot, map_tr, rot_args, &ok_set);
 }
 
 static Il2CppObject *get_fw_static_obj(FieldInfo *fld) {
@@ -1517,9 +1929,29 @@ static void handle_host_resync_request(int32_t peer_id, const s2cp_resync_msg_t 
         }
         can_replay = (expected_next > snap.last_event_seq && replay_count > 0u);
         LeaveCriticalSection(&g_net_cs);
+    } else if (req->req_seq >= snap.last_event_seq && g_net_cs_init) {
+        EnterCriticalSection(&g_net_cs);
+        s2cp_replay_backoff_t *bo = get_peer_replay_backoff_locked(peer_id);
+        s2cp_replay_backoff_reset(bo);
+        LeaveCriticalSection(&g_net_cs);
     }
 
     if (can_replay) {
+        bool allow = true;
+        uint32_t delay_ms = 0u;
+        if (g_net_cs_init) {
+            EnterCriticalSection(&g_net_cs);
+            s2cp_replay_backoff_t *bo = get_peer_replay_backoff_locked(peer_id);
+            allow = s2cp_replay_backoff_allow(bo, req->req_seq, snap.last_event_seq,
+                                              s2cp_now_ms(), &delay_ms);
+            LeaveCriticalSection(&g_net_cs);
+        }
+        if (!allow) {
+            s2cp_log(2, "R1 Suppressed duplicate EVENT_REPLAY burst (peer=%d req_seq=%u host_seq=%u next_delay_ms=%u)",
+                     peer_id, (unsigned)req->req_seq, (unsigned)snap.last_event_seq, (unsigned)delay_ms);
+            return;
+        }
+
         s2cp_frame_t rframe;
         memset(&rframe, 0, sizeof(rframe));
         rframe.msg_type = S2CP_MSG_RESYNC;
@@ -1743,6 +2175,12 @@ static void handle_s2cp_frame(bool received_on_server, int32_t peer_id, const ui
             }
             break;
         }
+        case S2CP_MSG_CHEST_EVENT: {
+            if (!received_on_server) {
+                s2cp_gameplay_on_remote_chest_event(&frame.body.chest_event);
+            }
+            break;
+        }
         default:
             break;
     }
@@ -1771,14 +2209,28 @@ static bool try_replay_deferred_cb(const s2cp_defer_entry_t *entry,
     switch ((s2cp_defer_kind_t)entry->kind) {
         case S2CP_DEFER_PICKUP_DEFAULT:
             if (arg1 && g_mi_pickup_def) {
-                void *args[1] = { arg1 };
-                ok = invoke_n4_guarded(g_mi_pickup_def, mgr, args, &threw);
+                int32_t eid = -1;
+                if (g_off_def_cre_eid >= 0 && g_off_pickup_cli_active >= 0 &&
+                    read_i32_field(arg1, g_off_def_cre_eid, &eid) && eid > 0 &&
+                    dict_contains_int_key(read_obj_field(mgr, g_off_pickup_cli_active), eid)) {
+                    ok = true;
+                } else {
+                    void *args[1] = { arg1 };
+                    ok = invoke_n4_guarded(g_mi_pickup_def, mgr, args, &threw);
+                }
             }
             break;
         case S2CP_DEFER_PICKUP_WEAPON:
             if (arg1 && g_mi_pickup_wep) {
-                void *args[1] = { arg1 };
-                ok = invoke_n4_guarded(g_mi_pickup_wep, mgr, args, &threw);
+                int32_t eid = -1;
+                if (g_off_wep_cre_eid >= 0 && g_off_pickup_cli_active >= 0 &&
+                    read_i32_field(arg1, g_off_wep_cre_eid, &eid) && eid > 0 &&
+                    dict_contains_int_key(read_obj_field(mgr, g_off_pickup_cli_active), eid)) {
+                    ok = true;
+                } else {
+                    void *args[1] = { arg1 };
+                    ok = invoke_n4_guarded(g_mi_pickup_wep, mgr, args, &threw);
+                }
             }
             break;
         case S2CP_DEFER_ACTION_TRIGGER:
@@ -2850,6 +3302,8 @@ static void hk_srv_init(Il2CppObject *self, Il2CppObject *s2net_mgr, const Metho
     s2cp_p2p_policy_init(&g_host_policy, &g_cfg, s2cp_now_ms(), g_session_nonce ^ 0x484F5354ULL);
     s2cp_peer_table_init(&g_peer_table);
     g_host_event_ring_count = 0u;
+    clear_all_replay_backoffs_locked();
+    memset(g_cli_pickup_debounce, 0, sizeof(g_cli_pickup_debounce));
     LeaveCriticalSection(&g_net_cs);
     if (orig_srv_init) orig_srv_init(self, s2net_mgr, mi);
 }
@@ -3033,6 +3487,7 @@ static void clear_server_lifecycle(Il2CppObject *self) {
     EnterCriticalSection(&g_net_cs);
     s2cp_peer_table_init(&g_peer_table);
     g_host_event_ring_count = 0u;
+    clear_all_replay_backoffs_locked();
     LeaveCriticalSection(&g_net_cs);
 }
 
@@ -3186,6 +3641,7 @@ static Il2CppObject *hk_sess_verify(Il2CppObject *self, const uint8_t *player_gu
 /* ---------------- N4 Serialization & Gameplay Lifecycle Hooks ---------------- */
 
 static void hk_pickup_def(Il2CppObject *self, Il2CppObject *model, const MethodInfo *mi) {
+    if (self) g_active_pickup_cli = self;
     if (is_n4_bypass_active()) {
         if (orig_pickup_def) orig_pickup_def(self, model, mi);
         return;
@@ -3214,6 +3670,7 @@ static void hk_pickup_def(Il2CppObject *self, Il2CppObject *model, const MethodI
 }
 
 static void hk_pickup_wep(Il2CppObject *self, Il2CppObject *model, const MethodInfo *mi) {
+    if (self) g_active_pickup_cli = self;
     if (is_n4_bypass_active()) {
         if (orig_pickup_wep) orig_pickup_wep(self, model, mi);
         return;
@@ -3242,6 +3699,7 @@ static void hk_pickup_wep(Il2CppObject *self, Il2CppObject *model, const MethodI
 }
 
 static void hk_pickup_upd(Il2CppObject *self, const MethodInfo *mi) {
+    if (self) g_active_pickup_cli = self;
     (void)InterlockedIncrement(&g_current_tick);
     if (orig_pickup_upd) {
         s2cp_veh_guard_t guard;
@@ -3253,6 +3711,36 @@ static void hk_pickup_upd(Il2CppObject *self, const MethodInfo *mi) {
         }
     }
     drain_deferred_queue();
+}
+
+static void hk_pickup_on_wep_created(Il2CppObject *self, Il2CppObject *weapon, const MethodInfo *mi) {
+    if (self) g_active_pickup_cli = self;
+    if (orig_pickup_on_wep_created) {
+        s2cp_veh_guard_t guard;
+        if (S2CP_VEH_TRY(&guard)) {
+            orig_pickup_on_wep_created(self, weapon, mi);
+            S2CP_VEH_END(&guard);
+        } else {
+            S2CP_VEH_END(&guard);
+        }
+    }
+    drain_deferred_queue();
+}
+
+static void hk_pickup_cli_cleanup(Il2CppObject *self, const MethodInfo *mi) {
+    if (orig_pickup_cli_cleanup) {
+        s2cp_veh_guard_t guard;
+        if (S2CP_VEH_TRY(&guard)) {
+            orig_pickup_cli_cleanup(self, mi);
+            S2CP_VEH_END(&guard);
+        } else {
+            S2CP_VEH_END(&guard);
+        }
+    }
+    if (g_active_pickup_cli == self) {
+        g_active_pickup_cli = NULL;
+    }
+    cli_debounce_clear(0);
 }
 
 static void hk_act_trig(Il2CppObject *self, Il2CppObject *model, Il2CppObject *sender, const MethodInfo *mi) {
@@ -3376,6 +3864,11 @@ static void hk_campaign_end(Il2CppObject *self, const MethodInfo *mi) {
     s2cp_defer_clear(&g_defer_queue, on_defer_expire_cb, NULL);
     s2cp_peer_table_init(&g_peer_table);
     g_host_event_ring_count = 0u;
+    g_client_last_event_seq = 0u;
+    g_client_replay_bitmap64 = 0ULL;
+    g_last_resync_req_ms = 0ULL;
+    clear_all_replay_backoffs_locked();
+    memset(g_cli_pickup_debounce, 0, sizeof(g_cli_pickup_debounce));
     s2cp_reconnect_on_loading_screen_hide(&g_reconnect_fsm);
     g_reconnect_fsm.mp_connect_pending = false;
     LeaveCriticalSection(&g_net_cs);
@@ -3388,6 +3881,7 @@ static void hk_campaign_end(Il2CppObject *self, const MethodInfo *mi) {
     g_active_steam_srv_p2p  = NULL;
     g_active_direct_p2p     = NULL;
     g_active_direct_srv_p2p = NULL;
+    g_active_pickup_cli     = NULL;
 
     if (!self || !s2cp_is_readable_ptr(self, 32u)) {
         return;
@@ -3418,6 +3912,315 @@ static void hk_minimap_rot(Il2CppObject *self, float input_rot, const MethodInfo
     float norm = s2cp_normalize_minimap_rotation(
         input_rot, g_cfg.lock_minimap_north, s2cp_net_is_multiplayer());
     if (orig_minimap_rot) orig_minimap_rot(self, norm, mi);
+}
+
+static void hk_minimap_show(Il2CppObject *self, uint8_t show, const MethodInfo *mi) {
+    if (orig_minimap_show) {
+        s2cp_veh_guard_t guard;
+        if (S2CP_VEH_TRY(&guard)) {
+            orig_minimap_show(self, show, mi);
+            S2CP_VEH_END(&guard);
+        } else {
+            S2CP_VEH_END(&guard);
+        }
+    }
+    if (show != 0u && g_cfg.lock_minimap_north && s2cp_net_is_multiplayer()) {
+        apply_minimap_north_lock(self);
+    }
+}
+
+static void hk_minimap_upd(Il2CppObject *self, const MethodInfo *mi) {
+    if (orig_minimap_upd) {
+        s2cp_veh_guard_t guard;
+        if (S2CP_VEH_TRY(&guard)) {
+            orig_minimap_upd(self, mi);
+            S2CP_VEH_END(&guard);
+        } else {
+            S2CP_VEH_END(&guard);
+        }
+    }
+    if (g_cfg.lock_minimap_north && s2cp_net_is_multiplayer()) {
+        apply_minimap_north_lock(self);
+    }
+}
+
+/* ---------------- R1 EntityAsk Warning Rate-Limit & R3 Pickup Reliability Hooks ---------------- */
+
+static void hk_entity_host_recv(Il2CppObject *self, Il2CppObject *model, Il2CppObject *session, const MethodInfo *mi) {
+    bool set_tls = (g_entity_ask_tls != TLS_OUT_OF_INDEXES);
+    void *prev_tls = set_tls ? TlsGetValue(g_entity_ask_tls) : NULL;
+    if (set_tls) {
+        TlsSetValue(g_entity_ask_tls, (void *)(uintptr_t)1);
+    }
+    if (orig_entity_host_recv) {
+        s2cp_veh_guard_t guard;
+        if (S2CP_VEH_TRY(&guard)) {
+            orig_entity_host_recv(self, model, session, mi);
+            S2CP_VEH_END(&guard);
+        } else {
+            S2CP_VEH_END(&guard);
+        }
+    }
+    if (set_tls) {
+        TlsSetValue(g_entity_ask_tls, prev_tls);
+    }
+}
+
+static void hk_debug_log_warn(Il2CppObject *msg, const MethodInfo *mi) {
+    if (g_entity_ask_tls != TLS_OUT_OF_INDEXES &&
+        TlsGetValue(g_entity_ask_tls) != NULL &&
+        msg && g_cls_string && g_il2cpp.object_get_class &&
+        g_il2cpp.object_get_class(msg) == g_cls_string) {
+        char buf[256];
+        il2cpp_string_to_utf8((Il2CppString *)msg, buf, sizeof(buf));
+        if (strstr(buf, "EntityAsk") != NULL) {
+            uint64_t now_ms = s2cp_now_ms();
+            bool suppress = false;
+            uint32_t flushed = 0u;
+
+            if (g_net_cs_init) {
+                EnterCriticalSection(&g_net_cs);
+                if (g_entity_ask_warn_seen < 3u) {
+                    g_entity_ask_warn_seen++;
+                    g_entity_ask_warn_win_ms = now_ms;
+                } else if (now_ms >= g_entity_ask_warn_win_ms &&
+                           (now_ms - g_entity_ask_warn_win_ms) >= 30000ULL) {
+                    flushed = g_entity_ask_warn_suppressed;
+                    g_entity_ask_warn_suppressed = 0u;
+                    g_entity_ask_warn_win_ms = now_ms;
+                } else {
+                    g_entity_ask_warn_suppressed++;
+                    suppress = true;
+                }
+                LeaveCriticalSection(&g_net_cs);
+            }
+            if (flushed > 0u) {
+                s2cp_log(2, "R1 Suppressed %u EntityAsk log-churn warnings in last 30s window",
+                         (unsigned)flushed);
+            }
+            if (suppress) {
+                return;
+            }
+        }
+    }
+    if (orig_debug_log_warn) {
+        orig_debug_log_warn(msg, mi);
+    }
+}
+
+static void hk_def_pickup_upd(Il2CppObject *self, const MethodInfo *mi) {
+    if (s2cp_net_is_multiplayer() && self && s2cp_is_readable_ptr(self, 64u)) {
+        if (g_off_def_self_destruct >= 0) {
+            bool has_lifetime = false;
+            if (read_bool_field(self, g_off_def_self_destruct, &has_lifetime) && has_lifetime) {
+                write_bool_field(self, g_off_def_self_destruct, false);
+            }
+        }
+        if (g_off_def_destruct_timer >= 0) {
+            float t = 0.0f;
+            if (read_f32_field(self, g_off_def_destruct_timer, &t) && t < 60.0f) {
+                write_f32_field(self, g_off_def_destruct_timer, 90.0f);
+            }
+        }
+    }
+    if (orig_def_pickup_upd) {
+        s2cp_veh_guard_t guard;
+        if (S2CP_VEH_TRY(&guard)) {
+            orig_def_pickup_upd(self, mi);
+            S2CP_VEH_END(&guard);
+        } else {
+            S2CP_VEH_END(&guard);
+        }
+    }
+}
+
+static void filter_host_confirm_list(Il2CppObject *host_mgr,
+                                     Il2CppObject *list,
+                                     int32_t prev_count,
+                                     int32_t eid_off,
+                                     const char *list_label) {
+    if (!host_mgr || !list || prev_count < 0 || eid_off < 0) {
+        return;
+    }
+    int32_t new_count = get_list_size(list);
+    for (int32_t i = new_count - 1; i >= prev_count; --i) {
+        Il2CppObject *elem = get_list_elem(list, i);
+        int32_t pickup_eid = -1;
+        if (elem && read_i32_field(elem, eid_off, &pickup_eid) && pickup_eid > 0) {
+            if (is_pickup_still_active_on_host(host_mgr, pickup_eid)) {
+                if (list_remove_at(list, i)) {
+                    s2cp_log(1, "R3 Filtered unconsumed Host confirmation in %s (eid=%d remains active)",
+                             list_label, pickup_eid);
+                }
+            }
+        }
+    }
+}
+
+static void hk_pickup_host_recv(Il2CppObject *self, Il2CppObject *model, Il2CppObject *session, const MethodInfo *mi) {
+    bool filter_active = (s2cp_net_is_multiplayer() && self && s2cp_is_readable_ptr(self, 64u));
+    Il2CppObject *picked_list   = NULL;
+    Il2CppObject *recycled_list = NULL;
+    Il2CppObject *sent_alt_list = NULL;
+    int32_t prev_picked   = -1;
+    int32_t prev_recycled = -1;
+    int32_t prev_sent_alt = -1;
+
+    if (filter_active) {
+        if (g_off_pickup_host_picked >= 0) {
+            picked_list = read_obj_field(self, g_off_pickup_host_picked);
+            if (picked_list) prev_picked = get_list_size(picked_list);
+        }
+        if (g_off_pickup_host_recycled >= 0) {
+            recycled_list = read_obj_field(self, g_off_pickup_host_recycled);
+            if (recycled_list) prev_recycled = get_list_size(recycled_list);
+        }
+        if (g_off_pickup_host_sent_alt >= 0) {
+            sent_alt_list = read_obj_field(self, g_off_pickup_host_sent_alt);
+            if (sent_alt_list) prev_sent_alt = get_list_size(sent_alt_list);
+        }
+    }
+
+    if (orig_pickup_host_recv) {
+        s2cp_veh_guard_t guard;
+        if (S2CP_VEH_TRY(&guard)) {
+            orig_pickup_host_recv(self, model, session, mi);
+            S2CP_VEH_END(&guard);
+        } else {
+            S2CP_VEH_END(&guard);
+        }
+    }
+
+    if (filter_active) {
+        filter_host_confirm_list(self, picked_list, prev_picked, g_off_def_model_eid, "_itemsPickedUpModels");
+        filter_host_confirm_list(self, recycled_list, prev_recycled, g_off_rec_model_eid, "_itemsRecycledModels");
+        filter_host_confirm_list(self, sent_alt_list, prev_sent_alt, g_off_def_model_eid, "_pickedupSinceLastSend");
+    }
+}
+
+static void hk_pickup_host_cleanup(Il2CppObject *self, const MethodInfo *mi) {
+    if (orig_pickup_host_cleanup) {
+        s2cp_veh_guard_t guard;
+        if (S2CP_VEH_TRY(&guard)) {
+            orig_pickup_host_cleanup(self, mi);
+            S2CP_VEH_END(&guard);
+        } else {
+            S2CP_VEH_END(&guard);
+        }
+    }
+    cli_debounce_clear(0);
+}
+
+static void prepare_client_pickup_retry(Il2CppObject *pickup_ctrl,
+                                        int32_t source_off,
+                                        Il2CppObject *collector,
+                                        uint8_t is_remote,
+                                        bool *out_skip) {
+    *out_skip = false;
+    if (!s2cp_net_is_multiplayer() || s2cp_net_is_host() || is_remote != 0u ||
+        !pickup_ctrl || !collector || !s2cp_is_readable_ptr(collector, 64u)) {
+        return;
+    }
+    bool is_local_player = false;
+    if (g_off_entity_is_local >= 0 &&
+        (!read_bool_field(collector, g_off_entity_is_local, &is_local_player) || !is_local_player)) {
+        return;
+    }
+    int32_t pickup_eid = get_pickup_entity_id(pickup_ctrl, source_off);
+    if (pickup_eid <= 0) return;
+
+    if (!cli_debounce_allow_and_record(pickup_eid, s2cp_now_ms())) {
+        *out_skip = true;
+        return;
+    }
+
+    if (g_active_pickup_cli && g_off_pickup_cli_sent >= 0 &&
+        s2cp_is_readable_ptr(g_active_pickup_cli, 64u)) {
+        Il2CppObject *sent_set = read_obj_field(g_active_pickup_cli, g_off_pickup_cli_sent);
+        if (sent_set) {
+            if (coll_remove_int(sent_set, pickup_eid)) {
+                s2cp_log(2, "R3 Cleared _alreadySentEntityPickup for retryable pickup eid=%d",
+                         pickup_eid);
+            }
+        }
+    }
+}
+
+static void hk_def_pickup_pickup(Il2CppObject *self, Il2CppObject *collector, uint8_t is_remote, const MethodInfo *mi) {
+    bool skip = false;
+    prepare_client_pickup_retry(self, g_off_def_source, collector, is_remote, &skip);
+    if (skip) return;
+
+    if (orig_def_pickup_pickup) {
+        s2cp_veh_guard_t guard;
+        if (S2CP_VEH_TRY(&guard)) {
+            orig_def_pickup_pickup(self, collector, is_remote, mi);
+            S2CP_VEH_END(&guard);
+        } else {
+            S2CP_VEH_END(&guard);
+        }
+    }
+}
+
+static void hk_wep_pickup_pickup(Il2CppObject *self, Il2CppObject *collector, uint8_t is_remote, const MethodInfo *mi) {
+    bool skip = false;
+    prepare_client_pickup_retry(self, g_off_wep_source, collector, is_remote, &skip);
+    if (skip) return;
+
+    if (orig_wep_pickup_pickup) {
+        s2cp_veh_guard_t guard;
+        if (S2CP_VEH_TRY(&guard)) {
+            orig_wep_pickup_pickup(self, collector, is_remote, mi);
+            S2CP_VEH_END(&guard);
+        } else {
+            S2CP_VEH_END(&guard);
+        }
+    }
+}
+
+static void hk_interaction_remove(Il2CppObject *self, Il2CppObject *interactible, const MethodInfo *mi) {
+    if (orig_interaction_remove) {
+        s2cp_veh_guard_t guard;
+        if (S2CP_VEH_TRY(&guard)) {
+            orig_interaction_remove(self, interactible, mi);
+            S2CP_VEH_END(&guard);
+        } else {
+            S2CP_VEH_END(&guard);
+        }
+    }
+    if (!interactible || !s2cp_is_readable_ptr(interactible, 64u) || !g_il2cpp.object_get_class) {
+        return;
+    }
+    Il2CppClass *icls = g_il2cpp.object_get_class(interactible);
+    if (icls == g_cls_def_pickup) {
+        int32_t eid = get_pickup_entity_id(interactible, g_off_def_source);
+        if (eid > 0) {
+            cli_debounce_clear(eid);
+            if (g_active_pickup_cli && g_off_pickup_cli_sent >= 0 &&
+                s2cp_is_readable_ptr(g_active_pickup_cli, 64u)) {
+                Il2CppObject *sent_set = read_obj_field(g_active_pickup_cli, g_off_pickup_cli_sent);
+                if (sent_set) (void)coll_remove_int(sent_set, eid);
+            }
+        }
+        write_bool_field(interactible, g_off_def_is_setup, false);
+        write_bool_field(interactible, g_off_def_self_destruct, false);
+        write_f32_field(interactible, g_off_def_destruct_timer, 0.0f);
+        if (g_off_def_interacted_ids >= 0) {
+            Il2CppObject *ids = read_obj_field(interactible, g_off_def_interacted_ids);
+            if (ids) coll_clear(ids);
+        }
+    } else if (icls == g_cls_wep_pickup) {
+        int32_t eid = get_pickup_entity_id(interactible, g_off_wep_source);
+        if (eid > 0) {
+            cli_debounce_clear(eid);
+            if (g_active_pickup_cli && g_off_pickup_cli_sent >= 0 &&
+                s2cp_is_readable_ptr(g_active_pickup_cli, 64u)) {
+                Il2CppObject *sent_set = read_obj_field(g_active_pickup_cli, g_off_pickup_cli_sent);
+                if (sent_set) (void)coll_remove_int(sent_set, eid);
+            }
+        }
+        write_bool_field(interactible, g_off_wep_is_setup, false);
+    }
 }
 
 /* ---------------- R7 Lobby & Loading Screen Hooks (UniTask sret ABI) ---------------- */
@@ -3626,11 +4429,19 @@ bool s2cp_net_hooks_install(void) {
     if (g_n4_bypass_tls == TLS_OUT_OF_INDEXES) {
         g_n4_bypass_tls = TlsAlloc();
     }
+    if (g_entity_ask_tls == TLS_OUT_OF_INDEXES) {
+        g_entity_ask_tls = TlsAlloc();
+    }
     memset(g_defer_aux, 0, sizeof(g_defer_aux));
     memset(g_conn_timing, 0, sizeof(g_conn_timing));
     memset(g_rel_timing, 0, sizeof(g_rel_timing));
     memset(g_host_event_ring, 0, sizeof(g_host_event_ring));
     g_host_event_ring_count = 0u;
+    clear_all_replay_backoffs_locked();
+    memset(g_cli_pickup_debounce, 0, sizeof(g_cli_pickup_debounce));
+    g_entity_ask_warn_seen       = 0u;
+    g_entity_ask_warn_suppressed = 0u;
+    g_entity_ask_warn_win_ms     = 0ULL;
 
     (void)rotate_session_nonce();
     uint64_t now_ms = s2cp_now_ms();
@@ -3670,6 +4481,22 @@ bool s2cp_net_hooks_install(void) {
     g_cls_part_guid          = s2cp_il2cpp_find_class("Framework.dll", "Framework.Meta.Lobby", "ParticipantGameplaySessionGuid");
     g_cls_player_verify_resp = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Networking", "PlayerVerifyResponse");
     g_cls_camp_started       = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Networking", "CampaignStarted");
+    g_cls_string             = s2cp_il2cpp_find_class("mscorlib.dll", "System", "String");
+    g_cls_pickup_host        = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Meta.Networking.Serialization.Manager", "PickupSerializationManagerHost");
+    g_cls_entity_host        = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Meta.Networking.Serialization.Manager", "EntitySerializationManagerHost");
+    g_cls_def_pickup         = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Gameplay.Entities.Interactibles", "DefaultPickupController");
+    g_cls_wep_pickup         = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Gameplay.Entities.Interactibles", "WeaponPickupController");
+    g_cls_interaction_mgr    = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Gameplay.Entities.Interactibles", "InteractionManager");
+    g_cls_def_pickup_model   = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Meta.Networking.Serialization.Model", "DefaultPickupModel");
+    g_cls_pickup_rec_model   = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Meta.Networking.Serialization.Model", "PickupRecycleModel");
+    g_cls_def_pickup_cre     = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Meta.Networking.Serialization.Model", "DefaultPickupCreationModel");
+    g_cls_wep_pickup_cre     = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Meta.Networking.Serialization.Model", "WeaponPickupCreationModel");
+    g_cls_game_entity        = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Gameplay.Entities", "GameEntity");
+    g_cls_unity_obj          = s2cp_il2cpp_find_class("UnityEngine.CoreModule.dll", "UnityEngine", "Object");
+    g_cls_game_object        = s2cp_il2cpp_find_class("UnityEngine.CoreModule.dll", "UnityEngine", "GameObject");
+    g_cls_component          = s2cp_il2cpp_find_class("UnityEngine.CoreModule.dll", "UnityEngine", "Component");
+    g_cls_transform          = s2cp_il2cpp_find_class("UnityEngine.CoreModule.dll", "UnityEngine", "Transform");
+    g_cls_unity_debug        = s2cp_il2cpp_find_class("UnityEngine.CoreModule.dll", "UnityEngine", "Debug");
 
     if (g_il2cpp.game_assembly) {
         pfn_class_get_nested_types = (fn_il2cpp_class_get_nested_types_t)(uintptr_t)
@@ -3695,6 +4522,28 @@ bool s2cp_net_hooks_install(void) {
 
     /* Resolve instance field offsets (no const/literal writes) */
     g_off_steam_retry_count     = s2cp_il2cpp_get_field_offset(g_cls_steam_p2p, "_connectRetryCount");
+    g_off_unity_cached_ptr      = s2cp_il2cpp_get_field_offset(g_cls_unity_obj, "m_CachedPtr");
+    g_off_minimap_parent        = s2cp_il2cpp_get_field_offset(cls_minimap, "_minimapParent");
+    g_off_minimap_cam_target    = s2cp_il2cpp_get_field_offset(cls_minimap, "CameraTarget");
+    g_off_pickup_host_picked    = s2cp_il2cpp_get_field_offset(g_cls_pickup_host, "_itemsPickedUpModels");
+    g_off_pickup_host_recycled  = s2cp_il2cpp_get_field_offset(g_cls_pickup_host, "_itemsRecycledModels");
+    g_off_pickup_host_sent_alt  = s2cp_il2cpp_get_field_offset(g_cls_pickup_host, "_pickedupSinceLastSend");
+    g_off_pickup_host_active    = s2cp_il2cpp_get_field_offset(g_cls_pickup_host, "_activePickupsID");
+    g_off_pickup_cli_sent       = s2cp_il2cpp_get_field_offset(g_cls_pickup_ser, "_alreadySentEntityPickup");
+    g_off_pickup_cli_active     = s2cp_il2cpp_get_field_offset(g_cls_pickup_ser, "_activePickupsID");
+    g_off_def_model_eid         = s2cp_il2cpp_get_field_offset(g_cls_def_pickup_model, "PickupEntityID");
+    g_off_rec_model_eid         = s2cp_il2cpp_get_field_offset(g_cls_pickup_rec_model, "PickupEntityID");
+    g_off_def_cre_eid           = s2cp_il2cpp_get_field_offset(g_cls_def_pickup_cre, "<EntityPickupID>k__BackingField");
+    g_off_wep_cre_eid           = s2cp_il2cpp_get_field_offset(g_cls_wep_pickup_cre, "<EntityPickupID>k__BackingField");
+    g_off_entity_id             = s2cp_il2cpp_get_field_offset(g_cls_game_entity, "<ID>k__BackingField");
+    g_off_entity_is_local       = s2cp_il2cpp_get_field_offset(g_cls_game_entity, "<IsLocalPlayer>k__BackingField");
+    g_off_def_self_destruct     = s2cp_il2cpp_get_field_offset(g_cls_def_pickup, "_selfDestructAfterDuraction");
+    g_off_def_destruct_timer    = s2cp_il2cpp_get_field_offset(g_cls_def_pickup, "_destructionTimer");
+    g_off_def_is_setup          = s2cp_il2cpp_get_field_offset(g_cls_def_pickup, "<IsSetup>k__BackingField");
+    g_off_def_source            = s2cp_il2cpp_get_field_offset(g_cls_def_pickup, "<Source>k__BackingField");
+    g_off_def_interacted_ids    = s2cp_il2cpp_get_field_offset(g_cls_def_pickup, "_alreadyInteractedWithEntityPersistentId");
+    g_off_wep_is_setup          = s2cp_il2cpp_get_field_offset(g_cls_wep_pickup, "<IsSetup>k__BackingField");
+    g_off_wep_source            = s2cp_il2cpp_get_field_offset(g_cls_wep_pickup, "<Source>k__BackingField");
     g_off_steam_next_retry      = s2cp_il2cpp_get_field_offset(g_cls_steam_p2p, "_nextConnectRetryTime");
     g_off_steam_retry_pending   = s2cp_il2cpp_get_field_offset(g_cls_steam_p2p, "_connectRetryPending");
     g_off_steam_waiting_relay   = s2cp_il2cpp_get_field_offset(g_cls_steam_p2p, "_waitingForRelay");
@@ -3849,6 +4698,13 @@ bool s2cp_net_hooks_install(void) {
     g_mi_shop_init             = s2cp_il2cpp_find_method(g_cls_shops_ser, "TryToInitializeShopHandler", 1);
     g_mi_campaign_end          = s2cp_il2cpp_find_method(g_cls_s2_net_mgr, "OnGameManagerCampaignEnd", 0);
 
+    g_mi_go_get_transform      = s2cp_il2cpp_find_method(g_cls_game_object, "get_transform", 0);
+    g_mi_comp_get_transform    = s2cp_il2cpp_find_method(g_cls_component, "get_transform", 0);
+    g_mi_tr_get_position       = s2cp_il2cpp_find_method(g_cls_transform, "get_position", 0);
+    g_mi_tr_get_local_scale    = s2cp_il2cpp_find_method(g_cls_transform, "get_localScale", 0);
+    g_mi_tr_set_local_pos      = s2cp_il2cpp_find_method(g_cls_transform, "set_localPosition", 1);
+    g_mi_tr_set_local_rot      = s2cp_il2cpp_find_method(g_cls_transform, "set_localRotation", 1);
+
     g_mi_cli_send = s2cp_il2cpp_find_method(g_cls_net_client, "Send", 4);
     g_mi_srv_send = s2cp_il2cpp_find_method(g_cls_net_server, "Send", 4);
     raw_cli_send  = (fn_net_send_t)s2cp_il2cpp_get_method_ptr(g_mi_cli_send);
@@ -3924,6 +4780,28 @@ bool s2cp_net_hooks_install(void) {
             g_mi_pickup_wep, hk_pickup_wep, (void **)&orig_pickup_wep) ? 1 : 0;
         installed += install_il2cpp_hook(&g_hk_pickup_upd, "PickupSerClient.ComponentUpdate",
             s2cp_il2cpp_find_method(g_cls_pickup_ser, "ComponentUpdate", 0), hk_pickup_upd, (void **)&orig_pickup_upd) ? 1 : 0;
+        installed += install_il2cpp_hook(&g_hk_pickup_on_wep_created, "PickupSerClient.OnNotLocalWeaponCreated",
+            s2cp_il2cpp_find_method(g_cls_pickup_ser, "OnNotLocalWeaponCreated", 1), hk_pickup_on_wep_created, (void **)&orig_pickup_on_wep_created) ? 1 : 0;
+        installed += install_il2cpp_hook(&g_hk_pickup_cli_cleanup, "PickupSerClient.Cleanup",
+            s2cp_il2cpp_find_method(g_cls_pickup_ser, "Cleanup", 0), hk_pickup_cli_cleanup, (void **)&orig_pickup_cli_cleanup) ? 1 : 0;
+        installed += install_il2cpp_hook(&g_hk_pickup_host_recv, "PickupSerHost.ReceiveModel",
+            s2cp_il2cpp_find_method(g_cls_pickup_host, "ReceiveModel", 2), hk_pickup_host_recv, (void **)&orig_pickup_host_recv) ? 1 : 0;
+        installed += install_il2cpp_hook(&g_hk_pickup_host_cleanup, "PickupSerHost.Cleanup",
+            s2cp_il2cpp_find_method(g_cls_pickup_host, "Cleanup", 0), hk_pickup_host_cleanup, (void **)&orig_pickup_host_cleanup) ? 1 : 0;
+
+        installed += install_il2cpp_hook(&g_hk_def_pickup_upd, "DefaultPickupController.Update",
+            s2cp_il2cpp_find_method(g_cls_def_pickup, "Update", 0), hk_def_pickup_upd, (void **)&orig_def_pickup_upd) ? 1 : 0;
+        installed += install_il2cpp_hook(&g_hk_def_pickup_pickup, "DefaultPickupController.Pickup",
+            s2cp_il2cpp_find_method(g_cls_def_pickup, "Pickup", 2), hk_def_pickup_pickup, (void **)&orig_def_pickup_pickup) ? 1 : 0;
+        installed += install_il2cpp_hook(&g_hk_wep_pickup_pickup, "WeaponPickupController.Pickup",
+            s2cp_il2cpp_find_method(g_cls_wep_pickup, "Pickup", 2), hk_wep_pickup_pickup, (void **)&orig_wep_pickup_pickup) ? 1 : 0;
+        installed += install_il2cpp_hook(&g_hk_interaction_remove, "InteractionManager.RemoveInteractible",
+            s2cp_il2cpp_find_method(g_cls_interaction_mgr, "RemoveInteractible", 1), hk_interaction_remove, (void **)&orig_interaction_remove) ? 1 : 0;
+
+        installed += install_il2cpp_hook(&g_hk_entity_host_recv, "EntitySerHost.ReceiveModel",
+            s2cp_il2cpp_find_method(g_cls_entity_host, "ReceiveModel", 2), hk_entity_host_recv, (void **)&orig_entity_host_recv) ? 1 : 0;
+        installed += install_il2cpp_hook(&g_hk_debug_log_warn, "UnityEngine.Debug.LogWarning(1)",
+            s2cp_il2cpp_find_method(g_cls_unity_debug, "LogWarning", 1), hk_debug_log_warn, (void **)&orig_debug_log_warn) ? 1 : 0;
 
         installed += install_il2cpp_hook(&g_hk_act_trig, "IActionsSer.TryApplyReceivedTrigger",
             g_mi_act_trig, hk_act_trig, (void **)&orig_act_trig) ? 1 : 0;
@@ -3943,6 +4821,10 @@ bool s2cp_net_hooks_install(void) {
 
         installed += install_il2cpp_hook(&g_hk_minimap_rot, "MinimapManager.SetRotation",
             s2cp_il2cpp_find_method(cls_minimap, "SetRotation", 1), hk_minimap_rot, (void **)&orig_minimap_rot) ? 1 : 0;
+        installed += install_il2cpp_hook(&g_hk_minimap_show, "MinimapManager.ShowMap",
+            s2cp_il2cpp_find_method(cls_minimap, "ShowMap", 1), hk_minimap_show, (void **)&orig_minimap_show) ? 1 : 0;
+        installed += install_il2cpp_hook(&g_hk_minimap_upd, "MinimapManager.Update",
+            s2cp_il2cpp_find_method(cls_minimap, "Update", 0), hk_minimap_upd, (void **)&orig_minimap_upd) ? 1 : 0;
         installed += install_il2cpp_hook(&g_hk_lobby_mismatch, "S2LobbyManager.SetPendingModMismatch",
             s2cp_il2cpp_find_method(g_cls_lobby_mgr, "SetPendingModMismatch", 1), hk_lobby_mismatch, (void **)&orig_lobby_mismatch) ? 1 : 0;
     }
@@ -4039,6 +4921,11 @@ void s2cp_net_hooks_shutdown(void) {
         TlsFree(g_n4_bypass_tls);
         g_n4_bypass_tls = TLS_OUT_OF_INDEXES;
     }
+    if (g_entity_ask_tls != TLS_OUT_OF_INDEXES) {
+        TlsFree(g_entity_ask_tls);
+        g_entity_ask_tls = TLS_OUT_OF_INDEXES;
+    }
+    g_active_pickup_cli = NULL;
 }
 
 bool s2cp_net_is_host(void) {
@@ -4067,6 +4954,40 @@ bool s2cp_net_broadcast_event(const s2cp_triggered_event_t *evt) {
         LeaveCriticalSection(&g_net_cs);
     }
 
+    return send_s2cp_frame_via_transport(true, &frame);
+}
+
+void s2cp_net_on_level_reset(uint32_t new_seed) {
+    if (g_net_cs_init) {
+        EnterCriticalSection(&g_net_cs);
+        g_client_last_event_seq  = 0u;
+        g_client_replay_bitmap64 = 0ULL;
+        g_last_resync_req_ms     = 0ULL;
+        g_desync_filter.consecutive_mismatches = 0u;
+        clear_all_replay_backoffs_locked();
+        memset(g_cli_pickup_debounce, 0, sizeof(g_cli_pickup_debounce));
+        LeaveCriticalSection(&g_net_cs);
+    } else {
+        g_client_last_event_seq  = 0u;
+        g_client_replay_bitmap64 = 0ULL;
+        g_last_resync_req_ms     = 0ULL;
+        g_desync_filter.consecutive_mismatches = 0u;
+        clear_all_replay_backoffs_locked();
+        memset(g_cli_pickup_debounce, 0, sizeof(g_cli_pickup_debounce));
+    }
+    s2cp_log(1, "R1 Net level reset (seed=%u): reset client event_seq/bitmap and EVENT_REPLAY backoff",
+             (unsigned)new_seed);
+}
+
+bool s2cp_net_broadcast_chest_event(const s2cp_chest_event_t *evt) {
+    if (!evt || !s2cp_net_is_multiplayer() || !s2cp_net_is_host()) {
+        return false;
+    }
+    s2cp_frame_t frame;
+    memset(&frame, 0, sizeof(frame));
+    frame.msg_type         = S2CP_MSG_CHEST_EVENT;
+    frame.flags            = 0u;
+    frame.body.chest_event = *evt;
     return send_s2cp_frame_via_transport(true, &frame);
 }
 

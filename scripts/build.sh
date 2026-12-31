@@ -27,6 +27,7 @@ COMMON_SRCS=(
     "src/common/netcode_policy.c"
     "src/common/s2cp_json.c"
     "src/common/event_director.c"
+    "src/common/chest_director.c"
 )
 
 CFLAGS_COMMON=(-std=c17 -O2 -Wall -Wextra -Werror -Isrc/common)

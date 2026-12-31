@@ -1,5 +1,6 @@
 #include "il2cpp_api.h"
 #include "hook_x64.h"
+#include "chest_runtime.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -10,6 +11,7 @@
 static CRITICAL_SECTION      g_gp_cs;
 static bool                  g_gp_cs_init = false;
 static s2cp_event_director_t g_director;
+static s2cp_chest_director_t g_chest_dir;
 
 static Il2CppObject * volatile g_entity_mgr      = NULL;
 static Il2CppObject * volatile g_sys_msg_mgr     = NULL;
@@ -47,8 +49,13 @@ static float    g_zero_hostiles_accum_sec   = 0.0f;
 static float    g_recent_spawn_grace_sec    = 0.0f;
 static bool     g_multistage_wave_active    = false;
 static bool     g_teleporter_triggered      = false;
-static float    g_hostile_scan_accum_sec    = 0.0f;
-static int32_t  g_last_living_hostiles      = -1;
+static float    g_hostile_scan_accum_sec       = 0.0f;
+static int32_t  g_last_living_hostiles         = -1;
+static float    g_sim_accum_dt                 = 0.0f;
+static float    g_client_player_poll_accum_sec = 0.0f;
+static bool     g_mods_cached_for_floor        = false;
+static uint32_t g_mods_poll_frames             = 0u;
+static uint64_t g_mods_last_refresh_ms         = 0ULL;
 
 /* R7 desync reconcile latch (set in s2cp_gameplay_on_desync_reconcile, consumed by net_hooks.c) */
 static volatile LONG g_desync_reconcile_pending = 0;
@@ -76,6 +83,12 @@ static bool     g_profile_slots_logged      = false;
 #define S2CP_PENDING_REMOTE_CAP 16u
 static s2cp_event_trigger_t g_pending_remote[S2CP_PENDING_REMOTE_CAP];
 static size_t               g_pending_remote_count = 0u;
+
+/* Pending remote chest event queue & floor chest controller registry */
+static s2cp_chest_event_t     g_pending_remote_chests[S2CP_PENDING_REMOTE_CAP];
+static size_t                 g_pending_remote_chest_count = 0u;
+static s2cp_floor_chest_ref_t g_floor_chests[S2CP_CHEST_MAX_TRACKED];
+static size_t                 g_floor_chests_count = 0u;
 
 /* Pending HUD banner queue for SystemMessageManager.GetNextMessage */
 #define S2CP_BANNER_QUEUE_CAP 8u
@@ -137,6 +150,9 @@ static Il2CppClass *g_cls_depot_data_mgr     = NULL;
 static Il2CppClass *g_cls_depot              = NULL;
 static Il2CppClass *g_cls_depot_selection    = NULL;
 static Il2CppClass *g_cls_s2_lobby_mgr       = NULL;
+static Il2CppClass *g_cls_chest_ctrl         = NULL;
+static Il2CppClass *g_cls_chest_cfg          = NULL;
+static Il2CppClass *g_cls_transform          = NULL;
 
 static FieldInfo   *g_fld_fw_constants       = NULL;
 static FieldInfo   *g_fld_fw_profile_mgr     = NULL;
@@ -180,6 +196,10 @@ static const MethodInfo *g_mi_layout_rebuild        = NULL;
 static const MethodInfo *g_mi_depotsel_add          = NULL;
 static const MethodInfo *g_mi_depotsel_validate     = NULL;
 static const MethodInfo *g_mi_depotsel_save         = NULL;
+static const MethodInfo *g_mi_tr_get_pos            = NULL;
+static const MethodInfo *g_mi_chest_apply_visuals   = NULL;
+static const MethodInfo *g_mi_chest_disable_minimap = NULL;
+static const MethodInfo *g_mi_chest_override_active = NULL;
 
 typedef const Il2CppType *(*fn_il2cpp_class_get_type_t)(Il2CppClass *klass);
 typedef Il2CppObject *(*fn_il2cpp_type_get_object_t)(const Il2CppType *type);
@@ -226,6 +246,13 @@ static int32_t g_off_ddm_available         = -1;
 static int32_t g_off_depot_depot_id        = -1;
 static int32_t g_off_depotsel_id           = -1;
 static int32_t g_off_depotsel_selected     = -1;
+static int32_t g_off_chest_is_active       = -1;
+static int32_t g_off_chest_action_id       = -1;
+static int32_t g_off_chest_config          = -1;
+static int32_t g_off_chest_opened_by       = -1;
+static int32_t g_off_chest_opened_local    = -1;
+static int32_t g_off_chest_entity          = -1;
+static int32_t g_off_chestcfg_resid        = -1;
 
 /* Hooks */
 typedef void (*fn_set_seed_t)(Il2CppObject *self, int32_t seed, const MethodInfo *mi);
@@ -246,6 +273,8 @@ typedef double (*fn_compendium_stat_get_val_t)(Il2CppObject *self, const MethodI
 typedef Il2CppObject *(*fn_obj0_t)(Il2CppObject *self, const MethodInfo *mi);
 typedef void (*fn_void1_obj_t)(Il2CppObject *self, Il2CppObject *arg, const MethodInfo *mi);
 typedef Il2CppObject *(*fn_static_obj0_t)(const MethodInfo *mi);
+typedef void (*fn_chest_net_open_t)(Il2CppObject *self, int32_t entity_id, const MethodInfo *mi);
+typedef void (*fn_chest_open_t)(Il2CppObject *self, Il2CppObject *opened_by, uint8_t is_network_trigger, const MethodInfo *mi);
 
 static s2cp_hook_t g_hk_set_seed;
 static s2cp_hook_t g_hk_sim_update;
@@ -272,6 +301,10 @@ static s2cp_hook_t g_hk_lobby_get_swappable;
 static s2cp_hook_t g_hk_depot_update_sel;
 static s2cp_hook_t g_hk_depot_init_save;
 static s2cp_hook_t g_hk_lobby_get_loaded_depots;
+static s2cp_hook_t g_hk_chest_init_comp;
+static s2cp_hook_t g_hk_chest_on_active;
+static s2cp_hook_t g_hk_chest_net_open;
+static s2cp_hook_t g_hk_chest_open;
 
 static fn_set_seed_t                orig_set_seed             = NULL;
 static fn_sim_update_t              orig_sim_update           = NULL;
@@ -298,6 +331,10 @@ static fn_obj0_t                    orig_lobby_get_swappable  = NULL;
 static fn_void1_obj_t               orig_depot_update_sel     = NULL;
 static fn_void0_t                   orig_depot_init_save      = NULL;
 static fn_static_obj0_t             orig_lobby_get_loaded_depots = NULL;
+static fn_void1_obj_t               orig_chest_init_comp      = NULL;
+static fn_void0_t                   orig_chest_on_active      = NULL;
+static fn_chest_net_open_t          orig_chest_net_open       = NULL;
+static fn_chest_open_t              orig_chest_open           = NULL;
 
 /* ---------------- Safe Field Readers ---------------- */
 
@@ -571,26 +608,45 @@ static bool read_active_mods_from_il2cpp(uint64_t *out_lo,
     return valid;
 }
 
-static uint64_t refresh_active_mod_mask(void) {
+static uint64_t refresh_active_mod_mask_cached(uint64_t now_ms) {
+    bool should_refresh = false;
+    uint64_t cached = 0ULL;
+
+    EnterCriticalSection(&g_gp_cs);
+    cached = g_active_mod_mask;
+    if (g_mods_cached_for_floor) {
+        if ((now_ms - g_mods_last_refresh_ms) >= 5000ULL) {
+            should_refresh = true;
+        }
+    } else {
+        if (g_mods_poll_frames == 0u || (g_mods_poll_frames % 60u) == 0u) {
+            should_refresh = true;
+        }
+        ++g_mods_poll_frames;
+    }
+    LeaveCriticalSection(&g_gp_cs);
+
+    if (!should_refresh) {
+        return cached;
+    }
+
     uint64_t mask    = 0ULL;
     uint64_t mask_hi = 0ULL;
     bool ok = read_active_mods_from_il2cpp(&mask, &mask_hi, NULL);
-
     bool should_log = false;
-    EnterCriticalSection(&g_gp_cs);
-    if (!ok) {
-        g_active_mod_mask    = 0ULL;
-        g_active_mod_mask_hi = 0ULL;
-        LeaveCriticalSection(&g_gp_cs);
-        return 0ULL;
-    }
 
-    g_active_mod_mask    = mask;
-    g_active_mod_mask_hi = mask_hi;
-    if (mask != g_last_logged_mod_mask || mask_hi != g_last_logged_mod_mask_hi) {
-        g_last_logged_mod_mask    = mask;
-        g_last_logged_mod_mask_hi = mask_hi;
-        should_log = true;
+    EnterCriticalSection(&g_gp_cs);
+    if (ok) {
+        g_mods_cached_for_floor = true;
+        g_mods_last_refresh_ms  = now_ms;
+        g_active_mod_mask       = mask;
+        g_active_mod_mask_hi    = mask_hi;
+        if (mask != g_last_logged_mod_mask || mask_hi != g_last_logged_mod_mask_hi) {
+            g_last_logged_mod_mask    = mask;
+            g_last_logged_mod_mask_hi = mask_hi;
+            should_log = true;
+        }
+        cached = mask;
     }
     LeaveCriticalSection(&g_gp_cs);
 
@@ -601,7 +657,7 @@ static uint64_t refresh_active_mod_mask(void) {
                  (mask & S2CP_MOD_BIT_CHAOS_PROTOCOL) ? 1 : 0,
                  (mask_hi & S2CP_MOD_HI_BIT_QUIET_SECTOR) ? 1 : 0);
     }
-    return mask;
+    return cached;
 }
 
 static bool is_chaos_protocol_active(void) {
@@ -982,38 +1038,50 @@ static void build_snapshot(s2cp_game_snapshot_t *snap, float dt_sec, uint64_t no
                 s2cp_log(1, "Floor/run ended (teleporter=%d, gm_state=%d, is_ended=%d); EventDirector suspended until next level",
                          g_teleporter_triggered ? 1 : 0, (int)gm_state, is_ended ? 1 : 0);
             }
-        } else if (!g_floor_cleared) {
+        } else if (!g_floor_cleared && !is_quiet_sector_active()) {
             if (g_recent_spawn_grace_sec > 0.0f) {
                 g_recent_spawn_grace_sec -= step_dt;
                 if (g_recent_spawn_grace_sec < 0.0f) g_recent_spawn_grace_sec = 0.0f;
             }
 
-            g_hostile_scan_accum_sec += step_dt;
-            if (g_hostile_scan_accum_sec >= 0.25f) {
-                float scan_dt = g_hostile_scan_accum_sec;
-                g_hostile_scan_accum_sec = 0.0f;
+            float effective_entry_delay = (g_director.entry_delay_sec <= 0.0f)
+                ? 0.0f
+                : (snap->chaos_protocol_active
+                       ? fmaxf(fminf(g_director.entry_delay_sec, 10.0f), g_director.entry_delay_sec * 0.6f)
+                       : g_director.entry_delay_sec);
 
-                int32_t living_hostiles = count_living_hostile_enemies(players, pcount);
-                g_last_living_hostiles = living_hostiles;
+            bool director_needs_hostile_scan =
+                (g_director.level_time_sec >= effective_entry_delay) &&
+                (g_director.global_cooldown_remaining <= 3.0f);
 
-                if (living_hostiles > 0) {
-                    g_saw_hostile_enemy = true;
-                    g_zero_hostiles_accum_sec = 0.0f;
-                } else if (living_hostiles == 0 && g_saw_hostile_enemy) {
-                    if (g_multistage_wave_active && g_recent_spawn_grace_sec <= 0.0f) {
-                        /* Hold off floor_cleared between Wave 1 and Wave 2 of wave 423 (id=15). */
-                        g_recent_spawn_grace_sec = 8.0f;
-                        g_multistage_wave_active = false;
-                    } else if (!g_multistage_wave_active && g_recent_spawn_grace_sec <= 0.0f) {
-                        g_zero_hostiles_accum_sec += scan_dt;
-                        if (g_zero_hostiles_accum_sec >= 2.0f) {
-                            g_floor_cleared        = true;
-                            g_overheat_latch_sec   = 0.0f;
-                            g_player_overheating   = false;
-                            g_overheat_entity_id   = 0u;
-                            if (!g_floor_cleared_logged) {
-                                g_floor_cleared_logged = true;
-                                s2cp_log(1, "Floor cleared detected; EventDirector suspended until next level");
+            if (director_needs_hostile_scan) {
+                g_hostile_scan_accum_sec += step_dt;
+                if (g_hostile_scan_accum_sec >= 0.50f) {
+                    float scan_dt = g_hostile_scan_accum_sec;
+                    g_hostile_scan_accum_sec = 0.0f;
+
+                    int32_t living_hostiles = count_living_hostile_enemies(players, pcount);
+                    g_last_living_hostiles = living_hostiles;
+
+                    if (living_hostiles > 0) {
+                        g_saw_hostile_enemy = true;
+                        g_zero_hostiles_accum_sec = 0.0f;
+                    } else if (living_hostiles == 0 && g_saw_hostile_enemy) {
+                        if (g_multistage_wave_active && g_recent_spawn_grace_sec <= 0.0f) {
+                            /* Hold off floor_cleared between Wave 1 and Wave 2 of wave 423 (id=15). */
+                            g_recent_spawn_grace_sec = 8.0f;
+                            g_multistage_wave_active = false;
+                        } else if (!g_multistage_wave_active && g_recent_spawn_grace_sec <= 0.0f) {
+                            g_zero_hostiles_accum_sec += scan_dt;
+                            if (g_zero_hostiles_accum_sec >= 2.0f) {
+                                g_floor_cleared        = true;
+                                g_overheat_latch_sec   = 0.0f;
+                                g_player_overheating   = false;
+                                g_overheat_entity_id   = 0u;
+                                if (!g_floor_cleared_logged) {
+                                    g_floor_cleared_logged = true;
+                                    s2cp_log(1, "Floor cleared detected; EventDirector suspended until next level");
+                                }
                             }
                         }
                     }
@@ -1091,15 +1159,18 @@ static bool apply_depot_action_to_entity(uint32_t sub_id, Il2CppObject *target_e
     return ok;
 }
 
-static void enqueue_hud_banner(const s2cp_event_info_t *info) {
-    if (!info || !g_sys_msg_mgr || !g_mi_sysmsg_add ||
+static void enqueue_hud_banner_text(const char *title_en,
+                                        const char *desc_en,
+                                        const char *title_ru,
+                                        const char *desc_ru) {
+    if (!g_sys_msg_mgr || !g_mi_sysmsg_add ||
         !s2cp_is_readable_ptr(g_sys_msg_mgr, 64u)) {
         return;
     }
 
     bool ru = use_russian_ui();
-    const char *title = ru ? info->title_ru : info->title_en;
-    const char *desc  = ru ? info->desc_ru  : info->desc_en;
+    const char *title = ru ? title_ru : title_en;
+    const char *desc  = ru ? desc_ru  : desc_en;
 
     EnterCriticalSection(&g_gp_cs);
     if (g_banner_count < S2CP_BANNER_QUEUE_CAP) {
@@ -1117,6 +1188,537 @@ static void enqueue_hud_banner(const s2cp_event_info_t *info) {
     void *args[1] = { &msg_type };
     bool ok = false;
     (void)s2cp_il2cpp_invoke_safe(g_mi_sysmsg_add, g_sys_msg_mgr, args, &ok);
+}
+
+static void enqueue_hud_banner(const s2cp_event_info_t *info) {
+    if (!info) {
+        return;
+    }
+    enqueue_hud_banner_text(info->title_en, info->desc_en, info->title_ru, info->desc_ru);
+}
+
+/* ---------------- R5: Data Chest Skin Reuse (Buff/Stat Chest + Single-Trigger Mimic) ---------------- */
+
+static void show_chest_hud_banner(uint8_t kind, uint8_t variant) {
+    if (kind == (uint8_t)S2CP_CHEST_MIMIC) {
+        enqueue_hud_banner_text(S2CP_MIMIC_TITLE_EN, S2CP_MIMIC_DESC_EN,
+                                S2CP_MIMIC_TITLE_RU, S2CP_MIMIC_DESC_RU);
+    } else if (kind == (uint8_t)S2CP_CHEST_BUFF_STAT) {
+        uint8_t idx = (uint8_t)(variant % S2CP_CHEST_BUFF_COUNT);
+        enqueue_hud_banner_text(S2CP_BUFF_TITLE_EN, S2CP_CHEST_BUFF_TEXTS[idx].desc_en,
+                                S2CP_BUFF_TITLE_RU, S2CP_CHEST_BUFF_TEXTS[idx].desc_ru);
+    }
+}
+
+static bool identify_data_chest(Il2CppObject *chest_ctrl, uint32_t *out_cfg_id) {
+    if (out_cfg_id) *out_cfg_id = 0u;
+    if (!chest_ctrl || !s2cp_is_readable_ptr(chest_ctrl, 64u)) {
+        return false;
+    }
+
+    uint32_t cfg_id = 0u;
+    if (g_off_chest_config >= 0 && g_off_chestcfg_resid >= 0) {
+        Il2CppObject *cfg = read_ptr_at(chest_ctrl, g_off_chest_config);
+        if (cfg && s2cp_is_readable_ptr(cfg, 32u)) {
+            Il2CppObject *res_id_obj = read_ptr_at(cfg, g_off_chestcfg_resid);
+            int32_t sub_id = 0;
+            if (res_id_obj && read_depot_resource_subid(res_id_obj, 0LL, 0, &sub_id)) {
+                if (sub_id == (int32_t)S2CP_CHEST_CFG_DATA_SET ||
+                    sub_id == (int32_t)S2CP_CHEST_CFG_DATA_BONUS) {
+                    cfg_id = (uint32_t)sub_id;
+                }
+            }
+        }
+    }
+
+    if (cfg_id == 0u && g_off_chest_action_id >= 0) {
+        Il2CppObject *act_res = read_ptr_at(chest_ctrl, g_off_chest_action_id);
+        int32_t act_sub = 0;
+        if (act_res && read_depot_resource_subid(act_res, 0LL, 0, &act_sub)) {
+            if (act_sub == (int32_t)S2CP_CHEST_ACT_DATA_SET) {
+                cfg_id = S2CP_CHEST_CFG_DATA_SET;
+            } else if (act_sub == (int32_t)S2CP_CHEST_ACT_DATA_BONUS) {
+                cfg_id = S2CP_CHEST_CFG_DATA_BONUS;
+            }
+        }
+    }
+
+    if (cfg_id == 0u) {
+        return false;
+    }
+    if (out_cfg_id) *out_cfg_id = cfg_id;
+    return true;
+}
+
+static bool read_chest_world_pos(Il2CppObject *chest_ctrl, s2cp_vec3_t *out_pos) {
+    if (!chest_ctrl || !out_pos) return false;
+    memset(out_pos, 0, sizeof(*out_pos));
+
+    if (g_mi_comp_get_transform && g_mi_tr_get_pos && g_il2cpp.object_unbox) {
+        bool ok = false;
+        Il2CppObject *tr = s2cp_il2cpp_invoke_safe(g_mi_comp_get_transform, chest_ctrl, NULL, &ok);
+        if (ok && tr && s2cp_is_readable_ptr(tr, 16u)) {
+            Il2CppObject *boxed = s2cp_il2cpp_invoke_safe(g_mi_tr_get_pos, tr, NULL, &ok);
+            if (ok && boxed) {
+                const s2cp_vec3_t *v = (const s2cp_vec3_t *)g_il2cpp.object_unbox(boxed);
+                if (v && s2cp_is_readable_ptr(v, sizeof(s2cp_vec3_t)) &&
+                    isfinite(v->x) && isfinite(v->y) && isfinite(v->z)) {
+                    *out_pos = *v;
+                    return true;
+                }
+            }
+        }
+    }
+
+    if (g_off_chest_entity >= 0 && g_off_ent_pos >= 0) {
+        Il2CppObject *ent = read_ptr_at(chest_ctrl, g_off_chest_entity);
+        if (ent && s2cp_is_readable_ptr(ent, 32u) && read_vec3_at(ent, g_off_ent_pos, out_pos)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static uint64_t compute_chest_key_from_ctrl(Il2CppObject *chest_ctrl, uint32_t cfg_id) {
+    s2cp_vec3_t pos;
+    if (!read_chest_world_pos(chest_ctrl, &pos)) {
+        pos.x = 0.0f;
+        pos.z = 0.0f;
+    }
+    return s2cp_chest_compute_key(cfg_id, pos.x, pos.z);
+}
+
+static void track_floor_chest(Il2CppObject *chest_ctrl, uint64_t chest_key, uint32_t cfg_id) {
+    if (!chest_ctrl || !g_gp_cs_init) return;
+    EnterCriticalSection(&g_gp_cs);
+    for (size_t i = 0u; i < g_floor_chests_count; ++i) {
+        if (g_floor_chests[i].ctrl == chest_ctrl) {
+            if (chest_key != 0ULL) g_floor_chests[i].chest_key = chest_key;
+            if (cfg_id != 0u)      g_floor_chests[i].cfg_id = cfg_id;
+            LeaveCriticalSection(&g_gp_cs);
+            return;
+        }
+    }
+    if (g_floor_chests_count < S2CP_CHEST_MAX_TRACKED) {
+        g_floor_chests[g_floor_chests_count].ctrl      = chest_ctrl;
+        g_floor_chests[g_floor_chests_count].chest_key = chest_key;
+        g_floor_chests[g_floor_chests_count].cfg_id    = cfg_id;
+        ++g_floor_chests_count;
+    }
+    LeaveCriticalSection(&g_gp_cs);
+}
+
+static void clear_chest_vanilla_action(Il2CppObject *chest_ctrl) {
+    if (!chest_ctrl || g_off_chest_action_id < 0) return;
+    s2cp_veh_guard_t guard;
+    if (S2CP_VEH_TRY(&guard)) {
+        uint8_t *addr = (uint8_t *)chest_ctrl + g_off_chest_action_id;
+        if (s2cp_is_readable_ptr(addr, sizeof(void *))) {
+            *(Il2CppObject **)addr = NULL;
+        }
+        S2CP_VEH_END(&guard);
+    } else {
+        S2CP_VEH_END(&guard);
+    }
+}
+
+static void lock_and_close_chest_visuals(Il2CppObject *chest_ctrl) {
+    if (!chest_ctrl || !s2cp_is_readable_ptr(chest_ctrl, 64u)) return;
+
+    s2cp_veh_guard_t guard;
+    if (S2CP_VEH_TRY(&guard)) {
+        if (g_off_chest_is_active >= 0) {
+            uint8_t *p = (uint8_t *)chest_ctrl + g_off_chest_is_active;
+            if (s2cp_is_readable_ptr(p, 1u)) {
+                *p = 0u;
+            }
+        }
+        if (g_off_chest_opened_local >= 0) {
+            uint8_t *p = (uint8_t *)chest_ctrl + g_off_chest_opened_local;
+            if (s2cp_is_readable_ptr(p, 1u)) {
+                *p = 1u;
+            }
+        }
+        if (g_off_chest_action_id >= 0) {
+            uint8_t *p = (uint8_t *)chest_ctrl + g_off_chest_action_id;
+            if (s2cp_is_readable_ptr(p, sizeof(void *))) {
+                *(Il2CppObject **)p = NULL;
+            }
+        }
+        S2CP_VEH_END(&guard);
+    } else {
+        S2CP_VEH_END(&guard);
+        return;
+    }
+
+    if (g_mi_chest_override_active) {
+        uint8_t active_flag = 0u;
+        void *args[1] = { &active_flag };
+        bool ok = false;
+        (void)s2cp_il2cpp_invoke_safe(g_mi_chest_override_active, chest_ctrl, args, &ok);
+    }
+    if (g_mi_chest_apply_visuals) {
+        uint8_t disable_minimap = 1u;
+        void *args[1] = { &disable_minimap };
+        bool ok = false;
+        (void)s2cp_il2cpp_invoke_safe(g_mi_chest_apply_visuals, chest_ctrl, args, &ok);
+    }
+    if (g_mi_chest_disable_minimap) {
+        bool ok = false;
+        (void)s2cp_il2cpp_invoke_safe(g_mi_chest_disable_minimap, chest_ctrl, NULL, &ok);
+    }
+}
+
+static uint32_t get_local_player_entity_id(void) {
+    if (!g_entity_mgr || !g_mi_get_local_player || g_off_ent_id < 0 ||
+        !s2cp_is_readable_ptr(g_entity_mgr, 32u)) {
+        return 0u;
+    }
+    bool ok = false;
+    Il2CppObject *lp = s2cp_il2cpp_invoke_safe(g_mi_get_local_player, g_entity_mgr, NULL, &ok);
+    if (!ok || !lp || !s2cp_is_readable_ptr(lp, 32u)) {
+        return 0u;
+    }
+    return (uint32_t)read_i32_at(lp, g_off_ent_id);
+}
+
+static void lock_matching_floor_chests(uint64_t chest_key) {
+    if (chest_key == 0ULL || !g_gp_cs_init) return;
+
+    Il2CppObject *matches[8];
+    size_t match_n = 0u;
+
+    EnterCriticalSection(&g_gp_cs);
+    for (size_t i = 0u; i < g_floor_chests_count; ++i) {
+        Il2CppObject *c = g_floor_chests[i].ctrl;
+        if (!c || !s2cp_is_readable_ptr(c, 64u)) continue;
+        if (g_floor_chests[i].chest_key == chest_key) {
+            if (match_n < 8u) {
+                matches[match_n++] = c;
+            }
+        }
+    }
+    LeaveCriticalSection(&g_gp_cs);
+
+    if (match_n == 0u) {
+        /* Fallback: compute keys lazily for tracked floor chests whose transform initialized late. */
+        Il2CppObject *cands[S2CP_CHEST_MAX_TRACKED];
+        uint32_t cfg_ids[S2CP_CHEST_MAX_TRACKED];
+        size_t cand_n = 0u;
+        EnterCriticalSection(&g_gp_cs);
+        for (size_t i = 0u; i < g_floor_chests_count && cand_n < S2CP_CHEST_MAX_TRACKED; ++i) {
+            if (g_floor_chests[i].ctrl && s2cp_is_readable_ptr(g_floor_chests[i].ctrl, 64u)) {
+                cands[cand_n] = g_floor_chests[i].ctrl;
+                cfg_ids[cand_n] = g_floor_chests[i].cfg_id;
+                ++cand_n;
+            }
+        }
+        LeaveCriticalSection(&g_gp_cs);
+
+        for (size_t i = 0u; i < cand_n; ++i) {
+            uint32_t cid = cfg_ids[i];
+            if (cid == 0u && !identify_data_chest(cands[i], &cid)) {
+                continue;
+            }
+            uint64_t k = compute_chest_key_from_ctrl(cands[i], cid);
+            track_floor_chest(cands[i], k, cid);
+            if (k == chest_key && match_n < 8u) {
+                matches[match_n++] = cands[i];
+            }
+        }
+    }
+
+    for (size_t i = 0u; i < match_n; ++i) {
+        lock_and_close_chest_visuals(matches[i]);
+    }
+}
+
+static void drain_remote_chest_events(void) {
+    s2cp_chest_event_t batch[S2CP_PENDING_REMOTE_CAP];
+    size_t n = 0u;
+
+    EnterCriticalSection(&g_gp_cs);
+    if (g_pending_remote_chest_count > 0u) {
+        n = g_pending_remote_chest_count;
+        memcpy(batch, g_pending_remote_chests, n * sizeof(s2cp_chest_event_t));
+        g_pending_remote_chest_count = 0u;
+    }
+    LeaveCriticalSection(&g_gp_cs);
+
+    if (n == 0u) return;
+    uint32_t local_eid = get_local_player_entity_id();
+
+    for (size_t i = 0u; i < n; ++i) {
+        const s2cp_chest_event_t *ce = &batch[i];
+        if (ce->kind == (uint8_t)S2CP_CHEST_MIMIC) {
+            EnterCriticalSection(&g_gp_cs);
+            s2cp_chest_mark_mimic_remote(&g_chest_dir, ce->chest_key, ce->variant);
+            LeaveCriticalSection(&g_gp_cs);
+            lock_matching_floor_chests(ce->chest_key);
+            show_chest_hud_banner(ce->kind, ce->variant);
+            s2cp_log(1, "R5 Client applied remote Mimic lock (key=0x%016llX variant=%u opener=%u)",
+                     (unsigned long long)ce->chest_key, (unsigned)ce->variant, (unsigned)ce->opener_entity_id);
+        } else if (ce->kind == (uint8_t)S2CP_CHEST_BUFF_STAT) {
+            if ((ce->flags & S2CP_CHEST_FLAG_LOCK_CHEST) != 0u) {
+                lock_matching_floor_chests(ce->chest_key);
+            }
+            if ((ce->flags & S2CP_CHEST_FLAG_SQUAD_GRANT) != 0u ||
+                (local_eid != 0u && ce->opener_entity_id == local_eid)) {
+                show_chest_hud_banner(ce->kind, ce->variant);
+            }
+            s2cp_log(1, "R5 Client processed remote Buff Cache event (key=0x%016llX variant=%u flags=0x%X opener=%u local=%u)",
+                     (unsigned long long)ce->chest_key, (unsigned)ce->variant,
+                     (unsigned)ce->flags, (unsigned)ce->opener_entity_id, (unsigned)local_eid);
+        }
+    }
+}
+
+static void hk_chest_init_comp(Il2CppObject *self, Il2CppObject *entity, const MethodInfo *mi) {
+    if (orig_chest_init_comp) orig_chest_init_comp(self, entity, mi);
+    uint32_t cfg_id = 0u;
+    if (identify_data_chest(self, &cfg_id)) {
+        uint64_t key = compute_chest_key_from_ctrl(self, cfg_id);
+        track_floor_chest(self, key, cfg_id);
+    }
+}
+
+static void hk_chest_on_active(Il2CppObject *self, const MethodInfo *mi) {
+    if (orig_chest_on_active) orig_chest_on_active(self, mi);
+    uint32_t cfg_id = 0u;
+    if (identify_data_chest(self, &cfg_id)) {
+        uint64_t key = compute_chest_key_from_ctrl(self, cfg_id);
+        track_floor_chest(self, key, cfg_id);
+        bool locked = false;
+        EnterCriticalSection(&g_gp_cs);
+        locked = s2cp_chest_is_mimic_triggered(&g_chest_dir, key);
+        LeaveCriticalSection(&g_gp_cs);
+        if (locked) {
+            lock_and_close_chest_visuals(self);
+        }
+    }
+}
+
+static void hk_chest_network_open(Il2CppObject *self, int32_t entity_id, const MethodInfo *mi) {
+    uint32_t cfg_id = 0u;
+    if (identify_data_chest(self, &cfg_id)) {
+        uint64_t chest_key = compute_chest_key_from_ctrl(self, cfg_id);
+        track_floor_chest(self, chest_key, cfg_id);
+        bool mimic_done = false;
+        EnterCriticalSection(&g_gp_cs);
+        mimic_done = s2cp_chest_is_mimic_triggered(&g_chest_dir, chest_key);
+        LeaveCriticalSection(&g_gp_cs);
+        if (mimic_done) {
+            lock_and_close_chest_visuals(self);
+            s2cp_log(1, "R5 Suppressed duplicate ChestController.NetworkOpen on triggered Mimic (key=0x%016llX opener=%d)",
+                     (unsigned long long)chest_key, (int)entity_id);
+            return;
+        }
+    }
+    if (orig_chest_net_open) orig_chest_net_open(self, entity_id, mi);
+}
+
+static void hk_chest_open(Il2CppObject *self,
+                          Il2CppObject *opened_by,
+                          uint8_t is_network_trigger,
+                          const MethodInfo *mi) {
+    uint32_t cfg_id = 0u;
+    if (!identify_data_chest(self, &cfg_id)) {
+        if (orig_chest_open) orig_chest_open(self, opened_by, is_network_trigger, mi);
+        return;
+    }
+
+    uint64_t chest_key = compute_chest_key_from_ctrl(self, cfg_id);
+    track_floor_chest(self, chest_key, cfg_id);
+
+    uint32_t opener_eid = (opened_by && s2cp_is_readable_ptr(opened_by, 32u) && g_off_ent_id >= 0)
+                              ? (uint32_t)read_i32_at(opened_by, g_off_ent_id)
+                              : 0u;
+    bool is_mp   = s2cp_net_is_multiplayer();
+    bool is_host = s2cp_net_is_host();
+
+    EnterCriticalSection(&g_gp_cs);
+    if (g_chest_dir.level_seed != g_level_seed && g_level_seed != 0u) {
+        s2cp_chest_director_reset(&g_chest_dir, g_level_seed, g_cfg.mimic_chest_chance_pct);
+    }
+    uint8_t variant = 0u;
+    s2cp_chest_kind_t kind = s2cp_chest_classify(&g_chest_dir, chest_key, &variant);
+    bool mimic_done = s2cp_chest_is_mimic_triggered(&g_chest_dir, chest_key);
+    LeaveCriticalSection(&g_gp_cs);
+
+    if (kind == S2CP_CHEST_MIMIC && mimic_done) {
+        lock_and_close_chest_visuals(self);
+        s2cp_log(1, "R5 Ignored repeat ChestController.Open on already-triggered Mimic (key=0x%016llX opener=%u net=%u)",
+                 (unsigned long long)chest_key, (unsigned)opener_eid, (unsigned)is_network_trigger);
+        return;
+    }
+
+    /* Always suppress vanilla Data currency reward (0_0_1530840103 / 0_0_1510686706). */
+    clear_chest_vanilla_action(self);
+
+    /* Client peer: allow orig_chest_open to forward SendOpenChest to Host & update local visuals. */
+    if (is_mp && !is_host) {
+        if (orig_chest_open) orig_chest_open(self, opened_by, is_network_trigger, mi);
+        if (kind == S2CP_CHEST_MIMIC || cfg_id == S2CP_CHEST_CFG_DATA_BONUS) {
+            lock_and_close_chest_visuals(self);
+        }
+        return;
+    }
+
+    /* Host or Solo authoritative branch */
+    if (kind == S2CP_CHEST_MIMIC) {
+        EnterCriticalSection(&g_gp_cs);
+        bool triggered_now = s2cp_chest_try_trigger_mimic(&g_chest_dir, chest_key, &variant);
+        LeaveCriticalSection(&g_gp_cs);
+        if (!triggered_now) {
+            lock_and_close_chest_visuals(self);
+            return;
+        }
+
+        if (orig_chest_open) orig_chest_open(self, opened_by, is_network_trigger, mi);
+        lock_and_close_chest_visuals(self);
+
+        Il2CppObject *mimic_target = opened_by;
+        if (!mimic_target || !s2cp_is_readable_ptr(mimic_target, 32u)) {
+            Il2CppObject *players[8];
+            if (collect_players(players) > 0u) {
+                mimic_target = players[0];
+            }
+        }
+        uint32_t mimic_subid = S2CP_CHEST_MIMIC_ACTION_BASE + (uint32_t)(variant % S2CP_CHEST_MIMIC_COUNT);
+        bool spawned = apply_depot_action_to_entity(mimic_subid, mimic_target);
+
+        EnterCriticalSection(&g_gp_cs);
+        if (g_recent_spawn_grace_sec < 6.0f) {
+            g_recent_spawn_grace_sec = 6.0f;
+        }
+        LeaveCriticalSection(&g_gp_cs);
+
+        show_chest_hud_banner((uint8_t)S2CP_CHEST_MIMIC, variant);
+
+        if (is_mp && is_host) {
+            s2cp_chest_event_t cevt;
+            memset(&cevt, 0, sizeof(cevt));
+            cevt.chest_key        = chest_key;
+            cevt.kind             = (uint8_t)S2CP_CHEST_MIMIC;
+            cevt.variant          = variant;
+            cevt.flags            = S2CP_CHEST_FLAG_LOCK_CHEST;
+            cevt.opener_entity_id = opener_eid;
+            (void)s2cp_net_broadcast_chest_event(&cevt);
+        }
+
+        s2cp_log(1, "R5 Mimic Chest triggered ONCE (cfg=%u key=0x%016llX variant=%u action=777001_1001_%u[%d] opener=%u net=%u)",
+                 (unsigned)cfg_id, (unsigned long long)chest_key, (unsigned)variant,
+                 (unsigned)mimic_subid, spawned ? 1 : 0, (unsigned)opener_eid, (unsigned)is_network_trigger);
+        return;
+    }
+
+    if (kind == S2CP_CHEST_BUFF_STAT) {
+        if (cfg_id == S2CP_CHEST_CFG_DATA_BONUS) {
+            Il2CppObject *players[8];
+            size_t pcount = collect_players(players);
+            Il2CppObject *living_objs[8];
+            uint32_t living_ids[8];
+            size_t living_n = 0u;
+
+            for (size_t i = 0u; i < pcount && living_n < 8u; ++i) {
+                Il2CppObject *st = read_ptr_at(players[i], g_off_ent_stats);
+                if (get_stats_health_pct(st) > 0.01f) {
+                    uint32_t peid = (uint32_t)read_i32_at(players[i], g_off_ent_id);
+                    if (peid != 0u) {
+                        living_objs[living_n] = players[i];
+                        living_ids[living_n]  = peid;
+                        ++living_n;
+                    }
+                }
+            }
+            if (living_n == 0u && opened_by && opener_eid != 0u) {
+                living_objs[0] = opened_by;
+                living_ids[0]  = opener_eid;
+                living_n = 1u;
+            }
+
+            EnterCriticalSection(&g_gp_cs);
+            bool claimed = s2cp_chest_try_claim_squad_buff(&g_chest_dir, chest_key, living_ids, living_n, &variant);
+            LeaveCriticalSection(&g_gp_cs);
+            if (!claimed) {
+                lock_and_close_chest_visuals(self);
+                return;
+            }
+
+            if (orig_chest_open) orig_chest_open(self, opened_by, is_network_trigger, mi);
+            lock_and_close_chest_visuals(self);
+
+            uint32_t buff_subid = S2CP_CHEST_BUFF_ACTION_BASE + (uint32_t)(variant % S2CP_CHEST_BUFF_COUNT);
+            size_t applied_cnt = 0u;
+            for (size_t i = 0u; i < living_n; ++i) {
+                if (apply_depot_action_to_entity(buff_subid, living_objs[i])) {
+                    ++applied_cnt;
+                }
+            }
+
+            show_chest_hud_banner((uint8_t)S2CP_CHEST_BUFF_STAT, variant);
+
+            if (is_mp && is_host) {
+                s2cp_chest_event_t cevt;
+                memset(&cevt, 0, sizeof(cevt));
+                cevt.chest_key        = chest_key;
+                cevt.kind             = (uint8_t)S2CP_CHEST_BUFF_STAT;
+                cevt.variant          = variant;
+                cevt.flags            = S2CP_CHEST_FLAG_SQUAD_GRANT | S2CP_CHEST_FLAG_LOCK_CHEST;
+                cevt.opener_entity_id = opener_eid;
+                (void)s2cp_net_broadcast_chest_event(&cevt);
+            }
+
+            s2cp_log(1, "R5 Bonus Buff Cache squad-granted (key=0x%016llX variant=%u action=777001_1001_%u applied=%zu/%zu)",
+                     (unsigned long long)chest_key, (unsigned)variant, (unsigned)buff_subid, applied_cnt, living_n);
+            return;
+        }
+
+        /* Standard Chest Set - Data (451722301): per-player claim (max 1x per player). */
+        if (opener_eid == 0u) {
+            opener_eid = get_local_player_entity_id();
+        }
+        EnterCriticalSection(&g_gp_cs);
+        bool claimed = s2cp_chest_try_claim_buff(&g_chest_dir, chest_key, opener_eid, &variant);
+        LeaveCriticalSection(&g_gp_cs);
+        if (!claimed) {
+            return;
+        }
+
+        if (orig_chest_open) orig_chest_open(self, opened_by, is_network_trigger, mi);
+
+        Il2CppObject *buff_target = opened_by;
+        if (!buff_target || !s2cp_is_readable_ptr(buff_target, 32u)) {
+            Il2CppObject *players[8];
+            if (collect_players(players) > 0u) {
+                buff_target = players[0];
+            }
+        }
+        uint32_t buff_subid = S2CP_CHEST_BUFF_ACTION_BASE + (uint32_t)(variant % S2CP_CHEST_BUFF_COUNT);
+        bool applied = apply_depot_action_to_entity(buff_subid, buff_target);
+
+        uint32_t local_eid = get_local_player_entity_id();
+        if (!is_mp || (local_eid != 0u && opener_eid == local_eid)) {
+            show_chest_hud_banner((uint8_t)S2CP_CHEST_BUFF_STAT, variant);
+        }
+        if (is_mp && is_host) {
+            s2cp_chest_event_t cevt;
+            memset(&cevt, 0, sizeof(cevt));
+            cevt.chest_key        = chest_key;
+            cevt.kind             = (uint8_t)S2CP_CHEST_BUFF_STAT;
+            cevt.variant          = variant;
+            cevt.flags            = 0u;
+            cevt.opener_entity_id = opener_eid;
+            (void)s2cp_net_broadcast_chest_event(&cevt);
+        }
+
+        s2cp_log(1, "R5 Buff Cache granted (cfg=%u key=0x%016llX variant=%u action=777001_1001_%u[%d] opener=%u)",
+                 (unsigned)cfg_id, (unsigned long long)chest_key, (unsigned)variant,
+                 (unsigned)buff_subid, applied ? 1 : 0, (unsigned)opener_eid);
+        return;
+    }
+
+    if (orig_chest_open) orig_chest_open(self, opened_by, is_network_trigger, mi);
 }
 
 static bool apply_action_by_policy(uint32_t sub_id,
@@ -1271,6 +1873,9 @@ static void mix_host_director_entropy(void) {
 
 /* ---------------- Gameplay Hooks ---------------- */
 
+static void ensure_switchable_slots_six(void);
+static void ensure_active_profile_slots_six(void);
+
 static void hk_set_seed(Il2CppObject *self, int32_t seed, const MethodInfo *mi) {
     if (orig_set_seed) orig_set_seed(self, seed, mi);
 
@@ -1290,39 +1895,65 @@ static void hk_set_seed(Il2CppObject *self, int32_t seed, const MethodInfo *mi) 
     g_player_overheating   = false;
     g_overheat_latch_sec   = 0.0f;
     g_overheat_entity_id   = 0u;
-    g_last_event_seq       = 0u;
-    g_pending_remote_count = 0u;
-    g_banner_head            = 0u;
-    g_banner_count           = 0u;
-    g_active_banner_active    = false;
-    g_active_banner_until_ms  = 0ULL;
-    g_active_banner_hl        = NULL;
-    g_active_banner_ds        = NULL;
-    g_banner_handlers_cleared = false;
-    g_floor_cleared             = false;
-    g_floor_cleared_logged      = false;
-    g_quiet_sector_logged       = false;
-    g_ini_disabled_logged       = false;
-    g_last_suspend_triggers     = false;
-    g_saw_hostile_enemy         = false;
-    g_zero_hostiles_accum_sec   = 0.0f;
-    g_recent_spawn_grace_sec    = 0.0f;
-    g_multistage_wave_active    = false;
-    g_teleporter_triggered      = false;
-    g_hostile_scan_accum_sec    = 0.0f;
-    g_last_living_hostiles      = -1;
-    g_active_gamemode           = NULL;
-    g_active_mod_mask           = 0ULL;
-    g_active_mod_mask_hi        = 0ULL;
+    g_last_event_seq             = 0u;
+    g_pending_remote_count       = 0u;
+    g_pending_remote_chest_count = 0u;
+    g_floor_chests_count         = 0u;
+    g_banner_head                = 0u;
+    g_banner_count               = 0u;
+    g_active_banner_active       = false;
+    g_active_banner_until_ms     = 0ULL;
+    g_active_banner_hl           = NULL;
+    g_active_banner_ds           = NULL;
+    g_banner_handlers_cleared    = false;
+    g_floor_cleared              = false;
+    g_floor_cleared_logged       = false;
+    g_quiet_sector_logged        = false;
+    g_ini_disabled_logged        = false;
+    g_last_suspend_triggers      = false;
+    g_saw_hostile_enemy          = false;
+    g_zero_hostiles_accum_sec    = 0.0f;
+    g_recent_spawn_grace_sec     = 0.0f;
+    g_multistage_wave_active     = false;
+    g_teleporter_triggered       = false;
+    g_hostile_scan_accum_sec     = 0.0f;
+    g_last_living_hostiles       = -1;
+    g_sim_accum_dt               = 0.0f;
+    g_client_player_poll_accum_sec = 0.0f;
+    g_mods_cached_for_floor      = false;
+    g_mods_poll_frames           = 0u;
+    g_mods_last_refresh_ms       = 0ULL;
+    g_active_gamemode            = NULL;
+    g_active_mod_mask            = 0ULL;
+    g_active_mod_mask_hi         = 0ULL;
     s2cp_event_director_reset_level(&g_director, g_level_seed, g_cfg.enable_event_director, is_next_floor);
     s2cp_event_director_set_intervals(&g_director, g_cfg.event_interval_sec, g_cfg.chaos_event_interval_sec);
+    s2cp_event_director_set_entry_delay(&g_director, g_cfg.event_entry_delay_sec);
+    s2cp_chest_director_reset(&g_chest_dir, g_level_seed, g_cfg.mimic_chest_chance_pct);
     mix_host_director_entropy();
     uint8_t recent_kept = g_director.recent_history_count;
     uint32_t run_triggers = g_director.total_triggers;
     uint16_t floor_num = g_floor_index;
+    uint32_t new_seed = g_level_seed;
     LeaveCriticalSection(&g_gp_cs);
 
-    s2cp_log(1, "EventDirector initialized for level seed=%u (floor=%u, nextFloor=%d, recent=%u, runTriggers=%u, enabled=%d, eventInterval=%.1fs, chaosInterval=%.1fs, chaosScale=%.2f)",
+    s2cp_net_on_level_reset(new_seed);
+
+    if (g_entity_mgr) {
+        Il2CppObject *players[8];
+        size_t pcount = collect_players(players);
+        if (pcount > 0u) {
+            EnterCriticalSection(&g_gp_cs);
+            g_last_player_count = (uint16_t)pcount;
+            LeaveCriticalSection(&g_gp_cs);
+        }
+    }
+    if (!g_slots_patched_logged || !g_profile_slots_logged) {
+        ensure_switchable_slots_six();
+        ensure_active_profile_slots_six();
+    }
+
+    s2cp_log(1, "EventDirector initialized for level seed=%u (floor=%u, nextFloor=%d, recent=%u, runTriggers=%u, enabled=%d, eventInterval=%.1fs, chaosInterval=%.1fs, entryDelay=%.1fs, mimicPct=%u, chaosScale=%.2f)",
              (unsigned)g_level_seed,
              (unsigned)floor_num,
              is_next_floor ? 1 : 0,
@@ -1331,6 +1962,8 @@ static void hk_set_seed(Il2CppObject *self, int32_t seed, const MethodInfo *mi) 
              g_cfg.enable_event_director ? 1 : 0,
              g_cfg.event_interval_sec,
              g_cfg.chaos_event_interval_sec,
+             g_cfg.event_entry_delay_sec,
+             (unsigned)g_cfg.mimic_chest_chance_pct,
              g_cfg.chaos_scale);
     (void)use_russian_ui();
 }
@@ -1356,6 +1989,12 @@ static void hk_gm_update(Il2CppObject *self, float dt, const MethodInfo *mi) {
 static void hk_sim_update(Il2CppObject *self, float dt, const MethodInfo *mi) {
     if (orig_sim_update) orig_sim_update(self, dt, mi);
 
+    ++g_sim_tick;
+    float frame_dt = (isfinite(dt) && dt > 0.0f) ? dt : 0.0f;
+
+    /* Always drain remote R5 Chest/Mimic events on the main simulation thread. */
+    drain_remote_chest_events();
+
     if (!g_cfg.enable_event_director) {
         size_t dropped = 0u;
         bool need_log = false;
@@ -1373,8 +2012,25 @@ static void hk_sim_update(Il2CppObject *self, float dt, const MethodInfo *mi) {
         return;
     }
 
-    ++g_sim_tick;
     uint64_t now_ms = s2cp_now_ms();
+    bool is_mp   = s2cp_net_is_multiplayer();
+    bool is_host = s2cp_net_is_host();
+
+    /* Keep g_last_player_count accurate on Client without per-frame IL2CPP walks. */
+    if (is_mp && !is_host) {
+        g_client_player_poll_accum_sec += frame_dt;
+        float poll_cadence = (g_last_player_count <= 1u) ? 0.5f : 2.0f;
+        if (g_client_player_poll_accum_sec >= poll_cadence) {
+            g_client_player_poll_accum_sec = 0.0f;
+            Il2CppObject *players[8];
+            size_t pcount = collect_players(players);
+            if (pcount > 0u) {
+                EnterCriticalSection(&g_gp_cs);
+                g_last_player_count = (uint16_t)pcount;
+                LeaveCriticalSection(&g_gp_cs);
+            }
+        }
+    }
 
     /* Drain any remote host-broadcast events on client */
     s2cp_event_trigger_t remote_batch[S2CP_PENDING_REMOTE_CAP];
@@ -1387,21 +2043,17 @@ static void hk_sim_update(Il2CppObject *self, float dt, const MethodInfo *mi) {
     }
     LeaveCriticalSection(&g_gp_cs);
 
+    if (remote_n > 0u) {
+        (void)refresh_active_mod_mask_cached(now_ms);
+    }
+
     for (size_t i = 0u; i < remote_n; ++i) {
         s2cp_triggered_event_t evt;
-        uint64_t m_lo = 0ULL;
-        uint64_t m_hi = 0ULL;
-        bool gm_valid = read_active_mods_from_il2cpp(&m_lo, &m_hi, NULL);
-
         bool quiet_on = false;
         bool log_quiet = false;
         bool ok = false;
 
         EnterCriticalSection(&g_gp_cs);
-        if (gm_valid) {
-            g_active_mod_mask    = m_lo;
-            g_active_mod_mask_hi = m_hi;
-        }
         quiet_on = is_quiet_sector_active();
         if (quiet_on) {
             if (!g_quiet_sector_logged) {
@@ -1427,19 +2079,24 @@ static void hk_sim_update(Il2CppObject *self, float dt, const MethodInfo *mi) {
         }
     }
 
-    /* Host or Solo: evaluate deterministic EventDirector */
-    bool is_mp   = s2cp_net_is_multiplayer();
-    bool is_host = s2cp_net_is_host();
+    /* Host or Solo: evaluate deterministic EventDirector at 10 Hz using accumulated dt */
     if (!is_mp || is_host) {
+        g_sim_accum_dt += frame_dt;
+        if (g_sim_accum_dt < 0.10f) {
+            return;
+        }
+        float step_dt = g_sim_accum_dt;
+        g_sim_accum_dt = 0.0f;
+
         s2cp_game_snapshot_t snap;
         s2cp_triggered_event_t evt;
         bool fired = false;
 
-        (void)refresh_active_mod_mask();
+        (void)refresh_active_mod_mask_cached(now_ms);
 
         EnterCriticalSection(&g_gp_cs);
-        build_snapshot(&snap, dt, now_ms);
-        fired = s2cp_event_director_step(&g_director, dt, &snap, &evt);
+        build_snapshot(&snap, step_dt, now_ms);
+        fired = s2cp_event_director_step(&g_director, step_dt, &snap, &evt);
         if (fired) {
             g_last_event_seq = evt.event_seq;
             if (evt.info && evt.info->trigger.require_overheat) {
@@ -2443,6 +3100,11 @@ static void hk_entmgr_start(Il2CppObject *self, const MethodInfo *mi) {
 static void hk_entmgr_destroy(Il2CppObject *self, const MethodInfo *mi) {
     if (g_entity_mgr == self) g_entity_mgr = NULL;
     g_active_gamemode = NULL;
+    if (g_gp_cs_init) {
+        EnterCriticalSection(&g_gp_cs);
+        g_floor_chests_count = 0u;
+        LeaveCriticalSection(&g_gp_cs);
+    }
     if (orig_entmgr_destroy) orig_entmgr_destroy(self, mi);
 }
 
@@ -2655,6 +3317,8 @@ bool s2cp_gameplay_hooks_install(void) {
     }
     s2cp_event_director_init(&g_director, 1u, g_cfg.enable_event_director);
     s2cp_event_director_set_intervals(&g_director, g_cfg.event_interval_sec, g_cfg.chaos_event_interval_sec);
+    s2cp_event_director_set_entry_delay(&g_director, g_cfg.event_entry_delay_sec);
+    s2cp_chest_director_reset(&g_chest_dir, 1u, g_cfg.mimic_chest_chance_pct);
     mix_host_director_entropy();
 
     Il2CppClass *cls_rand   = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Gameplay.GameplayManagers", "RandomizationManager");
@@ -2709,6 +3373,12 @@ bool s2cp_gameplay_hooks_install(void) {
     g_cls_depot              = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.AssetManagement", "Depot");
     g_cls_depot_selection    = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.AssetManagement.Depots", "DepotSelection");
     g_cls_s2_lobby_mgr       = s2cp_il2cpp_find_class("Synthetik2.dll", "Synthetik2", "S2LobbyManager");
+    g_cls_chest_ctrl         = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Gameplay.Pickups", "ChestController");
+    g_cls_chest_cfg          = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.AssetManagement.Depots.ConfigurationTypes.Spawning", "ChestConfiguration");
+    g_cls_transform          = s2cp_il2cpp_find_class("UnityEngine.CoreModule.dll", "UnityEngine", "Transform");
+    if (!g_cls_transform) {
+        g_cls_transform = s2cp_il2cpp_find_class("UnityEngine.dll", "UnityEngine", "Transform");
+    }
 
     if (g_cls_fw_env && g_il2cpp.class_get_field_from_name) {
         g_fld_fw_constants   = g_il2cpp.class_get_field_from_name(g_cls_fw_env, "Constants");
@@ -2754,9 +3424,13 @@ bool s2cp_gameplay_hooks_install(void) {
     g_mi_hlg_get_spacing      = find_method_hierarchy(g_cls_hlg, "get_spacing", 0);
     g_mi_hlg_set_spacing      = find_method_hierarchy(g_cls_hlg, "set_spacing", 1);
     g_mi_layout_rebuild       = s2cp_il2cpp_find_method(g_cls_layout_rebuilder, "ForceRebuildLayoutImmediate", 1);
-    g_mi_depotsel_add         = s2cp_il2cpp_find_method(g_cls_depot_selector, "AddDepotToSelection", 2);
-    g_mi_depotsel_validate    = s2cp_il2cpp_find_method(g_cls_depot_selector, "ValidateSelection", 0);
-    g_mi_depotsel_save        = s2cp_il2cpp_find_method(g_cls_depot_selector, "SaveCurrentDepotSelection", 0);
+    g_mi_depotsel_add          = s2cp_il2cpp_find_method(g_cls_depot_selector, "AddDepotToSelection", 2);
+    g_mi_depotsel_validate     = s2cp_il2cpp_find_method(g_cls_depot_selector, "ValidateSelection", 0);
+    g_mi_depotsel_save         = s2cp_il2cpp_find_method(g_cls_depot_selector, "SaveCurrentDepotSelection", 0);
+    g_mi_tr_get_pos            = s2cp_il2cpp_find_method(g_cls_transform, "get_position", 0);
+    g_mi_chest_apply_visuals   = s2cp_il2cpp_find_method(g_cls_chest_ctrl, "ApplyOpenedVisuals", 1);
+    g_mi_chest_disable_minimap = s2cp_il2cpp_find_method(g_cls_chest_ctrl, "DisableMinimapLocation", 0);
+    g_mi_chest_override_active = s2cp_il2cpp_find_method(g_cls_chest_ctrl, "OverrideActiveFlag", 1);
     if (g_il2cpp.game_assembly) {
         g_fn_class_get_type  = (fn_il2cpp_class_get_type_t)(void *)GetProcAddress(g_il2cpp.game_assembly, "il2cpp_class_get_type");
         g_fn_type_get_object = (fn_il2cpp_type_get_object_t)(void *)GetProcAddress(g_il2cpp.game_assembly, "il2cpp_type_get_object");
@@ -2782,6 +3456,7 @@ bool s2cp_gameplay_hooks_install(void) {
                     if (s2cp_depot_load_runtime_assets(depot_cand)) {
                         s2cp_event_director_reset_level(&g_director, g_level_seed, g_cfg.enable_event_director, false);
                         s2cp_event_director_set_intervals(&g_director, g_cfg.event_interval_sec, g_cfg.chaos_event_interval_sec);
+                        s2cp_event_director_set_entry_delay(&g_director, g_cfg.event_entry_delay_sec);
                         mix_host_director_entropy();
                     }
                 }
@@ -2834,6 +3509,16 @@ bool s2cp_gameplay_hooks_install(void) {
     g_off_depotsel_selected   = s2cp_il2cpp_get_field_offset(g_cls_depot_selection, "Selected");
     if (g_off_depotsel_selected < 0) {
         g_off_depotsel_selected = s2cp_il2cpp_get_field_offset(g_cls_depot_selection, "<Selected>k__BackingField");
+    }
+    g_off_chest_is_active     = s2cp_il2cpp_get_field_offset(g_cls_chest_ctrl, "_isActive");
+    g_off_chest_action_id     = s2cp_il2cpp_get_field_offset(g_cls_chest_ctrl, "_actionId");
+    g_off_chest_config        = s2cp_il2cpp_get_field_offset(g_cls_chest_ctrl, "ChestConfig");
+    g_off_chest_opened_by     = s2cp_il2cpp_get_field_offset(g_cls_chest_ctrl, "_alreadyOpenedBy");
+    g_off_chest_opened_local  = s2cp_il2cpp_get_field_offset(g_cls_chest_ctrl, "_openedByLocalPlayer");
+    g_off_chest_entity        = s2cp_il2cpp_get_field_offset(g_cls_chest_ctrl, "<Source>k__BackingField");
+    g_off_chestcfg_resid      = s2cp_il2cpp_get_field_offset(g_cls_chest_cfg, "ResourceID");
+    if (g_off_chestcfg_resid < 0) {
+        g_off_chestcfg_resid  = s2cp_il2cpp_get_field_offset(g_cls_chest_cfg, "<ResourceID>k__BackingField");
     }
 
     int installed = 0;
@@ -2968,6 +3653,29 @@ bool s2cp_gameplay_hooks_install(void) {
         }
     }
 
+    if (g_cls_chest_ctrl) {
+        const MethodInfo *mi_ch_init = s2cp_il2cpp_find_method(g_cls_chest_ctrl, "InitializeComponent", 1);
+        if (mi_ch_init) {
+            installed += install_gp_hook(&g_hk_chest_init_comp, "ChestController.InitializeComponent",
+                mi_ch_init, hk_chest_init_comp, (void **)&orig_chest_init_comp) ? 1 : 0;
+        }
+        const MethodInfo *mi_ch_act = s2cp_il2cpp_find_method(g_cls_chest_ctrl, "OnActive", 0);
+        if (mi_ch_act) {
+            installed += install_gp_hook(&g_hk_chest_on_active, "ChestController.OnActive",
+                mi_ch_act, hk_chest_on_active, (void **)&orig_chest_on_active) ? 1 : 0;
+        }
+        const MethodInfo *mi_ch_net = s2cp_il2cpp_find_method(g_cls_chest_ctrl, "NetworkOpen", 1);
+        if (mi_ch_net) {
+            installed += install_gp_hook(&g_hk_chest_net_open, "ChestController.NetworkOpen",
+                mi_ch_net, hk_chest_network_open, (void **)&orig_chest_net_open) ? 1 : 0;
+        }
+        const MethodInfo *mi_ch_open = s2cp_il2cpp_find_method(g_cls_chest_ctrl, "Open", 2);
+        if (mi_ch_open) {
+            installed += install_gp_hook(&g_hk_chest_open, "ChestController.Open",
+                mi_ch_open, hk_chest_open, (void **)&orig_chest_open) ? 1 : 0;
+        }
+    }
+
     ensure_switchable_slots_six();
 
     s2cp_log(1, "Gameplay hooks installed: %d active", installed);
@@ -2990,15 +3698,30 @@ void s2cp_gameplay_on_remote_event(const s2cp_event_trigger_t *wire_evt) {
     LeaveCriticalSection(&g_gp_cs);
 }
 
+void s2cp_gameplay_on_remote_chest_event(const s2cp_chest_event_t *evt) {
+    if (!evt || !g_gp_cs_init) return;
+    EnterCriticalSection(&g_gp_cs);
+    if (evt->kind == (uint8_t)S2CP_CHEST_MIMIC) {
+        s2cp_chest_mark_mimic_remote(&g_chest_dir, evt->chest_key, evt->variant);
+    }
+    if (g_pending_remote_chest_count < S2CP_PENDING_REMOTE_CAP) {
+        g_pending_remote_chests[g_pending_remote_chest_count++] = *evt;
+    }
+    LeaveCriticalSection(&g_gp_cs);
+}
+
 void s2cp_gameplay_on_desync_reconcile(const s2cp_state_checksum_t *remote_cs) {
     if (!remote_cs || !g_gp_cs_init) return;
 
-    EnterCriticalSection(&g_gp_cs);
+    bool should_reconcile = false;
     s2cp_state_checksum_t local_cs;
+
+    EnterCriticalSection(&g_gp_cs);
     memset(&local_cs, 0, sizeof(local_cs));
     local_cs.tick           = g_sim_tick;
     local_cs.level_seed     = g_level_seed;
     local_cs.player_count   = g_last_player_count;
+    local_cs.flags          = 0u;
     local_cs.last_event_seq = g_last_event_seq;
     local_cs.state_hash64   = s2cp_compute_state_checksum(
         local_cs.tick,
@@ -3006,27 +3729,26 @@ void s2cp_gameplay_on_desync_reconcile(const s2cp_state_checksum_t *remote_cs) {
         local_cs.player_count,
         local_cs.last_event_seq,
         ((uint64_t)g_kill_count_total << 32) ^ g_director.rng_state);
-    s2cp_desync_result_t res = s2cp_check_state_checksum(&local_cs, remote_cs, 180u);
-    bool should_reconcile = (res == S2CP_SYNC_MISMATCH_RECONCILE) ||
-                            (remote_cs->last_event_seq != local_cs.last_event_seq);
+
+    should_reconcile = s2cp_is_authoritative_mismatch(&local_cs, remote_cs);
     if (should_reconcile) {
         g_desync_reconcile_seq = g_last_event_seq;
         InterlockedExchange(&g_desync_reconcile_pending, 1);
+    } else if (g_sim_tick != remote_cs->tick) {
+        /* Authoritative state matches; align FPS-driven sim tick gently without snapshot storm. */
+        g_sim_tick = remote_cs->tick;
     }
     LeaveCriticalSection(&g_gp_cs);
 
     if (should_reconcile) {
-        s2cp_log(1, "N6 Checksum mismatch (res=%d): local(tick=%u seed=%u players=%u seq=%u hash=0x%llX) remote(tick=%u seed=%u players=%u seq=%u hash=0x%llX)",
-                 (int)res,
+        s2cp_log(1, "N6 Authoritative state mismatch: local(tick=%u seed=%u players=%u seq=%u) remote(tick=%u seed=%u players=%u seq=%u)",
                  (unsigned)local_cs.tick, (unsigned)local_cs.level_seed,
                  (unsigned)local_cs.player_count, (unsigned)local_cs.last_event_seq,
-                 (unsigned long long)local_cs.state_hash64,
                  (unsigned)remote_cs->tick, (unsigned)remote_cs->level_seed,
-                 (unsigned)remote_cs->player_count, (unsigned)remote_cs->last_event_seq,
-                 (unsigned long long)remote_cs->state_hash64);
+                 (unsigned)remote_cs->player_count, (unsigned)remote_cs->last_event_seq);
     } else {
-        s2cp_log(3, "N6 Checksum sync status=%d (localTick=%u remoteTick=%u)",
-                 (int)res, (unsigned)local_cs.tick, (unsigned)remote_cs->tick);
+        s2cp_log(3, "N6 Authoritative sync OK (alignedTick=%u remoteTick=%u)",
+                 (unsigned)local_cs.tick, (unsigned)remote_cs->tick);
     }
 }
 
@@ -3108,10 +3830,10 @@ bool s2cp_gameplay_apply_resync_state(const s2cp_resync_snapshot_t *snap) {
         return false;
     }
 
-    /* Refresh 6-slot capacity and IL2CPP modifier view outside g_gp_cs. */
-    if (g_il2cpp.ready) {
-        ensure_switchable_slots_six();
-        ensure_active_profile_slots_six();
+    size_t cached_pcount = 0u;
+    if (g_il2cpp.ready && g_entity_mgr) {
+        Il2CppObject *players[8];
+        cached_pcount = collect_players(players);
     }
 
     EnterCriticalSection(&g_gp_cs);
@@ -3119,12 +3841,22 @@ bool s2cp_gameplay_apply_resync_state(const s2cp_resync_snapshot_t *snap) {
         s2cp_event_director_reset_level(&g_director, snap->level_seed, g_cfg.enable_event_director, true);
     }
     s2cp_event_director_set_intervals(&g_director, g_cfg.event_interval_sec, g_cfg.chaos_event_interval_sec);
+    s2cp_event_director_set_entry_delay(&g_director, g_cfg.event_entry_delay_sec);
+    if (g_chest_dir.level_seed != snap->level_seed) {
+        s2cp_chest_director_reset(&g_chest_dir, snap->level_seed, g_cfg.mimic_chest_chance_pct);
+        g_floor_chests_count = 0u;
+    }
 
+    if (cached_pcount > 0u) {
+        g_last_player_count = (uint16_t)cached_pcount;
+    }
     g_sim_tick              = snap->server_tick;
     g_level_seed            = snap->level_seed;
     g_floor_index           = snap->floor_index;
     g_active_mod_mask       = snap->active_mod_mask_lo;
     g_active_mod_mask_hi    = snap->active_mod_mask_hi;
+    g_mods_cached_for_floor = true;
+    g_mods_last_refresh_ms  = s2cp_now_ms();
     g_last_event_seq        = snap->last_event_seq;
     g_kill_count_total      = snap->kill_count_total;
     g_pending_remote_count  = 0u;

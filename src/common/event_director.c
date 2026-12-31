@@ -112,9 +112,9 @@ static void init_builtin_registry(s2cp_event_registry_t *reg) {
             S2CP_EXEC_LOCAL_ALL_PEERS, S2CP_TARGET_ALL_PLAYERS, false, false,
             42.0f, 5u,
             "CHAMBER OVERPRESSURE",
-            "Fire-rate spikes. Heat, recoil, and jam risk increased.",
+            "Fire rate surges. Heat, recoil, and jam risk rise.",
             "ИЗБЫТОЧНОЕ ДАВЛЕНИЕ",
-            "Скорострельность выше. Растут нагрев, отдача и риск заклинивания."
+            "Темп стрельбы выше. Оружие быстрее греется, сильнее бьёт и чаще клинит."
         },
         {
             EVT_HUNTER_SQUAD, "EVT_HUNTER_SQUAD", 102u,
@@ -123,16 +123,16 @@ static void init_builtin_registry(s2cp_event_registry_t *reg) {
             "HUNTER SQUAD",
             "Legion kill-team deployed to your sector.",
             "ОТРЯД ЗАЧИСТКИ",
-            "Карательный отряд Легиона высажен в секторе."
+            "В сектор высажен карательный отряд Легиона."
         },
         {
             EVT_ORBITAL_LOCK, "EVT_ORBITAL_LOCK", 103u,
             S2CP_EXEC_HOST_ONLY_WORLD_SPAWN, S2CP_TARGET_PRIMARY_LOWEST_HP, true, false,
             75.0f, 5u,
             "ORBITAL LOCK",
-            "Hostile orbital beam tracking your position.",
+            "Orbital beam locked onto your coordinates. Keep moving.",
             "ОРБИТАЛЬНЫЙ ЗАХВАТ",
-            "Вражеский орбитальный луч наведён на вашу позицию."
+            "Орбитальный удар наведён на ваш квадрат. Смените позицию."
         },
         {
             EVT_THERMAL_RUPTURE, "EVT_THERMAL_RUPTURE", 104u,
@@ -141,43 +141,43 @@ static void init_builtin_registry(s2cp_event_registry_t *reg) {
             "THERMAL RUPTURE",
             "Overheated weapon vents into armor and shield.",
             "ТЕРМИЧЕСКИЙ ПРОБОЙ",
-            "Перегрев оружия бьёт по броне и сбрасывает щит."
+            "Перегрев оружия пробивает броню и срывает щит."
         },
         {
             EVT_SHIELD_INTERFERENCE, "EVT_SHIELD_INTERFERENCE", 105u,
             S2CP_EXEC_LOCAL_ALL_PEERS, S2CP_TARGET_ALL_PLAYERS, false, false,
             45.0f, 5u,
             "SHIELD INTERFERENCE",
-            "Close allies disrupt shields and armor while boosting weapon damage.",
+            "Close allies weaken shields and armor while boosting damage.",
             "ПОМЕХИ ЩИТАМ",
-            "При сближении отряда щит и броня слабеют, но урон оружия растёт."
+            "Рядом с напарником слабеют щит и броня, но растёт урон."
         },
         {
             EVT_CHASSIS_BREACH, "EVT_CHASSIS_BREACH", 106u,
             S2CP_EXEC_HOST_ONLY_WORLD_SPAWN, S2CP_TARGET_PRIMARY_LOWEST_HP, false, true,
             55.0f, 7u,
             "CHASSIS BREACH",
-            "Low integrity detected. Hunters inbound, shield regen disrupted.",
+            "Low integrity detected. Hunters inbound, shield regen cut.",
             "ПРОБОЙ КОРПУСА",
-            "Критическое повреждение. Высланы охотники, восстановление щита снижено."
+            "Корпус повреждён. Охотники на подходе, регенерация щита снижена."
         },
         {
             EVT_RIGGED_DROP, "EVT_RIGGED_DROP", 107u,
             S2CP_EXEC_HOST_ONLY_WORLD_SPAWN, S2CP_TARGET_PRIMARY_LOWEST_HP, false, false,
             40.0f, 6u,
             "RIGGED DROP",
-            "Sabotaged cache drains shield and arms mines. Credits recovered.",
+            "Booby-trapped crate strips shield and arms mines. Credits looted.",
             "ЗАМИНИРОВАННЫЙ СБРОС",
-            "Груз с ловушкой: щит снят, вокруг мины. Получены кредиты."
+            "Контейнер заминирован: щит сорван, периметр в минах. Кредиты изъяты."
         },
         {
             EVT_GRID_BLACKOUT, "EVT_GRID_BLACKOUT", 108u,
             S2CP_EXEC_HOST_ONLY_WORLD_SPAWN, S2CP_TARGET_PRIMARY_LOWEST_HP, false, false,
             80.0f, 5u,
             "GRID BLACKOUT",
-            "EMP surge drains shields, stalls modules, and deploys a patrol.",
+            "EMP surge drains shields, stalls modules, and draws a patrol.",
             "СБОЙ ЭНЕРГОСЕТИ",
-            "ЭМИ-импульс снимает щит, замедляет модули и вызывает патруль."
+            "ЭМИ-импульс снимает щит, замедляет модули и наводит патруль."
         },
         {
             EVT_ACIDIC_FALLOUT, "EVT_ACIDIC_FALLOUT", 109u,
@@ -186,34 +186,34 @@ static void init_builtin_registry(s2cp_event_registry_t *reg) {
             "ACIDIC FALLOUT",
             "Corrosive mist strips armor and slows movement.",
             "КОРРОЗИЙНЫЙ ВЫБРОС",
-            "Кислотный туман разъедает броню и замедляет передвижение."
+            "Едкий туман разъедает броню и снижает скорость."
         },
         {
             EVT_SNIPER_OVERWATCH, "EVT_SNIPER_OVERWATCH", 110u,
             S2CP_EXEC_HOST_ONLY_WORLD_SPAWN, S2CP_TARGET_PRIMARY_LOWEST_HP, true, false,
             75.0f, 5u,
             "SNIPER OVERWATCH",
-            "Legion marksmen deployed. Stay in cover.",
+            "Legion marksmen deployed. Hold cover.",
             "СНАЙПЕРСКАЯ ЗАСАДА",
-            "В секторе снайперы Легиона. Держитесь в укрытии."
+            "В секторе снайперы Легиона. Держите укрытие."
         },
         {
             EVT_MAGAZINE_LOCK, "EVT_MAGAZINE_LOCK", 111u,
             S2CP_EXEC_LOCAL_ALL_PEERS, S2CP_TARGET_ALL_PLAYERS, false, false,
             48.0f, 5u,
             "MAGAZINE LOCK",
-            "Weapon jam risk surges and reload slows for 15s.",
+            "Jam risk spikes and reload slows for 15s.",
             "СБОЙ ПОДАЧИ",
-            "Резко растёт риск заклинивания, перезарядка замедлена на 15 с."
+            "Оружие чаще клинит, перезарядка замедлена на 15 с."
         },
         {
             EVT_SHOCK_ASSAULT, "EVT_SHOCK_ASSAULT", 112u,
             S2CP_EXEC_HOST_ONLY_WORLD_SPAWN, S2CP_TARGET_PRIMARY_LOWEST_HP, true, false,
             75.0f, 5u,
             "SHOCK ASSAULT",
-            "Heavy shock unit teleporting in. Eliminate for Credits.",
+            "Heavy shock team teleporting in. Bounty in Credits.",
             "ШТУРМОВОЙ ДЕСАНТ",
-            "Тяжёлая группа прорыва на подходе. Уничтожьте ради кредитов."
+            "Высаживается тяжёлая группа прорыва. Награда: кредиты."
         }
     };
 
@@ -1288,6 +1288,7 @@ void s2cp_event_director_init(s2cp_event_director_t *dir,
     dir->recent_history_count     = 0u;
     dir->event_interval_sec       = 120.0f;
     dir->chaos_event_interval_sec = 60.0f;
+    dir->entry_delay_sec          = 0.0f;
 
     roll_initial_level_timers(dir);
 }
@@ -1305,6 +1306,11 @@ void s2cp_event_director_reset_level(s2cp_event_director_t *dir,
                                 ? dir->event_interval_sec : 120.0f;
     float saved_chaos_iv  = (isfinite(dir->chaos_event_interval_sec) && dir->chaos_event_interval_sec >= 5.0f)
                                 ? dir->chaos_event_interval_sec : 60.0f;
+    float saved_entry_delay = (isfinite(dir->entry_delay_sec) && dir->entry_delay_sec >= 0.0f)
+                                  ? dir->entry_delay_sec : 0.0f;
+    if (saved_entry_delay > 120.0f) {
+        saved_entry_delay = 120.0f;
+    }
 
     s2cp_event_id_t saved_recent[S2CP_RECENT_HISTORY_LEN];
     memcpy(saved_recent, dir->recent_history, sizeof(saved_recent));
@@ -1324,6 +1330,7 @@ void s2cp_event_director_reset_level(s2cp_event_director_t *dir,
 
     s2cp_event_director_init(dir, level_seed, enabled);
     s2cp_event_director_set_intervals(dir, saved_normal_iv, saved_chaos_iv);
+    s2cp_event_director_set_entry_delay(dir, saved_entry_delay);
 
     if (saved_recent_count > 0u) {
         uint8_t clean_n = 0u;
@@ -1438,6 +1445,21 @@ void s2cp_event_director_set_intervals(s2cp_event_director_t *dir,
 
     dir->event_interval_sec       = event_interval_sec;
     dir->chaos_event_interval_sec = chaos_event_interval_sec;
+}
+
+void s2cp_event_director_set_entry_delay(s2cp_event_director_t *dir,
+                                         float delay_sec) {
+    if (!dir) {
+        return;
+    }
+    if (!isfinite(delay_sec)) {
+        delay_sec = 0.0f;
+    } else if (delay_sec < 0.0f) {
+        delay_sec = 0.0f;
+    } else if (delay_sec > 120.0f) {
+        delay_sec = 120.0f;
+    }
+    dir->entry_delay_sec = delay_sec;
 }
 
 void s2cp_event_director_set_floor_cleared(s2cp_event_director_t *dir, bool cleared) {
@@ -1650,6 +1672,15 @@ bool s2cp_event_director_step(s2cp_event_director_t *dir,
     }
 
     if (dir->global_cooldown_remaining > 0.0f) {
+        return false;
+    }
+
+    float effective_entry_delay = (dir->entry_delay_sec <= 0.0f)
+        ? 0.0f
+        : (snap->chaos_protocol_active
+               ? fmaxf(fminf(dir->entry_delay_sec, 10.0f), dir->entry_delay_sec * 0.6f)
+               : dir->entry_delay_sec);
+    if (effective_entry_delay > 0.0f && dir->level_time_sec < effective_entry_delay) {
         return false;
     }
 

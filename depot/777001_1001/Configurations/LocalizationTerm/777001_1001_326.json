@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Event description",
   "LanguagesValues": [
-    "Hostile orbital beam tracking your position.",
+    "Orbital beam locked onto your coordinates. Keep moving.",
     null,
     null,
-    "Вражеский орбитальный луч наведён на вашу позицию.",
+    "Орбитальный удар наведён на ваш квадрат. Смените позицию.",
     null,
     null,
     null,
