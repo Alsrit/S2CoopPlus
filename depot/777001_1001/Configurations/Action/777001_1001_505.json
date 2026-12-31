@@ -24,7 +24,7 @@
         "RHOperand": {
           "$type": "FlowFire.Framework.Gameplay.Actions.ConstantFloatOperand, Framework",
           "IsConstantOperand": true,
-          "Value": 1.8
+          "Value": 2.0
         },
         "Operator": {
           "$type": "FlowFire.Framework.Gameplay.Actions.BiggerThanOperator, Framework"
@@ -132,7 +132,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Standing still >1.8s raises damage taken +35% and shield regen delay +50%",
+      "EditorPathExplanation": "Standing still >2.0s raises damage taken +35% and shield regen delay +50%",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,
@@ -169,7 +169,7 @@
         "RHOperand": {
           "$type": "FlowFire.Framework.Gameplay.Actions.ConstantFloatOperand, Framework",
           "IsConstantOperand": true,
-          "Value": 1.5
+          "Value": 2.0
         },
         "Operator": {
           "$type": "FlowFire.Framework.Gameplay.Actions.BiggerThanOperator, Framework"
@@ -247,7 +247,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Standing still >2.0s drains 10% shield every 1.5s",
+      "EditorPathExplanation": "Standing still >2.0s drains 10% shield every 2.0s",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

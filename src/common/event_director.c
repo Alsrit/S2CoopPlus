@@ -202,9 +202,9 @@ static void init_builtin_registry(s2cp_event_registry_t *reg) {
             S2CP_EXEC_LOCAL_ALL_PEERS, S2CP_TARGET_ALL_PLAYERS, false, false,
             48.0f, 5u,
             "MAGAZINE LOCK",
-            "Weapon jam risk surges and reload slows for 8s.",
+            "Weapon jam risk surges and reload slows for 15s.",
             "СБОЙ ПОДАЧИ",
-            "Резко растёт риск заклинивания, перезарядка замедлена на 8 с."
+            "Резко растёт риск заклинивания, перезарядка замедлена на 15 с."
         },
         {
             EVT_SHOCK_ASSAULT, "EVT_SHOCK_ASSAULT", 112u,
@@ -1214,6 +1214,56 @@ const s2cp_event_info_t *s2cp_event_get_info(s2cp_event_id_t id) {
     return &g_registry.slots[idx].info;
 }
 
+#define S2CP_FLOOR_ENTRY_REPEAT_COOLDOWN_SEC 90.0f
+
+static void roll_initial_level_timers(s2cp_event_director_t *dir) {
+    for (uint32_t id = 1u; id < S2CP_EVENT_CAPACITY; ++id) {
+        dir->next_timer_sec[id] = 0.0f;
+        if (!g_registry.slots[id].present) {
+            continue;
+        }
+        const s2cp_event_trigger_spec_t *tr = &g_registry.slots[id].info.trigger;
+        if (tr->timer_init_max > 0u) {
+            uint32_t t = s2cp_splitmix64_range_u32(
+                &dir->rng_state, tr->timer_init_min, tr->timer_init_max);
+            dir->next_timer_sec[id] = (float)t;
+        }
+    }
+}
+
+static void record_recent_event(s2cp_event_director_t *dir, s2cp_event_id_t id) {
+    if (!dir || (uint32_t)id == 0u || (uint32_t)id >= S2CP_EVENT_CAPACITY) {
+        return;
+    }
+    for (size_t k = S2CP_RECENT_HISTORY_LEN - 1u; k > 0u; --k) {
+        dir->recent_history[k] = dir->recent_history[k - 1u];
+    }
+    dir->recent_history[0] = id;
+    if (dir->recent_history_count < (uint8_t)S2CP_RECENT_HISTORY_LEN) {
+        dir->recent_history_count++;
+    }
+    dir->prev_event_id = dir->last_event_id;
+    dir->last_event_id = id;
+}
+
+static bool is_in_recent_window(const s2cp_event_director_t *dir,
+                                uint32_t event_id,
+                                uint8_t window_len) {
+    uint8_t limit = dir->recent_history_count;
+    if (limit > (uint8_t)S2CP_RECENT_HISTORY_LEN) {
+        limit = (uint8_t)S2CP_RECENT_HISTORY_LEN;
+    }
+    if (window_len < limit) {
+        limit = window_len;
+    }
+    for (uint8_t k = 0u; k < limit; ++k) {
+        if ((uint32_t)dir->recent_history[k] == event_id) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void s2cp_event_director_init(s2cp_event_director_t *dir,
                               uint32_t level_seed,
                               bool enabled) {
@@ -1235,20 +1285,133 @@ void s2cp_event_director_init(s2cp_event_director_t *dir,
     dir->next_event_seq           = 1u;
     dir->last_event_id            = EVT_NONE;
     dir->prev_event_id            = EVT_NONE;
+    dir->recent_history_count     = 0u;
     dir->event_interval_sec       = 120.0f;
     dir->chaos_event_interval_sec = 60.0f;
 
-    for (uint32_t id = 1u; id < S2CP_EVENT_CAPACITY; ++id) {
-        if (!g_registry.slots[id].present) {
+    roll_initial_level_timers(dir);
+}
+
+void s2cp_event_director_reset_level(s2cp_event_director_t *dir,
+                                     uint32_t level_seed,
+                                     bool enabled,
+                                     bool preserve_run_counts) {
+    if (!dir) {
+        return;
+    }
+    ensure_registry_initialized();
+
+    float saved_normal_iv = (isfinite(dir->event_interval_sec) && dir->event_interval_sec >= 10.0f)
+                                ? dir->event_interval_sec : 120.0f;
+    float saved_chaos_iv  = (isfinite(dir->chaos_event_interval_sec) && dir->chaos_event_interval_sec >= 5.0f)
+                                ? dir->chaos_event_interval_sec : 60.0f;
+
+    s2cp_event_id_t saved_recent[S2CP_RECENT_HISTORY_LEN];
+    memcpy(saved_recent, dir->recent_history, sizeof(saved_recent));
+    uint8_t saved_recent_count = dir->recent_history_count;
+    if (saved_recent_count > (uint8_t)S2CP_RECENT_HISTORY_LEN) {
+        saved_recent_count = (uint8_t)S2CP_RECENT_HISTORY_LEN;
+    }
+    s2cp_event_id_t saved_last = dir->last_event_id;
+    s2cp_event_id_t saved_prev = dir->prev_event_id;
+
+    uint32_t saved_counts[S2CP_EVENT_CAPACITY];
+    uint32_t saved_total = 0u;
+    if (preserve_run_counts) {
+        memcpy(saved_counts, dir->trigger_counts, sizeof(saved_counts));
+        saved_total = dir->total_triggers;
+    }
+
+    s2cp_event_director_init(dir, level_seed, enabled);
+    s2cp_event_director_set_intervals(dir, saved_normal_iv, saved_chaos_iv);
+
+    if (saved_recent_count > 0u) {
+        uint8_t clean_n = 0u;
+        for (uint8_t k = 0u; k < saved_recent_count; ++k) {
+            uint32_t eid = (uint32_t)saved_recent[k];
+            if (eid > 0u && eid < S2CP_EVENT_CAPACITY) {
+                dir->recent_history[clean_n++] = (s2cp_event_id_t)eid;
+            }
+        }
+        dir->recent_history_count = clean_n;
+        dir->last_event_id = (clean_n >= 1u) ? dir->recent_history[0] : EVT_NONE;
+        dir->prev_event_id = (clean_n >= 2u) ? dir->recent_history[1] : EVT_NONE;
+    } else if ((uint32_t)saved_last > 0u && (uint32_t)saved_last < S2CP_EVENT_CAPACITY) {
+        if ((uint32_t)saved_prev > 0u && (uint32_t)saved_prev < S2CP_EVENT_CAPACITY) {
+            record_recent_event(dir, saved_prev);
+        }
+        record_recent_event(dir, saved_last);
+    }
+
+    if (preserve_run_counts) {
+        memcpy(dir->trigger_counts, saved_counts, sizeof(dir->trigger_counts));
+        dir->total_triggers = saved_total;
+    }
+
+    /* Apply floor-entry grace cooldown to recently triggered events (and, within a run,
+     * any event already ahead of the universal pool's minimum trigger count) so early-reactive
+     * triggers (e.g. t=5s co-op proximity, first overheat, early 4-kill burst) do not
+     * preempt unseen/timed events at the start of consecutive floors or runs. */
+    for (uint8_t k = 0u; k < dir->recent_history_count; ++k) {
+        uint32_t eid = (uint32_t)dir->recent_history[k];
+        if (eid == 0u || eid >= S2CP_EVENT_CAPACITY || !g_registry.slots[eid].present) {
             continue;
         }
-        const s2cp_event_trigger_spec_t *tr = &g_registry.slots[id].info.trigger;
-        if (tr->timer_init_max > 0u) {
-            uint32_t t = s2cp_splitmix64_range_u32(
-                &dir->rng_state, tr->timer_init_min, tr->timer_init_max);
-            dir->next_timer_sec[id] = (float)t;
+        float grace_cd = g_registry.slots[eid].info.base_cooldown_sec;
+        if (grace_cd < S2CP_FLOOR_ENTRY_REPEAT_COOLDOWN_SEC) {
+            grace_cd = S2CP_FLOOR_ENTRY_REPEAT_COOLDOWN_SEC;
+        }
+        if (dir->cooldown_remaining[eid] < grace_cd) {
+            dir->cooldown_remaining[eid] = grace_cd;
         }
     }
+
+    if (preserve_run_counts) {
+        uint32_t min_univ_count = UINT32_MAX;
+        for (uint32_t eid = 1u; eid < S2CP_EVENT_CAPACITY; ++eid) {
+            if (!g_registry.slots[eid].present) {
+                continue;
+            }
+            const s2cp_event_trigger_spec_t *tr = &g_registry.slots[eid].info.trigger;
+            if (tr->min_players > 1u || tr->require_overheat || tr->require_crisis ||
+                tr->kill_milestone_step > 0u || tr->or_boss_killed) {
+                continue;
+            }
+            if (dir->trigger_counts[eid] < min_univ_count) {
+                min_univ_count = dir->trigger_counts[eid];
+            }
+        }
+        if (min_univ_count != UINT32_MAX) {
+            for (uint32_t eid = 1u; eid < S2CP_EVENT_CAPACITY; ++eid) {
+                if (!g_registry.slots[eid].present || dir->trigger_counts[eid] <= min_univ_count) {
+                    continue;
+                }
+                float grace_cd = g_registry.slots[eid].info.base_cooldown_sec;
+                if (grace_cd < S2CP_FLOOR_ENTRY_REPEAT_COOLDOWN_SEC) {
+                    grace_cd = S2CP_FLOOR_ENTRY_REPEAT_COOLDOWN_SEC;
+                }
+                if (dir->cooldown_remaining[eid] < grace_cd) {
+                    dir->cooldown_remaining[eid] = grace_cd;
+                }
+            }
+        }
+    }
+}
+
+void s2cp_event_director_mix_entropy(s2cp_event_director_t *dir, uint64_t salt) {
+    if (!dir) {
+        return;
+    }
+    ensure_registry_initialized();
+    uint64_t mixed = dir->rng_state ^
+                     (salt * 0x9E3779B97F4A7C15ULL) ^
+                     0xBF58476D1CE4E5B9ULL;
+    if (mixed == 0ULL) {
+        mixed = 0x5332435045565431ULL;
+    }
+    dir->rng_state = mixed;
+    (void)s2cp_splitmix64_next(&dir->rng_state);
+    roll_initial_level_timers(dir);
 }
 
 void s2cp_event_director_set_intervals(s2cp_event_director_t *dir,
@@ -1521,24 +1684,37 @@ bool s2cp_event_director_step(s2cp_event_director_t *dir,
         return false;
     }
 
-    /* Rule B1: recent-2 ping-pong block (exclude prev_event_id if any other event is eligible). */
-    if ((uint32_t)dir->prev_event_id > 0u &&
-        (uint32_t)dir->prev_event_id < S2CP_EVENT_CAPACITY &&
-        eligible[(uint32_t)dir->prev_event_id]) {
-        bool has_other = false;
+    /* Rule B1: rolling recent-event exclusion window (up to S2CP_RECENT_HISTORY_LEN = 8).
+     * Pick the widest window W in [min(recent_history_count, 8) .. 2] that still leaves at
+     * least one eligible event outside recent_history[0 .. W-1], then exclude all events in
+     * that window. Prevents repeats across large pools and cleanly degrades for small pools. */
+    uint8_t max_win = dir->recent_history_count;
+    if (max_win > (uint8_t)S2CP_RECENT_HISTORY_LEN) {
+        max_win = (uint8_t)S2CP_RECENT_HISTORY_LEN;
+    }
+    uint8_t applied_win = 0u;
+    for (uint8_t w = max_win; w >= 2u; --w) {
+        bool has_outside = false;
         for (uint32_t i = 1u; i < S2CP_EVENT_CAPACITY; ++i) {
-            if (eligible[i] && i != (uint32_t)dir->prev_event_id) {
-                has_other = true;
+            if (eligible[i] && !is_in_recent_window(dir, i, w)) {
+                has_outside = true;
                 break;
             }
         }
-        if (has_other) {
-            eligible[(uint32_t)dir->prev_event_id] = false;
+        if (has_outside) {
+            applied_win = w;
+            break;
+        }
+    }
+    if (applied_win >= 2u) {
+        for (uint32_t i = 1u; i < S2CP_EVENT_CAPACITY; ++i) {
+            if (eligible[i] && is_in_recent_window(dir, i, applied_win)) {
+                eligible[i] = false;
+            }
         }
     }
 
     /* Rule B2: <= 30% max share cap when total_triggers >= 4. */
-    bool all_exceed_30 = false;
     if (dir->total_triggers >= 4u) {
         bool has_under_cap = false;
         for (uint32_t i = 1u; i < S2CP_EVENT_CAPACITY; ++i) {
@@ -1563,12 +1739,12 @@ bool s2cp_event_director_step(s2cp_event_director_t *dir,
                     eligible[i] = false;
                 }
             }
-        } else {
-            all_exceed_30 = true;
         }
     }
 
-    /* Rule C: least-triggered selection + priority + SplitMix64 tie-break. */
+    /* Rule C: strict least-triggered tier FIRST, then priority + SplitMix64 uniform tie-break.
+     * Unseen / least-triggered events always beat already-triggered events (including crisis/high
+     * priority events) so the entire eligible pool rotates before any event repeats. */
     uint32_t min_count = UINT32_MAX;
     for (uint32_t i = 1u; i < S2CP_EVENT_CAPACITY; ++i) {
         if (eligible[i] && dir->trigger_counts[i] < min_count) {
@@ -1584,22 +1760,10 @@ bool s2cp_event_director_step(s2cp_event_director_t *dir,
     size_t cand_count = 0u;
 
     for (uint32_t i = 1u; i < S2CP_EVENT_CAPACITY; ++i) {
-        if (!eligible[i]) {
+        if (!eligible[i] || dir->trigger_counts[i] != min_count) {
             continue;
         }
         const s2cp_event_info_t *info = &g_registry.slots[i].info;
-        bool in_tier = (dir->trigger_counts[i] == min_count);
-        if (!in_tier && info->crisis_priority && !all_exceed_30) {
-            bool share_ok = (dir->total_triggers < 4u) ||
-                ((uint64_t)(dir->trigger_counts[i] + 1u) * 100ULL <=
-                 (uint64_t)(dir->total_triggers + 1u) * 30ULL);
-            if (share_ok && dir->trigger_counts[i] <= min_count + 1u) {
-                in_tier = true;
-            }
-        }
-        if (!in_tier) {
-            continue;
-        }
         uint8_t prio = info->priority;
         if (prio > best_prio) {
             best_prio = prio;
@@ -1645,8 +1809,7 @@ bool s2cp_event_director_step(s2cp_event_director_t *dir,
         }
     }
 
-    dir->prev_event_id = dir->last_event_id;
-    dir->last_event_id = chosen;
+    record_recent_event(dir, chosen);
     dir->trigger_counts[(uint32_t)chosen]++;
     dir->total_triggers++;
 
@@ -1727,8 +1890,7 @@ bool s2cp_event_director_apply_remote(s2cp_event_director_t *dir,
     float remote_user_scale = remote_chaos ? (remote_scale * 0.5f) : remote_scale;
     dir->global_cooldown_remaining =
         s2cp_compute_global_cooldown(dir, remote_user_scale, remote_chaos);
-    dir->prev_event_id = dir->last_event_id;
-    dir->last_event_id = id;
+    record_recent_event(dir, id);
     dir->trigger_counts[(uint32_t)id]++;
     dir->total_triggers++;
 

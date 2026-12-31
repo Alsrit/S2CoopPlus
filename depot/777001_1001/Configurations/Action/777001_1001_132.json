@@ -163,7 +163,7 @@
           ],
           "ScalingCoefficient": 0.0,
           "ShowInTooltip": true,
-          "Duration": 12.0,
+          "Duration": 25.0,
           "Weight": 1,
           "Targets": [
             {
@@ -189,7 +189,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "12s reduced blast resistance across all players",
+      "EditorPathExplanation": "25s reduced blast resistance across all players",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,
@@ -210,7 +210,7 @@
   "RechargeChargesWhileInCooldown": false,
   "DestroyOnNoCharges": false,
   "UseActionLifetime": true,
-  "ActionLifetime": 12.0,
+  "ActionLifetime": 25.0,
   "UseStacks": false,
   "StartingStacks": 0,
   "MaxStacks": 0,

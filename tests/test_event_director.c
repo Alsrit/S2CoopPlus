@@ -66,6 +66,11 @@ static void test_event_metadata_table(void) {
         CHECK(strcmp(info->depot_action_id, expected_depot) == 0,
               "deterministic depot_action_id format 777001_1001_<100+id>");
     }
+    const s2cp_event_info_t *mag = s2cp_event_get_info(EVT_MAGAZINE_LOCK);
+    CHECK(mag != NULL && strstr(mag->desc_en, "15s.") != NULL && strstr(mag->desc_en, "8s.") == NULL,
+          "kBuiltins[11] EVT_MAGAZINE_LOCK EN desc synced to 15s");
+    CHECK(mag != NULL && strstr(mag->desc_ru, "15 с.") != NULL && strstr(mag->desc_ru, "8 с.") == NULL,
+          "kBuiltins[11] EVT_MAGAZINE_LOCK RU desc synced to 15 с");
     CHECK(s2cp_event_get_info((s2cp_event_id_t)99) == NULL, "out-of-range event returns NULL");
 }
 
@@ -1726,6 +1731,281 @@ static void test_custom_intervals_and_chaos_scale(void) {
     }
 }
 
+static void test_antirepeat_window_floors_and_seed_diversity(void) {
+    CHECK(s2cp_event_registry_load_file("depot/777001_1001/S2CoopPlus_events.json"),
+          "anti-repeat suite loads 30-event JSON registry");
+    CHECK(s2cp_event_registry_count() == 30u, "anti-repeat suite has 30 events");
+
+    /* 1. Rolling 8-event exclusion window + full-pool uniform rotation (30 co-op / 27 solo) */
+    for (int mode = 0; mode < 2; ++mode) {
+        bool is_coop = (mode == 1);
+        uint32_t expected_pool = is_coop ? 30u : 27u;
+        s2cp_event_director_t dir;
+        s2cp_event_director_init(&dir, is_coop ? 0x2026C00Du : 0x20265010u, true);
+
+        s2cp_event_id_t history[96];
+        uint32_t counts[S2CP_EVENT_CAPACITY];
+        memset(counts, 0, sizeof(counts));
+
+        uint32_t total_fired = 0u;
+        uint32_t target_events = expected_pool * 3u;
+        const float dt = 1.0f;
+
+        for (uint32_t step = 0u; step < 30000u && total_fired < target_events; ++step) {
+            s2cp_game_snapshot_t snap = make_neutral_snap(10000u + step);
+            snap.player_count = is_coop ? 2u : 1u;
+            snap.chaos_protocol_active = true; /* 60s global CD */
+            snap.event_cadence_scale = 1.0f;
+            snap.kill_count_total = step;
+            snap.kills_in_last_10s = 6u;
+            snap.terror_level = 3u;
+            snap.any_player_overheating = true;
+            snap.overheat_target_entity_id = 42u;
+            snap.any_player_downed = false;
+            snap.min_player_health_pct = 0.20f; /* keeps EVT_CHASSIS_BREACH (prio 7) constantly eligible */
+            snap.coop_min_ally_distance_m = is_coop ? 4.0f : 25.0f;
+            snap.living_player_count = (uint8_t)snap.player_count;
+            snap.living_player_entity_ids[0] = 42u;
+            snap.living_player_entity_ids[1] = 84u;
+
+            /* Wait until t >= 95s so all 30 (or 27) events are simultaneously eligible from trigger #1 */
+            if (step < 95u) {
+                snap.suspend_triggers = false;
+                /* keep conditions quiet during warm-up so all timers unlock together */
+                snap.kills_in_last_10s = 0u;
+                snap.any_player_overheating = false;
+                snap.min_player_health_pct = 1.0f;
+                snap.coop_min_ally_distance_m = 25.0f;
+                snap.kill_count_total = 0u;
+                snap.terror_level = 0u;
+            }
+
+            s2cp_triggered_event_t evt;
+            if (s2cp_event_director_step(&dir, dt, &snap, &evt)) {
+                /* Zero repeats within sliding window of S2CP_RECENT_HISTORY_LEN (8) events */
+                uint32_t win = (total_fired < S2CP_RECENT_HISTORY_LEN)
+                                   ? total_fired : (uint32_t)S2CP_RECENT_HISTORY_LEN;
+                for (uint32_t k = 1u; k <= win; ++k) {
+                    if (evt.event_id == history[total_fired - k]) {
+                        fprintf(stderr, "[FAIL] mode=%d repeat within %u-event window: evt=%d at idx=%u\n",
+                                mode, (unsigned)S2CP_RECENT_HISTORY_LEN, (int)evt.event_id, total_fired);
+                        g_failures++;
+                    }
+                }
+                history[total_fired++] = evt.event_id;
+                counts[(uint32_t)evt.event_id]++;
+
+                /* After the first full cycle (when warm-up was skipped cleanly), no single event
+                 * may dominate or jump ahead of unseen events (even crisis prio 7 Chassis Breach). */
+                if (total_fired == expected_pool) {
+                    uint32_t distinct_first_cycle = 0u;
+                    for (uint32_t id = 1u; id <= 30u; ++id) {
+                        if (counts[id] > 0u) distinct_first_cycle++;
+                    }
+                    CHECK(distinct_first_cycle >= expected_pool - 2u,
+                          "first full cycle covers nearly every eligible event before repeats");
+                }
+            }
+        }
+
+        CHECK(total_fired == target_events, "3-cycle rotation fired all expected events");
+        uint32_t min_c = UINT32_MAX;
+        uint32_t max_c = 0u;
+        for (uint32_t id = 1u; id <= 30u; ++id) {
+            bool coop_only = (id == 5u || id == 13u || id == 30u);
+            if (!is_coop && coop_only) {
+                CHECK(counts[id] == 0u, "solo excludes co-op-only events in 3-cycle test");
+                continue;
+            }
+            if (counts[id] < min_c) min_c = counts[id];
+            if (counts[id] > max_c) max_c = counts[id];
+        }
+        CHECK(min_c >= 2u && max_c <= 4u && (max_c - min_c) <= 1u,
+              "3-cycle rotation distributes evenly across all eligible events (max-min <= 1)");
+    }
+
+    /* 2. Multi-floor run simulation (10 floors with reset_level(preserve_run_counts=true)):
+     *    Early-reactive conditions (co-op proximity, overheat, 4-5 kills, low HP) are hot from
+     *    t=0s on EVERY floor. Must NEVER repeat back-to-back or within the last 8 events across
+     *    floor transitions, and must preserve intervals/history while clearing floor_cleared. */
+    for (int mode = 0; mode < 2; ++mode) {
+        bool is_coop = (mode == 1);
+        s2cp_event_director_t dir;
+        s2cp_event_director_init(&dir, 0xF10000u + (uint32_t)mode, true);
+        s2cp_event_director_set_intervals(&dir, 120.0f, 60.0f);
+
+        s2cp_event_id_t run_history[64];
+        uint32_t run_counts[S2CP_EVENT_CAPACITY];
+        memset(run_counts, 0, sizeof(run_counts));
+        uint32_t run_fired = 0u;
+
+        for (uint32_t floor_idx = 1u; floor_idx <= 10u; ++floor_idx) {
+            if (floor_idx > 1u) {
+                uint32_t prev_total = dir.total_triggers;
+                uint8_t prev_recent = dir.recent_history_count;
+                s2cp_event_id_t prev_last = dir.last_event_id;
+                s2cp_event_director_set_floor_cleared(&dir, true);
+                s2cp_event_director_reset_level(&dir, 0xF10000u + floor_idx * 7919u, true, true);
+                CHECK(!dir.floor_cleared, "reset_level clears floor_cleared latch");
+                CHECK(dir.level_time_sec == 0.0f, "reset_level resets level_time_sec");
+                CHECK(dir.total_triggers == prev_total, "reset_level(true) preserves total_triggers");
+                CHECK(dir.recent_history_count == prev_recent, "reset_level(true) preserves recent_history_count");
+                CHECK(dir.last_event_id == prev_last, "reset_level(true) preserves last_event_id");
+                CHECK(fabsf(dir.event_interval_sec - 120.0f) < 1e-4f &&
+                      fabsf(dir.chaos_event_interval_sec - 60.0f) < 1e-4f,
+                      "reset_level preserves configured intervals");
+            }
+
+            /* Simulate a 210s floor (1..2 events per floor under 120s normal interval) */
+            for (uint32_t sec = 0u; sec < 210u; ++sec) {
+                s2cp_game_snapshot_t snap = make_neutral_snap(floor_idx * 1000u + sec);
+                snap.player_count = is_coop ? 2u : 1u;
+                snap.chaos_protocol_active = false;
+                snap.event_cadence_scale = 1.0f;
+                snap.kill_count_total = sec / 3u;
+                snap.kills_in_last_10s = (sec >= 6u) ? 5u : 0u;
+                snap.terror_level = (sec >= 40u) ? 2u : 0u;
+                snap.any_player_overheating = (sec >= 8u && (sec % 15u) < 4u);
+                snap.overheat_target_entity_id = snap.any_player_overheating ? 42u : 0u;
+                snap.min_player_health_pct = (sec >= 12u && (sec % 40u) < 5u) ? 0.20f : 0.90f;
+                snap.coop_min_ally_distance_m = is_coop ? 4.0f : 25.0f;
+                snap.living_player_count = (uint8_t)snap.player_count;
+                snap.living_player_entity_ids[0] = 42u;
+                snap.living_player_entity_ids[1] = 84u;
+
+                s2cp_triggered_event_t evt;
+                if (s2cp_event_director_step(&dir, 1.0f, &snap, &evt)) {
+                    uint32_t win = (run_fired < S2CP_RECENT_HISTORY_LEN)
+                                       ? run_fired : (uint32_t)S2CP_RECENT_HISTORY_LEN;
+                    for (uint32_t k = 1u; k <= win; ++k) {
+                        if (evt.event_id == run_history[run_fired - k]) {
+                            fprintf(stderr, "[FAIL] multi-floor mode=%d floor=%u repeat within %u-window: evt=%d\n",
+                                    mode, floor_idx, (unsigned)S2CP_RECENT_HISTORY_LEN, (int)evt.event_id);
+                            g_failures++;
+                        }
+                    }
+                    if (run_fired < 64u) {
+                        run_history[run_fired++] = evt.event_id;
+                    }
+                    run_counts[(uint32_t)evt.event_id]++;
+                }
+            }
+        }
+
+        CHECK(run_fired >= 12u, "10-floor run fired >= 12 events");
+        uint32_t distinct_run = 0u;
+        uint32_t max_run_cnt = 0u;
+        for (uint32_t id = 1u; id <= 30u; ++id) {
+            if (run_counts[id] > 0u) distinct_run++;
+            if (run_counts[id] > max_run_cnt) max_run_cnt = run_counts[id];
+        }
+        CHECK(distinct_run == run_fired && max_run_cnt == 1u,
+              "10-floor run fires completely distinct events with zero repeats across all 10 floors");
+    }
+
+    /* 3. Consecutive new runs (reset_level(preserve_run_counts=false)) with same level_seed=0:
+     *    Must reset trigger_counts/total_triggers, preserve recent_history, and open 8 consecutive
+     *    runs with 8 completely distinct events (zero duplicate opening events). */
+    {
+        s2cp_event_director_t dir;
+        s2cp_event_director_init(&dir, 0u, true);
+        s2cp_event_id_t openings[8];
+        memset(openings, 0, sizeof(openings));
+
+        for (uint32_t run = 0u; run < 8u; ++run) {
+            if (run > 0u) {
+                s2cp_event_director_reset_level(&dir, 0u, true, false);
+                CHECK(dir.total_triggers == 0u, "new run resets total_triggers to 0");
+                CHECK(dir.recent_history_count == (uint8_t)run,
+                      "new run preserves recent_history across consecutive runs");
+            }
+            s2cp_event_director_mix_entropy(&dir, 0x90010000ULL + (uint64_t)run * 0x12345ULL);
+
+            bool got_first = false;
+            for (uint32_t sec = 0u; sec < 150u && !got_first; ++sec) {
+                s2cp_game_snapshot_t snap = make_neutral_snap(20000u + run * 500u + sec);
+                snap.player_count = 2u;
+                snap.kill_count_total = sec / 2u;
+                snap.kills_in_last_10s = (sec >= 5u) ? 5u : 0u;
+                snap.terror_level = (sec >= 30u) ? 1u : 0u;
+                snap.any_player_overheating = (sec >= 6u);
+                snap.overheat_target_entity_id = 42u;
+                snap.coop_min_ally_distance_m = 4.0f;
+                snap.living_player_count = 2u;
+                snap.living_player_entity_ids[0] = 42u;
+                snap.living_player_entity_ids[1] = 84u;
+
+                s2cp_triggered_event_t evt;
+                if (s2cp_event_director_step(&dir, 1.0f, &snap, &evt)) {
+                    openings[run] = evt.event_id;
+                    got_first = true;
+                }
+            }
+            CHECK(got_first, "consecutive new run fired opening event");
+            for (uint32_t prev = 0u; prev < run; ++prev) {
+                CHECK(openings[run] != openings[prev],
+                      "consecutive new runs do not repeat opening events across 8 runs");
+            }
+        }
+    }
+
+    /* 4. Seed & host-entropy diversity + bit-identical determinism for matching (seed, salt) */
+    {
+        /* Determinism check: identical (seed, salt) => bit-identical output */
+        s2cp_event_director_t da, db;
+        s2cp_event_director_init(&da, 0u, true);
+        s2cp_event_director_init(&db, 0u, true);
+        s2cp_event_director_mix_entropy(&da, 0xCAFEBABE12345678ULL);
+        s2cp_event_director_mix_entropy(&db, 0xCAFEBABE12345678ULL);
+        CHECK(da.rng_state == db.rng_state, "mix_entropy is deterministic for identical (seed, salt)");
+
+        s2cp_game_snapshot_t snap = make_neutral_snap(30000u);
+        snap.player_count = 1u;
+        snap.kill_count_total = 18u;
+        snap.terror_level = 1u;
+        s2cp_triggered_event_t ea, eb;
+        CHECK(s2cp_event_director_step(&da, 65.0f, &snap, &ea) &&
+              s2cp_event_director_step(&db, 65.0f, &snap, &eb),
+              "matching (seed, salt) directors both trigger");
+        CHECK(ea.event_id == eb.event_id &&
+              ea.sub_seed == eb.sub_seed &&
+              ea.sub_roll_u32 == eb.sub_roll_u32 &&
+              ea.param == eb.param,
+              "matching (seed, salt) produces bit-identical triggered event");
+
+        /* Diversity across 24 distinct run seeds (equal-priority prio-5 pool at t=65s) */
+        bool seen_by_seed[S2CP_EVENT_CAPACITY];
+        bool seen_by_salt[S2CP_EVENT_CAPACITY];
+        memset(seen_by_seed, 0, sizeof(seen_by_seed));
+        memset(seen_by_salt, 0, sizeof(seen_by_salt));
+
+        for (uint32_t i = 0u; i < 24u; ++i) {
+            s2cp_event_director_t ds, dm;
+            s2cp_event_director_init(&ds, 100000u + i * 2654435761u, true);
+            s2cp_event_director_init(&dm, 0u, true);
+            s2cp_event_director_mix_entropy(&dm, 0x10000000ULL + (uint64_t)i * 0x9E3779B9ULL);
+
+            s2cp_triggered_event_t es, em;
+            if (s2cp_event_director_step(&ds, 65.0f, &snap, &es)) {
+                seen_by_seed[(uint32_t)es.event_id] = true;
+            }
+            if (s2cp_event_director_step(&dm, 65.0f, &snap, &em)) {
+                seen_by_salt[(uint32_t)em.event_id] = true;
+            }
+        }
+        uint32_t distinct_seed = 0u;
+        uint32_t distinct_salt = 0u;
+        for (uint32_t id = 1u; id <= 30u; ++id) {
+            if (seen_by_seed[id]) distinct_seed++;
+            if (seen_by_salt[id]) distinct_salt++;
+        }
+        CHECK(distinct_seed >= 8u, "24 distinct run seeds produce >= 8 distinct opening events");
+        CHECK(distinct_salt >= 8u, "24 distinct mix_entropy salts on seed=0 produce >= 8 distinct opening events");
+    }
+
+    s2cp_event_registry_reset_builtin();
+}
+
 int main(void) {
     test_splitmix64_reference_vectors();
     test_event_metadata_table();
@@ -1740,6 +2020,7 @@ int main(void) {
     test_json_registry_30_events_and_fallback();
     test_disable_event_director_and_quiet_sector();
     test_custom_intervals_and_chaos_scale();
+    test_antirepeat_window_floors_and_seed_diversity();
 
     if (g_failures == 0) {
         printf("[PASS] test_event_director: all assertions passed.\n");

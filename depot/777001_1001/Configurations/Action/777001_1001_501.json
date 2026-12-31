@@ -318,7 +318,7 @@
           ],
           "ScalingCoefficient": 0.0,
           "ShowInTooltip": true,
-          "Duration": 4.0,
+          "Duration": 6.0,
           "Weight": 1,
           "Targets": [
             {
@@ -365,7 +365,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Perfect active reload grants 4s +30% weapon damage, +15 flat crit chance, and vents heat",
+      "EditorPathExplanation": "Perfect active reload grants 6s +30% weapon damage, +15 flat crit chance, and vents heat",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

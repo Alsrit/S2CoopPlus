@@ -139,7 +139,7 @@
         "RHOperand": {
           "$type": "FlowFire.Framework.Gameplay.Actions.ConstantFloatOperand, Framework",
           "IsConstantOperand": true,
-          "Value": 3.0
+          "Value": 4.0
         },
         "Operator": {
           "$type": "FlowFire.Framework.Gameplay.Actions.BiggerThanOperator, Framework"
@@ -151,7 +151,7 @@
       "Results": [
         {
           "$type": "FlowFire.Framework.Gameplay.Actions.ModifyCurrentShield, Framework",
-          "Amount": -0.06,
+          "Amount": -0.08,
           "ScalingCoefficient": 0.0,
           "ModifyingType": 1,
           "ShowInTooltip": true,
@@ -229,7 +229,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "In combat, steadily drains 6% shield every 3s",
+      "EditorPathExplanation": "In combat, steadily drains 8% shield every 4s",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

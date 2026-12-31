@@ -252,7 +252,7 @@
           ],
           "ScalingCoefficient": 0.0,
           "ShowInTooltip": true,
-          "Duration": 8.0,
+          "Duration": 20.0,
           "Weight": 1,
           "Targets": [
             {
@@ -278,7 +278,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "8s fire rate spike with jam, eject, recoil, and vulnerability penalty",
+      "EditorPathExplanation": "20s fire rate spike with jam, eject, recoil, and vulnerability penalty",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,
@@ -299,7 +299,7 @@
   "RechargeChargesWhileInCooldown": false,
   "DestroyOnNoCharges": false,
   "UseActionLifetime": true,
-  "ActionLifetime": 8.0,
+  "ActionLifetime": 20.0,
   "UseStacks": false,
   "StartingStacks": 0,
   "MaxStacks": 0,

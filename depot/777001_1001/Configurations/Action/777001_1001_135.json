@@ -236,7 +236,7 @@
           ],
           "ScalingCoefficient": 0.0,
           "ShowInTooltip": true,
-          "Duration": 8.0,
+          "Duration": 15.0,
           "Weight": 1,
           "Targets": [
             {
@@ -262,7 +262,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "8s module cooldown, shield delay, jam risk, and slow",
+      "EditorPathExplanation": "15s module cooldown, shield delay, jam risk, and slow",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,
@@ -283,7 +283,7 @@
   "RechargeChargesWhileInCooldown": false,
   "DestroyOnNoCharges": false,
   "UseActionLifetime": true,
-  "ActionLifetime": 8.0,
+  "ActionLifetime": 15.0,
   "UseStacks": false,
   "StartingStacks": 0,
   "MaxStacks": 0,

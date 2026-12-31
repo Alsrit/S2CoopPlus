@@ -197,7 +197,7 @@
           ],
           "ScalingCoefficient": 0.0,
           "ShowInTooltip": true,
-          "Duration": 10.0,
+          "Duration": 25.0,
           "Weight": 1,
           "Targets": [
             {
@@ -223,7 +223,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "10s corrosive armor strip, slow, and vulnerability",
+      "EditorPathExplanation": "25s corrosive armor strip, slow, and vulnerability",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,
@@ -244,7 +244,7 @@
   "RechargeChargesWhileInCooldown": false,
   "DestroyOnNoCharges": false,
   "UseActionLifetime": true,
-  "ActionLifetime": 10.0,
+  "ActionLifetime": 25.0,
   "UseStacks": false,
   "StartingStacks": 0,
   "MaxStacks": 0,

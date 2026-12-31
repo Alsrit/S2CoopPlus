@@ -1,6 +1,6 @@
 {
   "$type": "FlowFire.Framework.AssetManagement.ActionConfiguration, Framework",
-  "DebugName": "S2CP Despawn - Time Rift [12s]",
+  "DebugName": "S2CP Despawn - Time Rift [22s]",
   "ResourceID": {
     "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
     "_depotID": {
@@ -23,7 +23,7 @@
         "RHOperand": {
           "$type": "FlowFire.Framework.Gameplay.Actions.ConstantFloatOperand, Framework",
           "IsConstantOperand": true,
-          "Value": 12.0
+          "Value": 22.0
         },
         "Operator": {
           "$type": "FlowFire.Framework.Gameplay.Actions.BiggerThanOperator, Framework"
@@ -63,7 +63,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Despawn Time Rift entity after 12 seconds",
+      "EditorPathExplanation": "Despawn Time Rift entity after 22 seconds",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

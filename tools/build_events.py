@@ -832,9 +832,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 365,
             "loc_desc_subid": 366,
             "title_en": "MAGAZINE LOCK",
-            "desc_en": "Weapon jam risk surges and reload slows for 8s.",
+            "desc_en": "Weapon jam risk surges and reload slows for 15s.",
             "title_ru": "СБОЙ ПОДАЧИ",
-            "desc_ru": "Резко растёт риск заклинивания, перезарядка замедлена на 8 с.",
+            "desc_ru": "Резко растёт риск заклинивания, перезарядка замедлена на 15 с.",
             "base_cooldown_sec": 48.0,
             "priority": 5,
             "trigger": {
@@ -1211,9 +1211,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 721,
             "loc_desc_subid": 722,
             "title_en": "RECOIL FEEDBACK",
-            "desc_en": "Weapon stabilizers fail for 12s. Heavy kickback and slower recovery.",
+            "desc_en": "Weapon stabilizers fail for 25s. Heavy kickback and slower recovery.",
             "title_ru": "ОТКАТ СТАБИЛИЗАТОРА",
-            "desc_ru": "Стабилизаторы сбоят 12 с. Сильная отдача и медленный возврат прицела.",
+            "desc_ru": "Стабилизаторы сбоят 25 с. Сильная отдача и медленный возврат прицела.",
             "base_cooldown_sec": 55.0,
             "priority": 5,
             "trigger": {
@@ -1238,9 +1238,9 @@ EVENTS_REGISTRY = {
             "loc_title_subid": 723,
             "loc_desc_subid": 724,
             "title_en": "THERMAL THROTTLE",
-            "desc_en": "Cooling manifolds choke for 12s. Heat surges and bursts stall.",
+            "desc_en": "Cooling manifolds choke for 25s. Heat surges and bursts stall.",
             "title_ru": "ТЕПЛОВОЕ ДРОССЕЛИРОВАНИЕ",
-            "desc_ru": "Охлаждение нарушено на 12 с. Растёт нагрев, тормозятся очереди и сброс.",
+            "desc_ru": "Охлаждение нарушено на 25 с. Растёт нагрев, тормозятся очереди и сброс.",
             "base_cooldown_sec": 52.0,
             "priority": 5,
             "trigger": {
@@ -1425,7 +1425,7 @@ def build_all() -> None:
         (645, "S2CP Hook - Execution Death Blast Name", "Helper title", "Volatile Core", "Детонация ядра"),
         (646, "S2CP Hook - Execution Death Blast Desc", "Helper description", "Unit detonates on destruction with a shock cluster blast.", "Юнит детонирует шоковым зарядом при уничтожении."),
         (647, "S2CP Hook - Chrono Rift Despawn Name", "Helper title", "Rift Collapse", "Схлопывание разлома"),
-        (648, "S2CP Hook - Chrono Rift Despawn Desc", "Helper description", "Closes the temporal rift after 12 seconds.", "Закрывает временной разлом через 12 секунд."),
+        (648, "S2CP Hook - Chrono Rift Despawn Desc", "Helper description", "Closes the temporal rift after 22 seconds.", "Закрывает временной разлом через 22 секунды."),
         # v1.2 Client-local actions 136..139 (733..740)
         (733, "S2CP Local - Ion Lance Disruption Name", "Event debuff title", "Ion Shield Suppression", "Подавление щита"),
         (734, "S2CP Local - Ion Lance Disruption Desc", "Event debuff description", "Shield regeneration rate drops and restart delay rises during the ion sweep.", "Регенерация щита снижена, а пауза до её начала увеличена под ионным лучом."),
@@ -1551,15 +1551,15 @@ def build_all() -> None:
         ),
         440: make_action(
             sub_id=440,
-            debug_name="S2CP Despawn - Time Rift [12s]",
+            debug_name="S2CP Despawn - Time Rift [22s]",
             name_loc_id=647,
             desc_loc_id=648,
             paths=[
                 make_path(
                     3,
                     [res_despawn_entity()],
-                    lh_cond=cond_gt({"$type": "FlowFire.Framework.Gameplay.Actions.TimerOperand, Framework", "IsConstantOperand": False}, const_float(12.0)),
-                    explanation="Despawn Time Rift entity after 12 seconds",
+                    lh_cond=cond_gt({"$type": "FlowFire.Framework.Gameplay.Actions.TimerOperand, Framework", "IsConstantOperand": False}, const_float(22.0)),
+                    explanation="Despawn Time Rift entity after 22 seconds",
                 )
             ],
             is_debuff=False,
@@ -1817,15 +1817,15 @@ def build_all() -> None:
                                 (1979355776, 0.0, 0.35),
                                 (79595502, 0.0, -0.1),
                             ],
-                            duration=14.0,
+                            duration=22.0,
                         )
                     ],
-                    explanation="14s shield regen impairment and armor breach",
+                    explanation="22s shield regen impairment and armor breach",
                 ),
             ],
             is_debuff=True,
             use_lifetime=True,
-            lifetime=14.0,
+            lifetime=22.0,
             icon_id=718474524,
         ),
         135: make_action(
@@ -1853,15 +1853,15 @@ def build_all() -> None:
                                 (53888177, 0.0, 0.5),
                                 (1367031376, 0.0, -0.15),
                             ],
-                            duration=8.0,
+                            duration=15.0,
                         )
                     ],
-                    explanation="8s module cooldown, shield delay, jam risk, and slow",
+                    explanation="15s module cooldown, shield delay, jam risk, and slow",
                 ),
             ],
             is_debuff=True,
             use_lifetime=True,
-            lifetime=8.0,
+            lifetime=15.0,
             icon_id=1985299700,
         ),
         # --- 9 New Event World/Main Actions (113..121) + 3 Client-Local Actions (131..133) ---
@@ -1910,15 +1910,15 @@ def build_all() -> None:
                                 (1367031376, 0.0, -0.15), # Movement Speed -15%
                                 (1282290419, 0.0, -0.30), # Verified module recharge stat from 108.json
                             ],
-                            duration=15.0,
+                            duration=25.0,
                         )
                     ],
-                    explanation="15s priority mark debuff on chosen living player",
+                    explanation="25s priority mark debuff on chosen living player",
                 ),
             ],
             is_debuff=True,
             use_lifetime=True,
-            lifetime=15.0,
+            lifetime=25.0,
             icon_id=145030544,
         ),
         # 14. SUPPRESSION PYLONS (114)
@@ -2005,10 +2005,10 @@ def build_all() -> None:
                                 (1203162236, 2.5, 0.0),   # Body Recoil Multiplier Flat +2.5 (base 1.0!)
                                 (2096360318, 0.0, 0.35),  # Deviation Mod +0.35
                             ],
-                            duration=14.0,
+                            duration=20.0,
                         )
                     ],
-                    explanation="14s double-shot surge with double ammo cost and heavy kickback",
+                    explanation="20s double-shot surge with double ammo cost and heavy kickback",
                 ),
                 make_path(
                     3,
@@ -2019,7 +2019,7 @@ def build_all() -> None:
             ],
             is_debuff=True,
             use_lifetime=True,
-            lifetime=14.0,
+            lifetime=20.0,
             icon_id=1699826483,
             compendium_category_ids=[841],
         ),
@@ -2077,18 +2077,18 @@ def build_all() -> None:
                     [
                         res_modify_stat(
                             [(164151104, 0.0, -0.35)],  # Explosion Damage Resistance -35%
-                            duration=12.0,
+                            duration=25.0,
                         )
                     ],
-                    explanation="12s reduced blast resistance across all players",
+                    explanation="25s reduced blast resistance across all players",
                 ),
             ],
             is_debuff=True,
             use_lifetime=True,
-            lifetime=12.0,
+            lifetime=25.0,
             icon_id=2097874443,
         ),
-        # 18. CHRONO RIFT (118 host wave+Time Rift w/ 12s Despawn + 133 local range/speed debuff)
+        # 18. CHRONO RIFT (118 host wave+Time Rift w/ 22s Despawn + 133 local range/speed debuff)
         118: make_action(
             sub_id=118,
             debug_name="S2CP Event - Chrono Rift",
@@ -2120,7 +2120,7 @@ def build_all() -> None:
                     ],
                     lh_cond=cond_gt({"$type": "FlowFire.Framework.Gameplay.Actions.TimerOperand, Framework", "IsConstantOperand": False}, const_float(2.5)),
                     ignore_charges=False,
-                    explanation="One-shot 2.5s delayed Time Rift with Temporal Rift Applier and 12s DespawnGameEntity",
+                    explanation="One-shot 2.5s delayed Time Rift with Temporal Rift Applier and 22s DespawnGameEntity",
                 ),
             ],
             is_debuff=True,
@@ -2153,15 +2153,15 @@ def build_all() -> None:
                                 (1367031376, 0.0, -0.15),  # Movement Speed -15%
                                 (488744870, 25.0, 0.0),    # Charges Cooldown Reduction Flat +25.0 (verified scale!)
                             ],
-                            duration=12.0,
+                            duration=25.0,
                         )
                     ],
-                    explanation="12s range and speed cut with flat +25 charges cooldown reduction",
+                    explanation="25s range and speed cut with flat +25 charges cooldown reduction",
                 ),
             ],
             is_debuff=True,
             use_lifetime=True,
-            lifetime=12.0,
+            lifetime=25.0,
             icon_id=20120556,
         ),
         # 19. TOXIC CONTAINMENT (119)
@@ -2260,10 +2260,10 @@ def build_all() -> None:
                                 (2096360318, 0.0, 0.35),   # Deviation +35%
                                 (1228813405, 0.0, -0.40),  # Recoil Reset -40%
                             ],
-                            duration=14.0,
+                            duration=20.0,
                         )
                     ],
-                    explanation="14s optics disruption reducing moving accuracy and recoil recovery",
+                    explanation="20s optics disruption reducing moving accuracy and recoil recovery",
                 ),
                 make_path(
                     3,
@@ -2274,7 +2274,7 @@ def build_all() -> None:
             ],
             is_debuff=True,
             use_lifetime=True,
-            lifetime=14.0,
+            lifetime=20.0,
             icon_id=991851514,
             compendium_category_ids=[841],
         ),
@@ -2359,15 +2359,15 @@ def build_all() -> None:
                                 (1086898307, 0.0, -0.25),  # Shield Regen -25%
                                 (1979355776, 0.0, 0.25),   # Shield Regen Delay +25%
                             ],
-                            duration=12.0,
+                            duration=25.0,
                         )
                     ],
-                    explanation="12s shield regen impairment",
+                    explanation="25s shield regen impairment",
                 ),
             ],
             is_debuff=True,
             use_lifetime=True,
-            lifetime=12.0,
+            lifetime=25.0,
             icon_id=1985682317,
         ),
         # 24. ARC STORM FRONT (124 + local 137)
@@ -2427,15 +2427,15 @@ def build_all() -> None:
                                 (1367031376, 0.0, -0.15),  # Movement Speed -15%
                                 (1282290419, 0.0, -0.25),  # Action Cooldown Reduction -25%
                             ],
-                            duration=10.0,
+                            duration=20.0,
                         )
                     ],
-                    explanation="10s movement speed and module cooldown slowdown",
+                    explanation="20s movement speed and module cooldown slowdown",
                 ),
             ],
             is_debuff=True,
             use_lifetime=True,
-            lifetime=10.0,
+            lifetime=20.0,
             icon_id=288160468,
         ),
         # 25. RECOIL FEEDBACK (125 - LOCAL_ALL_PEERS)
@@ -2463,15 +2463,15 @@ def build_all() -> None:
                                 (804729314, 0.0, -0.35),   # Firing Slowdown Deduction -35%
                                 (1228813405, 0.0, -0.35),  # Recoil Reset -35%
                             ],
-                            duration=12.0,
+                            duration=25.0,
                         )
                     ],
-                    explanation="12s heavy recoil and destabilization",
+                    explanation="25s heavy recoil and destabilization",
                 ),
             ],
             is_debuff=True,
             use_lifetime=True,
-            lifetime=12.0,
+            lifetime=25.0,
             icon_id=1542466378,
             compendium_category_ids=[841],
         ),
@@ -2500,15 +2500,15 @@ def build_all() -> None:
                                 (514679531, 0.0, 0.25),    # Burst-fire Delay +25%
                                 (1804897078, 0.0, -0.20),  # Eject Speed -20%
                             ],
-                            duration=12.0,
+                            duration=25.0,
                         )
                     ],
-                    explanation="12s cooling disruption and heat surge",
+                    explanation="25s cooling disruption and heat surge",
                 ),
             ],
             is_debuff=True,
             use_lifetime=True,
-            lifetime=12.0,
+            lifetime=25.0,
             icon_id=1424082880,
             compendium_category_ids=[841],
         ),
@@ -2640,15 +2640,15 @@ def build_all() -> None:
                                 (253863283, 0.0, -0.25),  # Item Effect Power -25%
                                 (293297814, 0.0, 0.25),   # Damage Taken +25%
                             ],
-                            duration=12.0,
+                            duration=25.0,
                         )
                     ],
-                    explanation="12s ability/item power drop and armor vulnerability",
+                    explanation="25s ability/item power drop and armor vulnerability",
                 ),
             ],
             is_debuff=True,
             use_lifetime=True,
-            lifetime=12.0,
+            lifetime=25.0,
             icon_id=85304937,
         ),
         # 30. CROSSFIRE PROTOCOL (130 + local 139)
@@ -2709,15 +2709,15 @@ def build_all() -> None:
                                 (2096360318, 0.0, 0.25),   # Deviation +25%
                                 (293297814, 0.0, 0.15),    # Damage Taken +15%
                             ],
-                            duration=12.0,
+                            duration=25.0,
                         )
                     ],
-                    explanation="12s reload slowdown, spread penalty, and increased damage taken",
+                    explanation="25s reload slowdown, spread penalty, and increased damage taken",
                 ),
             ],
             is_debuff=True,
             use_lifetime=True,
-            lifetime=12.0,
+            lifetime=25.0,
             icon_id=471747790,
         ),
     }

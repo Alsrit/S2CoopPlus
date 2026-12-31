@@ -2,7 +2,7 @@
 
 **English** | [Русский](README.ru.md)
 
-**S2CoopPlus v1.3.1** is a runtime and Depot mod for **Synthetik 2** (Steam, Linux Proton <-> Windows Steam crossplay) that fixes co-op disconnects and desyncs without modifying `Synthetik2.exe` or `GameAssembly.dll` on disk, adds post-disconnect rejoin support, **25 difficulty modifiers** (with up to **6 active lobby slots** instead of 3), **30 data-driven local sector events**, and full integration into the in-game **Compendium**.
+**S2CoopPlus v1.3.2** is a runtime and Depot mod for **Synthetik 2** (Steam, Linux Proton <-> Windows Steam crossplay) that fixes co-op disconnects and desyncs without modifying `Synthetik2.exe` or `GameAssembly.dll` on disk, adds post-disconnect rejoin support, **25 difficulty modifiers** (with up to **6 active lobby slots** instead of 3), **30 data-driven local sector events**, and full integration into the in-game **Compendium**.
 
 ## Features
 - **Clean runtime loader (`version.dll` -> `S2CoopPlus.dll`)**:
@@ -24,7 +24,7 @@
   - **30 sector events** in the data-driven registry `Depots/777001_1001/S2CoopPlus_events.json` (built-in `s2cp_json` parser, up to 63 events without recompiling DLLs, safe 12-event fallback, `S2CP 0xF9` sync, **30 unique thematic icons** from Depot `0_0`).
   - **Automatic pause after floor clear**: once all enemies and bosses on the floor are eliminated (or the exit teleporter is activated), `EventDirector` pauses new events (`floor_cleared`) until the next level loads (`SetSeedForLevel`), leaving loot, shops, and extraction uninterrupted.
   - Co-op-safe `exec_scope` split (`HOST_ONLY_WORLD_SPAWN` + `client_local_action_subid` preventing duplicate spawns in multiplayer vs `LOCAL_ALL_PEERS`) and host-authoritative random target selection (`HOST_RANDOM_LIVING` via `SplitMix64` -> `wire_evt.target_entity_id`).
-  - Anti-spam rotation: default global pacing is **120 seconds (2 minutes)** in normal runs and **60 seconds (1 minute)** under **Chaos Protocol** (`203`), configurable via `EventIntervalSeconds` and `ChaosEventIntervalSeconds` in `S2CoopPlus.ini` with `ChaosScale` support, no back-to-back repeats, no `A->B->A->B` ping-pong, and `<= 30%` share cap.
+  - Anti-spam rotation & balanced durations: default global pacing is **120 seconds (2 minutes)** in normal runs and **60 seconds (1 minute)** under **Chaos Protocol** (`203`), configurable via `EventIntervalSeconds` and `ChaosEventIntervalSeconds` in `S2CoopPlus.ini` with `ChaosScale` support; timed event effects last **8–25 seconds** (strict 25s ceiling), with a **rolling 8-event exclusion window** preserved across floors and runs, strict least-triggered-first selection, and host run/floor entropy so the same event does not repeat.
   - Native enemy wave spawning via `HeadhuntWaveEvent` (`401..405`, `421..430`, `461..464`) with teleport preview (`0_0_2111434976`), NavMesh validation, standard Credit drops, and localized EN/RU HUD banners via `LocalizeStringEvent`.
   - Full **Linux (Proton) <-> Windows (Steam)** crossplay parity for `S2CP (0xF9)` framing and `g_depot_hash` integrity verification across `Depots/777001_1001/`.
 

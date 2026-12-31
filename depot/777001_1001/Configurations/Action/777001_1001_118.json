@@ -255,7 +255,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "One-shot 2.5s delayed Time Rift with Temporal Rift Applier and 12s DespawnGameEntity",
+      "EditorPathExplanation": "One-shot 2.5s delayed Time Rift with Temporal Rift Applier and 22s DespawnGameEntity",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

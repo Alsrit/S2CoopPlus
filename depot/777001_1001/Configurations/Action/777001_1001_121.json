@@ -245,7 +245,7 @@
           ],
           "ScalingCoefficient": 0.0,
           "ShowInTooltip": true,
-          "Duration": 14.0,
+          "Duration": 20.0,
           "Weight": 1,
           "Targets": [
             {
@@ -271,7 +271,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "14s optics disruption reducing moving accuracy and recoil recovery",
+      "EditorPathExplanation": "20s optics disruption reducing moving accuracy and recoil recovery",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,
@@ -349,7 +349,7 @@
   "RechargeChargesWhileInCooldown": false,
   "DestroyOnNoCharges": false,
   "UseActionLifetime": true,
-  "ActionLifetime": 14.0,
+  "ActionLifetime": 20.0,
   "UseStacks": false,
   "StartingStacks": 0,
   "MaxStacks": 0,

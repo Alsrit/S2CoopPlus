@@ -11,9 +11,10 @@
 extern "C" {
 #endif
 
-#define S2CP_EVENT_CAPACITY   64u
-#define S2CP_EVENT_MAX_ANY_OF 4u
+#define S2CP_EVENT_CAPACITY     64u
+#define S2CP_EVENT_MAX_ANY_OF   4u
 #define S2CP_MAX_LIVING_PLAYERS 8u
+#define S2CP_RECENT_HISTORY_LEN 8u
 
 typedef enum s2cp_event_id {
     EVT_NONE                 = 0,
@@ -153,6 +154,8 @@ typedef struct s2cp_event_director {
     uint32_t        last_kill_milestone[S2CP_EVENT_CAPACITY];
     s2cp_event_id_t last_event_id;
     s2cp_event_id_t prev_event_id;
+    s2cp_event_id_t recent_history[S2CP_RECENT_HISTORY_LEN]; /* [0]=most recent (last_event_id), ... */
+    uint8_t         recent_history_count;
     uint32_t        trigger_counts[S2CP_EVENT_CAPACITY];
     uint32_t        total_triggers;
     bool            enabled;
@@ -178,10 +181,28 @@ bool s2cp_compute_depot_tree_hash(const char *depot_dir,
                                   uint32_t *out_hash,
                                   size_t *out_file_count);
 
-/* Initialize or reset director for a level seed. */
+/* Initialize or reset director for a level seed (clean state, deterministic). */
 void s2cp_event_director_init(s2cp_event_director_t *dir,
                               uint32_t level_seed,
                               bool enabled);
+
+/* Transition to a new level/floor while preserving anti-repeat rotation state:
+ * - preserve_run_counts=true  (next floor in same run): preserves trigger_counts, total_triggers,
+ *   and recent_history[S2CP_RECENT_HISTORY_LEN], applying a floor-entry grace cooldown to recently
+ *   triggered events so early-reactive events do not repeat at the start of every floor.
+ * - preserve_run_counts=false (new run in same session): resets trigger_counts/total_triggers,
+ *   while preserving recent_history[S2CP_RECENT_HISTORY_LEN] and floor-entry grace cooldowns
+ *   so consecutive runs do not open with the same events.
+ * Preserves configured event_interval_sec / chaos_event_interval_sec. */
+void s2cp_event_director_reset_level(s2cp_event_director_t *dir,
+                                     uint32_t level_seed,
+                                     bool enabled,
+                                     bool preserve_run_counts);
+
+/* Mix additional host-only entropy salt into rng_state and re-roll initial level timers.
+ * Deterministic for a given (dir, salt) pair; call on host/solo when extra randomization
+ * across runs/floors is desired beyond level_seed. */
+void s2cp_event_director_mix_entropy(s2cp_event_director_t *dir, uint64_t salt);
 
 /* Configure base global cooldown intervals (normal [10..600]s, Chaos Protocol [5..600]s). */
 void s2cp_event_director_set_intervals(s2cp_event_director_t *dir,

@@ -323,7 +323,7 @@
           ],
           "ScalingCoefficient": 0.0,
           "ShowInTooltip": true,
-          "Duration": 4.0,
+          "Duration": 8.0,
           "Weight": 1,
           "Targets": [
             {
@@ -415,7 +415,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Wasteful early eject with rounds remaining triggers 4s overheat and jam penalty",
+      "EditorPathExplanation": "Wasteful early eject with rounds remaining triggers 8s overheat and jam penalty",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

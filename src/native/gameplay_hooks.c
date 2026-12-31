@@ -17,6 +17,7 @@ static Il2CppObject * volatile g_terror_mgr      = NULL;
 static Il2CppObject * volatile g_active_gamemode = NULL;
 
 static uint32_t g_level_seed           = 1u;
+static uint32_t g_director_salt_seq    = 0u;
 static uint32_t g_sim_tick             = 0u;
 static uint16_t g_last_player_count    = 1u;
 static uint32_t g_kill_count_total     = 0u;
@@ -1232,13 +1233,25 @@ static void execute_native_event(const s2cp_triggered_event_t *evt,
              info->title_en ? info->title_en : "?");
 }
 
+static void mix_host_director_entropy(void) {
+    if (!s2cp_net_is_multiplayer() || s2cp_net_is_host()) {
+        ++g_director_salt_seq;
+        uint64_t salt = s2cp_now_ms()
+                        ^ ((uint64_t)GetCurrentProcessId() << 32)
+                        ^ ((uint64_t)g_floor_index << 16)
+                        ^ ((uint64_t)g_director_salt_seq * 0xD6E8FEB86659FD93ULL);
+        s2cp_event_director_mix_entropy(&g_director, salt);
+    }
+}
+
 /* ---------------- Gameplay Hooks ---------------- */
 
 static void hk_set_seed(Il2CppObject *self, int32_t seed, const MethodInfo *mi) {
     if (orig_set_seed) orig_set_seed(self, seed, mi);
 
     EnterCriticalSection(&g_gp_cs);
-    if (g_floor_cleared && g_floor_index < UINT16_MAX) {
+    bool is_next_floor = (g_floor_cleared && g_floor_index < UINT16_MAX);
+    if (is_next_floor) {
         ++g_floor_index;
     } else {
         g_floor_index = 1u;
@@ -1276,12 +1289,20 @@ static void hk_set_seed(Il2CppObject *self, int32_t seed, const MethodInfo *mi) 
     g_active_gamemode           = NULL;
     g_active_mod_mask           = 0ULL;
     g_active_mod_mask_hi        = 0ULL;
-    s2cp_event_director_init(&g_director, g_level_seed, g_cfg.enable_event_director);
+    s2cp_event_director_reset_level(&g_director, g_level_seed, g_cfg.enable_event_director, is_next_floor);
     s2cp_event_director_set_intervals(&g_director, g_cfg.event_interval_sec, g_cfg.chaos_event_interval_sec);
+    mix_host_director_entropy();
+    uint8_t recent_kept = g_director.recent_history_count;
+    uint32_t run_triggers = g_director.total_triggers;
+    uint16_t floor_num = g_floor_index;
     LeaveCriticalSection(&g_gp_cs);
 
-    s2cp_log(1, "EventDirector initialized for level seed=%u (enabled=%d, eventInterval=%.1fs, chaosInterval=%.1fs, chaosScale=%.2f)",
+    s2cp_log(1, "EventDirector initialized for level seed=%u (floor=%u, nextFloor=%d, recent=%u, runTriggers=%u, enabled=%d, eventInterval=%.1fs, chaosInterval=%.1fs, chaosScale=%.2f)",
              (unsigned)g_level_seed,
+             (unsigned)floor_num,
+             is_next_floor ? 1 : 0,
+             (unsigned)recent_kept,
+             (unsigned)run_triggers,
              g_cfg.enable_event_director ? 1 : 0,
              g_cfg.event_interval_sec,
              g_cfg.chaos_event_interval_sec,
@@ -2335,6 +2356,7 @@ bool s2cp_gameplay_hooks_install(void) {
     }
     s2cp_event_director_init(&g_director, 1u, g_cfg.enable_event_director);
     s2cp_event_director_set_intervals(&g_director, g_cfg.event_interval_sec, g_cfg.chaos_event_interval_sec);
+    mix_host_director_entropy();
 
     Il2CppClass *cls_rand   = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Gameplay.GameplayManagers", "RandomizationManager");
     Il2CppClass *cls_sim    = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Gameplay.GameplayManagers", "GameplaySimulationManager");
@@ -2447,8 +2469,9 @@ bool s2cp_gameplay_hooks_install(void) {
                     char depot_cand[MAX_PATH * 4];
                     snprintf(depot_cand, sizeof(depot_cand), "%s/Depots/777001_1001", persist_utf8);
                     if (s2cp_depot_load_runtime_assets(depot_cand)) {
-                        s2cp_event_director_init(&g_director, 1u, g_cfg.enable_event_director);
+                        s2cp_event_director_reset_level(&g_director, g_level_seed, g_cfg.enable_event_director, false);
                         s2cp_event_director_set_intervals(&g_director, g_cfg.event_interval_sec, g_cfg.chaos_event_interval_sec);
+                        mix_host_director_entropy();
                     }
                 }
             }
@@ -2746,7 +2769,7 @@ bool s2cp_gameplay_apply_resync_state(const s2cp_resync_snapshot_t *snap) {
 
     EnterCriticalSection(&g_gp_cs);
     if (g_director.level_seed != snap->level_seed || g_director.rng_state == 0ULL) {
-        s2cp_event_director_init(&g_director, snap->level_seed, g_cfg.enable_event_director);
+        s2cp_event_director_reset_level(&g_director, snap->level_seed, g_cfg.enable_event_director, true);
     }
     s2cp_event_director_set_intervals(&g_director, g_cfg.event_interval_sec, g_cfg.chaos_event_interval_sec);
 
@@ -2767,6 +2790,20 @@ bool s2cp_gameplay_apply_resync_state(const s2cp_resync_snapshot_t *snap) {
     g_director.last_event_id             = (snap->last_event_id < S2CP_EVENT_CAPACITY)
                                                ? (s2cp_event_id_t)snap->last_event_id
                                                : EVT_NONE;
+    if (g_director.last_event_id != EVT_NONE &&
+        (g_director.recent_history_count == 0u ||
+         g_director.recent_history[0] != g_director.last_event_id)) {
+        for (size_t k = S2CP_RECENT_HISTORY_LEN - 1u; k > 0u; --k) {
+            g_director.recent_history[k] = g_director.recent_history[k - 1u];
+        }
+        g_director.recent_history[0] = g_director.last_event_id;
+        if (g_director.recent_history_count < (uint8_t)S2CP_RECENT_HISTORY_LEN) {
+            g_director.recent_history_count++;
+        }
+        if (g_director.recent_history_count >= 2u) {
+            g_director.prev_event_id = g_director.recent_history[1];
+        }
+    }
     g_director.floor_cleared             = ((snap->flags & 0x01u) != 0u);
     g_floor_cleared                      = g_director.floor_cleared;
     g_last_suspend_triggers              = ((snap->flags & 0x02u) != 0u);

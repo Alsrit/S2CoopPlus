@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Event description",
   "LanguagesValues": [
-    "Weapon stabilizers fail for 12s. Heavy kickback and slower recovery.",
+    "Weapon stabilizers fail for 25s. Heavy kickback and slower recovery.",
     null,
     null,
-    "Стабилизаторы сбоят 12 с. Сильная отдача и медленный возврат прицела.",
+    "Стабилизаторы сбоят 25 с. Сильная отдача и медленный возврат прицела.",
     null,
     null,
     null,
