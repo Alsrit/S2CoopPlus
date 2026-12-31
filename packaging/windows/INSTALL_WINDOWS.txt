@@ -1,16 +1,20 @@
 ========================================================================
-S2CoopPlus — Установка для Windows Steam (совместная игра с Linux Proton)
+S2CoopPlus v1.2 — Установка для Windows Steam (кроссплей с Linux Proton)
 ========================================================================
 
 Что это:
-  S2CoopPlus — модификация для клиента Synthetik 2 в Steam:
+  S2CoopPlus v1.2 — модификация для клиента Synthetik 2 в Steam:
   - Исправляет проблемы сетевого кода (таймауты P2P 3с -> 15с, разрывы
     keepalive, рассинхрон/ошибки очереди пикапов/магазинов/действий,
-    кручение миникарты, кроссплейный протокол S2CP 0xF9 Linux <-> Windows).
-  - Добавляет 6 новых модификаторов сложности (включая «Кредитную
-    экономику») и 12 жёстких событий сектора (полностью локальная
+    кручение миникарты, кроссплейный протокол S2CP 0xF9 Linux <-> Windows
+    с динамической сверкой целостности депо).
+  - Добавляет 24 модификатора сложности и 30 событий сектора
+    (внешний реестр Depots\777001_1001\S2CoopPlus_events.json, локальная
     логика на условных триггерах, анти-спам ротации и SplitMix64,
     нативный спавн волн и локализованные EN/RU баннеры в HUD).
+  - Автоматически приостанавливает запуск новых событий после зачистки
+    этажа до перехода на следующий уровень, чтобы не мешать сбору добычи,
+    покупкам в магазинах и переходу к телепорту.
   - НЕ изменяет Synthetik2.exe и GameAssembly.dll на диске и совместим
     с обычным запуском из Steam.
 
@@ -23,15 +27,16 @@ S2CoopPlus — Установка для Windows Steam (совместная и�
      ).
   4. Если игра установлена в нестандартный путь и не найдена автоматически:
        powershell -ExecutionPolicy Bypass -File .\install_windows.ps1 -GameDir "D:\Games\Steam\steamapps\common\SYNTHETIK 2"
-  5. Запускайте Synthetik 2 как обычно через Steam!
+  5. Запускайте Synthetik 2 как обычно через Steam.
 
 Совместная игра (кроссплей Linux + Windows):
   - У всех игроков (и на Linux Proton, и на Windows Steam) должен быть
-    установлен один и тот же архив S2CoopPlus (включая Depot 777001_1001).
-  - При соединении хост и клиент автоматически обмениваются S2CP-рукопожатием
-    и синхронно запускают одинаковые события сектора по общему зерну уровня.
+    установлен один и тот же архив S2CoopPlus v1.2 (включая Depot 777001_1001
+    и файл S2CoopPlus_events.json).
+  - При соединении хост и клиент автоматически обмениваются S2CP-рукопожатием,
+    сверяют хэш депо и синхронно запускают события сектора по общему зерну уровня.
   - После запуска проверьте файл S2CoopPlus.log в папке игры — там должно
-    появиться сообщение "S2CoopPlus READY".
+    появиться сообщение "S2CoopPlus READY" с "events=30".
 
 Откат (удаление мода):
   - Закройте игру и выполните:
@@ -41,7 +46,7 @@ S2CoopPlus — Установка для Windows Steam (совместная и�
 
 
 ========================================================================
-S2CoopPlus — Windows Steam Installation (Crossplay with Linux Proton)
+S2CoopPlus v1.2 — Windows Steam Installation (Crossplay with Linux Proton)
 ========================================================================
 
 1. Close Synthetik 2 if it is currently running.
@@ -50,8 +55,10 @@ S2CoopPlus — Windows Steam Installation (Crossplay with Linux Proton)
      powershell -ExecutionPolicy Bypass -File .\install_windows.ps1
    (If Steam is in a custom location, pass -GameDir "C:\Path\To\SYNTHETIK 2".)
 4. Launch Synthetik 2 normally via Steam.
-   Check S2CoopPlus.log in the game folder for "S2CoopPlus READY".
-5. All co-op players (Linux and Windows) should have S2CoopPlus installed
-   so Depot 777001_1001 and the S2CP (0xF9) protocol match seamlessly.
+   Check S2CoopPlus.log in the game folder for "S2CoopPlus READY" and "events=30".
+5. All co-op players (Linux and Windows) should have the same S2CoopPlus v1.2
+   package installed so Depot 777001_1001 (including S2CoopPlus_events.json)
+   and the S2CP (0xF9) protocol match seamlessly. Events automatically pause once
+   a floor is cleared until the next level transition.
 6. To uninstall / roll back cleanly:
      powershell -ExecutionPolicy Bypass -File .\uninstall_windows.ps1

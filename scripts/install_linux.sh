@@ -57,7 +57,7 @@ if is_game_running; then
     exit 1
 fi
 
-for req in "${BIN_DIR}/version.dll" "${BIN_DIR}/S2CoopPlus.dll" "${BIN_DIR}/S2CoopPlus.ini" "${DEPOT_SRC}/Configurations/777001_1001.json"; do
+for req in "${BIN_DIR}/version.dll" "${BIN_DIR}/S2CoopPlus.dll" "${BIN_DIR}/S2CoopPlus.ini" "${DEPOT_SRC}/Configurations/777001_1001.json" "${DEPOT_SRC}/S2CoopPlus_events.json"; do
     if [[ ! -f "${req}" ]]; then
         echo "ERROR: Missing source artifact: ${req}" >&2
         exit 1

@@ -37,28 +37,6 @@
       "RHCondition": null,
       "Results": [
         {
-          "$type": "FlowFire.Framework.Gameplay.Actions.ModifyCurrentShield, Framework",
-          "Amount": -300.0,
-          "ShowInTooltip": true,
-          "Duration": 0.0,
-          "Weight": 1,
-          "Targets": [
-            {
-              "$type": "FlowFire.Framework.Gameplay.Actions.TargetTypeWithRange, Framework",
-              "TargetType": 0,
-              "UseRange": false,
-              "WithinRange": 0.0,
-              "UseDirection": false,
-              "Angle": 0.0,
-              "Direction": 0,
-              "ContainsCategoryValue": [],
-              "FilterForActionOnEntity": false,
-              "ActionOnEntity": null
-            }
-          ],
-          "RemoveResultOnActionDeletion": false
-        },
-        {
           "$type": "FlowFire.Framework.Gameplay.Actions.ActionResults.SpawnHeadhuntEvent, Framework",
           "HeadhuntEvent": {
             "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
@@ -70,36 +48,6 @@
             "_idInDepot": 405
           },
           "Duration": 0.0,
-          "Weight": 1,
-          "Targets": [
-            {
-              "$type": "FlowFire.Framework.Gameplay.Actions.TargetTypeWithRange, Framework",
-              "TargetType": 0,
-              "UseRange": false,
-              "WithinRange": 0.0,
-              "UseDirection": false,
-              "Angle": 0.0,
-              "Direction": 0,
-              "ContainsCategoryValue": [],
-              "FilterForActionOnEntity": false,
-              "ActionOnEntity": null
-            }
-          ],
-          "RemoveResultOnActionDeletion": false
-        },
-        {
-          "$type": "FlowFire.Framework.Gameplay.Actions.ActionResults.ShowParticles, Framework",
-          "ParticleSystem": {
-            "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
-            "_depotID": {
-              "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
-              "CreatorID": 0,
-              "ID": 0
-            },
-            "_idInDepot": 1049535011
-          },
-          "RootTransformName": "",
-          "Duration": 1.5,
           "Weight": 1,
           "Targets": [
             {
@@ -161,137 +109,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "EMP surge strips player shields and deploys shock patrol",
-      "TooltipSectionHeadline": null,
-      "TooltipSectionDescription": null,
-      "PassiveApplied": false,
-      "PassiveConditionWasActiveBefore": false
-    },
-    {
-      "$type": "FlowFire.Framework.Gameplay.Actions.ActionPath, Framework",
-      "LHCondition": {
-        "$type": "FlowFire.Framework.Gameplay.Actions.Condition, Framework",
-        "LHOperand": {
-          "$type": "FlowFire.Framework.Gameplay.Actions.ConstantBoolOperand, Framework",
-          "IsConstantOperand": true,
-          "Value": true
-        },
-        "RHOperand": {
-          "$type": "FlowFire.Framework.Gameplay.Actions.ConstantBoolOperand, Framework",
-          "IsConstantOperand": true,
-          "Value": true
-        },
-        "Operator": {
-          "$type": "FlowFire.Framework.Gameplay.Actions.EqualsOperator, Framework"
-        },
-        "Negated": false
-      },
-      "FirstOperator": null,
-      "CenterCondition": null,
-      "SecondOperator": null,
-      "RHCondition": null,
-      "Results": [
-        {
-          "$type": "FlowFire.Framework.Gameplay.Actions.ModifyStat, Framework",
-          "StatsToModify": [
-            {
-              "$type": "FlowFire.Framework.Gameplay.Actions.StatModifyInstance, Framework",
-              "Stat": {
-                "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
-                "_depotID": {
-                  "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
-                  "CreatorID": 0,
-                  "ID": 0
-                },
-                "_idInDepot": 1979355776
-              },
-              "Value": {
-                "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
-                "Flat": 0.0,
-                "Mod": 0.6
-              }
-            },
-            {
-              "$type": "FlowFire.Framework.Gameplay.Actions.StatModifyInstance, Framework",
-              "Stat": {
-                "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
-                "_depotID": {
-                  "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
-                  "CreatorID": 0,
-                  "ID": 0
-                },
-                "_idInDepot": 1282290419
-              },
-              "Value": {
-                "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
-                "Flat": 0.0,
-                "Mod": -0.3
-              }
-            },
-            {
-              "$type": "FlowFire.Framework.Gameplay.Actions.StatModifyInstance, Framework",
-              "Stat": {
-                "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
-                "_depotID": {
-                  "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
-                  "CreatorID": 0,
-                  "ID": 0
-                },
-                "_idInDepot": 53888177
-              },
-              "Value": {
-                "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
-                "Flat": 0.0,
-                "Mod": 0.5
-              }
-            },
-            {
-              "$type": "FlowFire.Framework.Gameplay.Actions.StatModifyInstance, Framework",
-              "Stat": {
-                "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
-                "_depotID": {
-                  "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
-                  "CreatorID": 0,
-                  "ID": 0
-                },
-                "_idInDepot": 1367031376
-              },
-              "Value": {
-                "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
-                "Flat": 0.0,
-                "Mod": -0.15
-              }
-            }
-          ],
-          "ScalingCoefficient": 0.0,
-          "ShowInTooltip": true,
-          "Duration": 8.0,
-          "Weight": 1,
-          "Targets": [
-            {
-              "$type": "FlowFire.Framework.Gameplay.Actions.TargetTypeWithRange, Framework",
-              "TargetType": 0,
-              "UseRange": false,
-              "WithinRange": 0.0,
-              "UseDirection": false,
-              "Angle": 0.0,
-              "Direction": 0,
-              "ContainsCategoryValue": [],
-              "FilterForActionOnEntity": false,
-              "ActionOnEntity": null
-            }
-          ],
-          "RemoveResultOnActionDeletion": true
-        }
-      ],
-      "Type": 5,
-      "InputButtonState": 1,
-      "IgnoreCharges": true,
-      "IgnoreCooldown": true,
-      "IgnoreMulticastChance": true,
-      "RandomResult": false,
-      "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "8s module cooldown, shield delay, jam risk, and slow",
+      "EditorPathExplanation": "Host-only shock patrol dispatch on Grid Blackout",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,
@@ -312,7 +130,7 @@
   "RechargeChargesWhileInCooldown": false,
   "DestroyOnNoCharges": false,
   "UseActionLifetime": true,
-  "ActionLifetime": 8.0,
+  "ActionLifetime": 3.0,
   "UseStacks": false,
   "StartingStacks": 0,
   "MaxStacks": 0,

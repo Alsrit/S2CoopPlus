@@ -1,10 +1,14 @@
 #include "config.h"
+#include "event_director.h"
 #include "netcode_policy.h"
 #include "protocol.h"
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 static int g_failures = 0;
 
@@ -414,6 +418,121 @@ static void test_minimap_and_desync_checksum(void) {
           "hash mismatch triggers reconciliation");
 }
 
+static void write_test_file(const char *path, const char *data, size_t len) {
+    FILE *fp = fopen(path, "wb");
+    CHECK(fp != NULL, "create temp test file");
+    if (!fp) return;
+    CHECK(fwrite(data, 1u, len, fp) == len, "write temp test file");
+    fclose(fp);
+}
+
+static void test_dynamic_depot_tree_hash_and_wire_size(void) {
+    /* Verify S2CP_MSG_EVENT_TRIGGER wire payload stays strictly 28 bytes (frame = 44 bytes). */
+    s2cp_frame_t evf;
+    memset(&evf, 0, sizeof(evf));
+    evf.msg_type = S2CP_MSG_EVENT_TRIGGER;
+    evf.body.event_trigger.event_seq = 7u;
+    evf.body.event_trigger.event_id = 21u;
+    evf.body.event_trigger.intensity_bps = 10000u;
+    evf.body.event_trigger.tick = 1234u;
+    evf.body.event_trigger.target_entity_id = 99u;
+    evf.body.event_trigger.param = 42u;
+    evf.body.event_trigger.rng_seed = 0x1122334455667788ULL;
+    uint8_t wire[S2CP_MAX_FRAME_SIZE];
+    size_t wire_len = 0u;
+    CHECK(s2cp_encode_frame(&evf, wire, sizeof(wire), &wire_len) == S2CP_OK,
+          "encode 21st event trigger on unchanged 0xF9 wire");
+    CHECK(wire_len == S2CP_HEADER_SIZE + 28u + S2CP_TRAILER_SIZE,
+          "S2CP_MSG_EVENT_TRIGGER payload remains strictly 28 bytes");
+
+    /* Hash real Depot 777001_1001 tree deterministically */
+    uint32_t h1 = 0u, h2 = 0u;
+    size_t cnt1 = 0u, cnt2 = 0u;
+    CHECK(s2cp_compute_depot_tree_hash("depot/777001_1001", &h1, &cnt1),
+          "compute dynamic depot hash for depot/777001_1001");
+    CHECK(s2cp_compute_depot_tree_hash("depot/777001_1001", &h2, &cnt2),
+          "second dynamic depot hash call succeeds");
+    CHECK(h1 != 0u && h1 == h2 && cnt1 == cnt2 && cnt1 >= 100u,
+          "dynamic depot hash is deterministic across calls");
+
+    uint32_t missing_h = 0u;
+    CHECK(!s2cp_compute_depot_tree_hash("depot/nonexistent_777001", &missing_h, NULL),
+          "missing depot directory returns false");
+
+    /* CRLF vs LF parity across 4096-byte chunk boundary + mismatch detection */
+    char dir_lf[128], dir_crlf[128], sub_lf[160], sub_crlf[160];
+    char p_lf_1[200], p_lf_2[200], p_crlf_1[200], p_crlf_2[200], p_crlf_3[200];
+    unsigned long pid = (unsigned long)getpid();
+    snprintf(dir_lf, sizeof(dir_lf), "/tmp/s2cp_hash_lf_%lu", pid);
+    snprintf(dir_crlf, sizeof(dir_crlf), "/tmp/s2cp_hash_crlf_%lu", pid);
+    snprintf(sub_lf, sizeof(sub_lf), "%s/Sub", dir_lf);
+    snprintf(sub_crlf, sizeof(sub_crlf), "%s/Sub", dir_crlf);
+    snprintf(p_lf_1, sizeof(p_lf_1), "%s/events.json", dir_lf);
+    snprintf(p_lf_2, sizeof(p_lf_2), "%s/a.json", sub_lf);
+    snprintf(p_crlf_1, sizeof(p_crlf_1), "%s/events.json", dir_crlf);
+    snprintf(p_crlf_2, sizeof(p_crlf_2), "%s/a.json", sub_crlf);
+    snprintf(p_crlf_3, sizeof(p_crlf_3), "%s/extra.json", sub_crlf);
+
+    (void)mkdir(dir_lf, 0700);
+    (void)mkdir(sub_lf, 0700);
+    (void)mkdir(dir_crlf, 0700);
+    (void)mkdir(sub_crlf, 0700);
+
+    /* Place a CRLF straddling the 4096-byte read buffer boundary */
+    char buf_lf[4120];
+    char buf_crlf[4121];
+    memset(buf_lf, 'A', 4095u);
+    buf_lf[4095] = '\n';
+    memcpy(buf_lf + 4096, "line2\nline3\n", 12u);
+
+    memset(buf_crlf, 'A', 4095u);
+    buf_crlf[4095] = '\r'; /* byte 4095 of first 4096-byte chunk */
+    buf_crlf[4096] = '\n'; /* byte 0 of second 4096-byte chunk */
+    memcpy(buf_crlf + 4097, "line2\r\nline3\r\n", 14u);
+
+    write_test_file(p_lf_1, buf_lf, 4108u);
+    write_test_file(p_lf_2, "{\"id\":1}\n", 9u);
+    write_test_file(p_crlf_1, buf_crlf, 4111u);
+    write_test_file(p_crlf_2, "{\"id\":1}\r\n", 10u);
+
+    uint32_t h_lf = 0u, h_crlf = 0u, h_mod = 0u, h_extra = 0u;
+    size_t c_lf = 0u, c_crlf = 0u;
+    CHECK(s2cp_compute_depot_tree_hash(dir_lf, &h_lf, &c_lf), "hash LF tree");
+    CHECK(s2cp_compute_depot_tree_hash(dir_crlf, &h_crlf, &c_crlf), "hash CRLF tree");
+    CHECK(c_lf == 2u && c_crlf == 2u && h_lf == h_crlf,
+          "Linux LF and Windows CRLF trees produce bit-identical g_depot_hash");
+
+    /* Handshake accepts identical LF/CRLF depot hashes */
+    s2cp_handshake_t hs_lin = { S2CP_PROTOCOL_VERSION, S2CP_PLATFORM_LINUX_PROTON, 0u, 0x53324350u, h_lf, 23399302u, 1ULL };
+    s2cp_handshake_t hs_win = { S2CP_PROTOCOL_VERSION, S2CP_PLATFORM_WINDOWS,      0u, 0x53324350u, h_crlf, 23399302u, 2ULL };
+    CHECK(s2cp_validate_handshake(&hs_lin, &hs_win) == S2CP_COMPAT_OK,
+          "Linux LF <-> Windows CRLF handshake passes with dynamic g_depot_hash");
+
+    /* Mutating 1 byte changes hash and fails handshake */
+    write_test_file(p_crlf_2, "{\"id\":2}\r\n", 10u);
+    CHECK(s2cp_compute_depot_tree_hash(dir_crlf, &h_mod, NULL), "hash modified tree");
+    CHECK(h_mod != h_lf, "1-byte depot edit changes dynamic g_depot_hash");
+    hs_win.depot_hash = h_mod;
+    CHECK(s2cp_validate_handshake(&hs_lin, &hs_win) == S2CP_COMPAT_DEPOT_HASH_MISMATCH,
+          "handshake rejects mismatched dynamic g_depot_hash");
+
+    /* Restoring file and adding an extra file also changes hash */
+    write_test_file(p_crlf_2, "{\"id\":1}\r\n", 10u);
+    write_test_file(p_crlf_3, "{}\n", 3u);
+    CHECK(s2cp_compute_depot_tree_hash(dir_crlf, &h_extra, NULL), "hash tree with extra file");
+    CHECK(h_extra != h_lf, "added depot file changes dynamic g_depot_hash");
+
+    unlink(p_lf_1);
+    unlink(p_lf_2);
+    unlink(p_crlf_1);
+    unlink(p_crlf_2);
+    unlink(p_crlf_3);
+    rmdir(sub_lf);
+    rmdir(dir_lf);
+    rmdir(sub_crlf);
+    rmdir(dir_crlf);
+}
+
 int main(void) {
     test_config_ini();
     test_protocol_wire_and_handshake();
@@ -421,6 +540,7 @@ int main(void) {
     test_keepalive_transient_filter();
     test_deferred_queue_out_of_order_and_overflow();
     test_minimap_and_desync_checksum();
+    test_dynamic_depot_tree_hash_and_wire_size();
 
     if (g_failures == 0) {
         printf("[PASS] test_netcode_sim: all assertions passed.\n");

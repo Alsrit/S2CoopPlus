@@ -1,0 +1,70 @@
+{
+  "$type": "FlowFire.Framework.AssetManagement.DifficultyModifierConfig, Framework",
+  "DebugName": "S2CP Mutator - Hair-Trigger Bolt",
+  "ResourceID": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 777001,
+      "ID": 1001
+    },
+    "_idInDepot": 251
+  },
+  "ConfigState": 1,
+  "Icon": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 0,
+      "ID": 0
+    },
+    "_idInDepot": 2124198068
+  },
+  "UseDropMechanic": false,
+  "AddedExperienceGainMultiplier": 0.3,
+  "AddedOutgameCurrencyGainMultiplier": 0.3,
+  "AddedDifficultyMultiplier": 0.3,
+  "ActionsOnlyPlayers": [
+    {
+      "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+      "_depotID": {
+        "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+        "CreatorID": 777001,
+        "ID": 1001
+      },
+      "_idInDepot": 501
+    }
+  ],
+  "ActionsPlayerFriendlyTeams": [],
+  "ActionsPlayerHostileTeams": [],
+  "ActionsAllTeams": [],
+  "Name": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 777001,
+      "ID": 1001
+    },
+    "_idInDepot": 651
+  },
+  "Description": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 777001,
+      "ID": 1001
+    },
+    "_idInDepot": 652
+  },
+  "SecondayDescription": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 777001,
+      "ID": 1001
+    },
+    "_idInDepot": 653
+  },
+  "Thumbnail": null,
+  "Categories": []
+}

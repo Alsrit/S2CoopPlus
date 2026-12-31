@@ -25,6 +25,7 @@ COMMON_SRCS=(
     "src/common/protocol.c"
     "src/common/config.c"
     "src/common/netcode_policy.c"
+    "src/common/s2cp_json.c"
     "src/common/event_director.c"
 )
 
@@ -58,6 +59,9 @@ ZIG_CC=(uv run --offline --with ziglang python -m ziglang cc -target x86_64-wind
 cp -f "${REPO_ROOT}/assets/S2CoopPlus.ini" "${WIN64_OUT}/S2CoopPlus.ini"
 
 echo "[build] Packaging crossplay distribution archives in dist/..."
+if [[ ! -f "${REPO_ROOT}/depot/777001_1001/S2CoopPlus_events.json" ]]; then
+    echo "WARN: depot/777001_1001/S2CoopPlus_events.json not found yet (DLL will use 12 built-in fallback events)." >&2
+fi
 STAGE_ROOT="$(mktemp -d)"
 trap 'rm -rf "${STAGE_ROOT}"' EXIT
 

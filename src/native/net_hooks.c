@@ -523,12 +523,20 @@ static void handle_s2cp_frame(bool received_on_server, int32_t peer_id, const ui
             local_hs.depot_hash = g_depot_hash;
             local_hs.game_build = g_game_build;
             s2cp_handshake_compat_t compat = s2cp_validate_handshake(&local_hs, &frame.body.handshake);
-            s2cp_log(1, "S2CP Handshake peer=%d platform=%s build=%u compat=%d (local=%s)",
+            s2cp_log(1, "S2CP Handshake peer=%d platform=%s build=%u compat=%d (local=%s, localDepot=0x%08X, remoteDepot=0x%08X)",
                      peer_id,
                      s2cp_platform_name(frame.body.handshake.platform),
                      (unsigned)frame.body.handshake.game_build,
                      (int)compat,
-                     s2cp_platform_name(g_local_platform));
+                     s2cp_platform_name(g_local_platform),
+                     (unsigned)g_depot_hash,
+                     (unsigned)frame.body.handshake.depot_hash);
+            if (compat == S2CP_COMPAT_DEPOT_HASH_MISMATCH) {
+                s2cp_log(1, "WARN: Depot 777001_1001 hash mismatch with peer=%d (local=0x%08X != remote=0x%08X) — reinstall identical S2CoopPlus pack on both peers",
+                         peer_id,
+                         (unsigned)g_depot_hash,
+                         (unsigned)frame.body.handshake.depot_hash);
+            }
             if (received_on_server) {
                 send_local_handshake(true);
             }

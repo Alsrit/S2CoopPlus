@@ -1,0 +1,743 @@
+{
+  "$type": "FlowFire.Framework.AssetManagement.ActionConfiguration, Framework",
+  "DebugName": "S2CP ModAct - Siphon Protocol [Players]",
+  "ResourceID": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 777001,
+      "ID": 1001
+    },
+    "_idInDepot": 513
+  },
+  "ConfigState": 1,
+  "Paths": [
+    {
+      "$type": "FlowFire.Framework.Gameplay.Actions.ActionPath, Framework",
+      "LHCondition": {
+        "$type": "FlowFire.Framework.Gameplay.Actions.Condition, Framework",
+        "LHOperand": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ConstantBoolOperand, Framework",
+          "IsConstantOperand": true,
+          "Value": true
+        },
+        "RHOperand": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ConstantBoolOperand, Framework",
+          "IsConstantOperand": true,
+          "Value": true
+        },
+        "Operator": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.EqualsOperator, Framework"
+        },
+        "Negated": false
+      },
+      "FirstOperator": null,
+      "CenterCondition": null,
+      "SecondOperator": null,
+      "RHCondition": null,
+      "Results": [
+        {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ModifyStat, Framework",
+          "StatsToModify": [
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.StatModifyInstance, Framework",
+              "Stat": {
+                "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+                "_depotID": {
+                  "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+                  "CreatorID": 0,
+                  "ID": 0
+                },
+                "_idInDepot": 528266393
+              },
+              "Value": {
+                "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+                "Flat": 0.0,
+                "Mod": -0.6
+              }
+            },
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.StatModifyInstance, Framework",
+              "Stat": {
+                "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+                "_depotID": {
+                  "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+                  "CreatorID": 0,
+                  "ID": 0
+                },
+                "_idInDepot": 1086898307
+              },
+              "Value": {
+                "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+                "Flat": 0.0,
+                "Mod": -0.5
+              }
+            }
+          ],
+          "ScalingCoefficient": 0.0,
+          "ShowInTooltip": true,
+          "Duration": 0.0,
+          "Weight": 1,
+          "Targets": [
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.TargetTypeWithRange, Framework",
+              "TargetType": 0,
+              "UseRange": false,
+              "WithinRange": 0.0,
+              "UseDirection": false,
+              "Angle": 0.0,
+              "Direction": 0,
+              "ContainsCategoryValue": [],
+              "FilterForActionOnEntity": false,
+              "ActionOnEntity": null
+            }
+          ],
+          "RemoveResultOnActionDeletion": true
+        }
+      ],
+      "Type": 5,
+      "InputButtonState": 1,
+      "IgnoreCharges": true,
+      "IgnoreCooldown": true,
+      "IgnoreMulticastChance": true,
+      "RandomResult": false,
+      "ChannelingDuration": 0.0,
+      "EditorPathExplanation": "Healing Gain -60%, Shield Regen -50%",
+      "TooltipSectionHeadline": null,
+      "TooltipSectionDescription": null,
+      "PassiveApplied": false,
+      "PassiveConditionWasActiveBefore": false
+    },
+    {
+      "$type": "FlowFire.Framework.Gameplay.Actions.ActionPath, Framework",
+      "LHCondition": {
+        "$type": "FlowFire.Framework.Gameplay.Actions.Condition, Framework",
+        "LHOperand": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.CombatStateOperand, Framework",
+          "IsConstantOperand": false,
+          "IsInCombat": true
+        },
+        "RHOperand": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ConstantBoolOperand, Framework",
+          "IsConstantOperand": true,
+          "Value": true
+        },
+        "Operator": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.EqualsOperator, Framework"
+        },
+        "Negated": false
+      },
+      "FirstOperator": {
+        "$type": "FlowFire.Framework.Gameplay.Actions.AndOperator, Framework"
+      },
+      "CenterCondition": {
+        "$type": "FlowFire.Framework.Gameplay.Actions.Condition, Framework",
+        "LHOperand": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.TimerOperand, Framework",
+          "IsConstantOperand": false
+        },
+        "RHOperand": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ConstantFloatOperand, Framework",
+          "IsConstantOperand": true,
+          "Value": 3.0
+        },
+        "Operator": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.BiggerThanOperator, Framework"
+        },
+        "Negated": false
+      },
+      "SecondOperator": null,
+      "RHCondition": null,
+      "Results": [
+        {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ModifyCurrentShield, Framework",
+          "Amount": -0.06,
+          "ScalingCoefficient": 0.0,
+          "ModifyingType": 1,
+          "ShowInTooltip": true,
+          "Duration": 0.0,
+          "Weight": 1,
+          "Targets": [
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.TargetTypeWithRange, Framework",
+              "TargetType": 0,
+              "UseRange": false,
+              "WithinRange": 0.0,
+              "UseDirection": false,
+              "Angle": 0.0,
+              "Direction": 0,
+              "ContainsCategoryValue": [],
+              "FilterForActionOnEntity": false,
+              "ActionOnEntity": null
+            }
+          ],
+          "RemoveResultOnActionDeletion": false
+        },
+        {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ActivateScreenEffect, Framework",
+          "Type": 29,
+          "Curve": {
+            "$type": "FlowFire.Framework.AssetManagement.IngameEditor.Database.SerializableAnimationCurve, Framework",
+            "length": 3,
+            "keys": [
+              {
+                "$type": "FlowFire.Framework.AssetManagement.IngameEditor.Database.SerializableKeyframe, Framework",
+                "time": 0.0,
+                "value": 0.25,
+                "inTangent": 0.5,
+                "outTangent": 0.0
+              },
+              {
+                "$type": "FlowFire.Framework.AssetManagement.IngameEditor.Database.SerializableKeyframe, Framework",
+                "time": 0.5599999999999999,
+                "value": 0.25,
+                "inTangent": 0.0,
+                "outTangent": 0.0
+              },
+              {
+                "$type": "FlowFire.Framework.AssetManagement.IngameEditor.Database.SerializableKeyframe, Framework",
+                "time": 0.8,
+                "value": 0.0,
+                "inTangent": 0.0,
+                "outTangent": 0.0
+              }
+            ]
+          },
+          "Duration": 0.0,
+          "Weight": 1,
+          "Targets": [
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.TargetTypeWithRange, Framework",
+              "TargetType": 0,
+              "UseRange": false,
+              "WithinRange": 0.0,
+              "UseDirection": false,
+              "Angle": 0.0,
+              "Direction": 0,
+              "ContainsCategoryValue": [],
+              "FilterForActionOnEntity": false,
+              "ActionOnEntity": null
+            }
+          ],
+          "RemoveResultOnActionDeletion": false
+        }
+      ],
+      "Type": 3,
+      "InputButtonState": 1,
+      "IgnoreCharges": true,
+      "IgnoreCooldown": true,
+      "IgnoreMulticastChance": true,
+      "RandomResult": false,
+      "ChannelingDuration": 0.0,
+      "EditorPathExplanation": "In combat, steadily drains 6% shield every 3s",
+      "TooltipSectionHeadline": null,
+      "TooltipSectionDescription": null,
+      "PassiveApplied": false,
+      "PassiveConditionWasActiveBefore": false
+    },
+    {
+      "$type": "FlowFire.Framework.Gameplay.Actions.ActionPath, Framework",
+      "LHCondition": {
+        "$type": "FlowFire.Framework.Gameplay.Actions.Condition, Framework",
+        "LHOperand": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.OnKilledOther, Framework",
+          "IsConstantOperand": false,
+          "HitTarget": 2
+        },
+        "RHOperand": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ConstantBoolOperand, Framework",
+          "IsConstantOperand": true,
+          "Value": true
+        },
+        "Operator": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.EqualsOperator, Framework"
+        },
+        "Negated": false
+      },
+      "FirstOperator": null,
+      "CenterCondition": null,
+      "SecondOperator": null,
+      "RHCondition": null,
+      "Results": [
+        {
+          "$type": "Framework.Gameplay.Actions.ActionResults.HealEntity, Framework",
+          "HealInfo": {
+            "$type": "Framework.Gameplay.Attack.Heal, Framework",
+            "MaxHealthPercentageHealAmount": 5.0,
+            "EstimatedByteSize": 13
+          },
+          "NumberOfRays": 12,
+          "Range": 0.0,
+          "ShowInTooltip": true,
+          "Duration": 0.0,
+          "Weight": 1,
+          "Targets": [
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.TargetTypeWithRange, Framework",
+              "TargetType": 0,
+              "UseRange": false,
+              "WithinRange": 0.0,
+              "UseDirection": false,
+              "Angle": 0.0,
+              "Direction": 0,
+              "ContainsCategoryValue": [],
+              "FilterForActionOnEntity": false,
+              "ActionOnEntity": null
+            }
+          ],
+          "RemoveResultOnActionDeletion": false
+        },
+        {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ModifyCurrentShield, Framework",
+          "Amount": 0.12,
+          "ScalingCoefficient": 0.0,
+          "ModifyingType": 1,
+          "ShowInTooltip": true,
+          "Duration": 0.0,
+          "Weight": 1,
+          "Targets": [
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.TargetTypeWithRange, Framework",
+              "TargetType": 0,
+              "UseRange": false,
+              "WithinRange": 0.0,
+              "UseDirection": false,
+              "Angle": 0.0,
+              "Direction": 0,
+              "ContainsCategoryValue": [],
+              "FilterForActionOnEntity": false,
+              "ActionOnEntity": null
+            }
+          ],
+          "RemoveResultOnActionDeletion": false
+        },
+        {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ModifyStacks, Framework",
+          "Amount": 1.0,
+          "ApplyOnSelf": true,
+          "ActionTypeFilter": [],
+          "ExtraSpecificActions": [],
+          "TechnologyTypes": [],
+          "FilterCategories": [],
+          "Duration": 0.0,
+          "Weight": 1,
+          "Targets": [
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.TargetTypeWithRange, Framework",
+              "TargetType": 0,
+              "UseRange": false,
+              "WithinRange": 0.0,
+              "UseDirection": false,
+              "Angle": 0.0,
+              "Direction": 0,
+              "ContainsCategoryValue": [],
+              "FilterForActionOnEntity": false,
+              "ActionOnEntity": null
+            }
+          ],
+          "RemoveResultOnActionDeletion": false
+        }
+      ],
+      "Type": 3,
+      "InputButtonState": 1,
+      "IgnoreCharges": true,
+      "IgnoreCooldown": true,
+      "IgnoreMulticastChance": true,
+      "RandomResult": false,
+      "ChannelingDuration": 0.0,
+      "EditorPathExplanation": "Kills heal 5% max HP, restore 12% shield, and add +1 stack (max 5)",
+      "TooltipSectionHeadline": null,
+      "TooltipSectionDescription": null,
+      "PassiveApplied": false,
+      "PassiveConditionWasActiveBefore": false
+    },
+    {
+      "$type": "FlowFire.Framework.Gameplay.Actions.ActionPath, Framework",
+      "LHCondition": {
+        "$type": "FlowFire.Framework.Gameplay.Actions.Condition, Framework",
+        "LHOperand": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.CurrentStacks, Framework",
+          "IsConstantOperand": false
+        },
+        "RHOperand": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ConstantIntOperand, Framework",
+          "IsConstantOperand": true,
+          "Value": 2
+        },
+        "Operator": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.BiggerOrEqualsThanOperator, Framework"
+        },
+        "Negated": false
+      },
+      "FirstOperator": null,
+      "CenterCondition": null,
+      "SecondOperator": null,
+      "RHCondition": null,
+      "Results": [
+        {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ModifyStat, Framework",
+          "StatsToModify": [
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.StatModifyInstance, Framework",
+              "Stat": {
+                "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+                "_depotID": {
+                  "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+                  "CreatorID": 0,
+                  "ID": 0
+                },
+                "_idInDepot": 1367031376
+              },
+              "Value": {
+                "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+                "Flat": 0.0,
+                "Mod": 0.1
+              }
+            },
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.StatModifyInstance, Framework",
+              "Stat": {
+                "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+                "_depotID": {
+                  "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+                  "CreatorID": 0,
+                  "ID": 0
+                },
+                "_idInDepot": 957670142
+              },
+              "Value": {
+                "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+                "Flat": 8.0,
+                "Mod": 0.0
+              }
+            }
+          ],
+          "ScalingCoefficient": 0.0,
+          "ShowInTooltip": true,
+          "Duration": 0.0,
+          "Weight": 1,
+          "Targets": [
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.TargetTypeWithRange, Framework",
+              "TargetType": 0,
+              "UseRange": false,
+              "WithinRange": 0.0,
+              "UseDirection": false,
+              "Angle": 0.0,
+              "Direction": 0,
+              "ContainsCategoryValue": [],
+              "FilterForActionOnEntity": false,
+              "ActionOnEntity": null
+            }
+          ],
+          "RemoveResultOnActionDeletion": true
+        }
+      ],
+      "Type": 4,
+      "InputButtonState": 1,
+      "IgnoreCharges": true,
+      "IgnoreCooldown": true,
+      "IgnoreMulticastChance": true,
+      "RandomResult": false,
+      "ChannelingDuration": 0.0,
+      "EditorPathExplanation": "2+ stacks: +10% movement speed and +8 flat crit chance",
+      "TooltipSectionHeadline": null,
+      "TooltipSectionDescription": null,
+      "PassiveApplied": false,
+      "PassiveConditionWasActiveBefore": false
+    },
+    {
+      "$type": "FlowFire.Framework.Gameplay.Actions.ActionPath, Framework",
+      "LHCondition": {
+        "$type": "FlowFire.Framework.Gameplay.Actions.Condition, Framework",
+        "LHOperand": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.CurrentStacks, Framework",
+          "IsConstantOperand": false
+        },
+        "RHOperand": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ConstantIntOperand, Framework",
+          "IsConstantOperand": true,
+          "Value": 4
+        },
+        "Operator": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.BiggerOrEqualsThanOperator, Framework"
+        },
+        "Negated": false
+      },
+      "FirstOperator": null,
+      "CenterCondition": null,
+      "SecondOperator": null,
+      "RHCondition": null,
+      "Results": [
+        {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ModifyStat, Framework",
+          "StatsToModify": [
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.StatModifyInstance, Framework",
+              "Stat": {
+                "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+                "_depotID": {
+                  "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+                  "CreatorID": 0,
+                  "ID": 0
+                },
+                "_idInDepot": 1367031376
+              },
+              "Value": {
+                "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+                "Flat": 0.0,
+                "Mod": 0.1
+              }
+            },
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.StatModifyInstance, Framework",
+              "Stat": {
+                "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+                "_depotID": {
+                  "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+                  "CreatorID": 0,
+                  "ID": 0
+                },
+                "_idInDepot": 957670142
+              },
+              "Value": {
+                "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+                "Flat": 7.0,
+                "Mod": 0.0
+              }
+            }
+          ],
+          "ScalingCoefficient": 0.0,
+          "ShowInTooltip": true,
+          "Duration": 0.0,
+          "Weight": 1,
+          "Targets": [
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.TargetTypeWithRange, Framework",
+              "TargetType": 0,
+              "UseRange": false,
+              "WithinRange": 0.0,
+              "UseDirection": false,
+              "Angle": 0.0,
+              "Direction": 0,
+              "ContainsCategoryValue": [],
+              "FilterForActionOnEntity": false,
+              "ActionOnEntity": null
+            }
+          ],
+          "RemoveResultOnActionDeletion": true
+        }
+      ],
+      "Type": 4,
+      "InputButtonState": 1,
+      "IgnoreCharges": true,
+      "IgnoreCooldown": true,
+      "IgnoreMulticastChance": true,
+      "RandomResult": false,
+      "ChannelingDuration": 0.0,
+      "EditorPathExplanation": "4+ stacks: additional +10% movement speed and +7 flat crit chance",
+      "TooltipSectionHeadline": null,
+      "TooltipSectionDescription": null,
+      "PassiveApplied": false,
+      "PassiveConditionWasActiveBefore": false
+    },
+    {
+      "$type": "FlowFire.Framework.Gameplay.Actions.ActionPath, Framework",
+      "LHCondition": {
+        "$type": "FlowFire.Framework.Gameplay.Actions.Condition, Framework",
+        "LHOperand": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.CombatEnded, Framework",
+          "IsConstantOperand": false
+        },
+        "RHOperand": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ConstantBoolOperand, Framework",
+          "IsConstantOperand": true,
+          "Value": true
+        },
+        "Operator": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.EqualsOperator, Framework"
+        },
+        "Negated": false
+      },
+      "FirstOperator": null,
+      "CenterCondition": null,
+      "SecondOperator": null,
+      "RHCondition": null,
+      "Results": [
+        {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ResetStacks, Framework",
+          "Duration": 0.0,
+          "Weight": 1,
+          "Targets": [
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.TargetTypeWithRange, Framework",
+              "TargetType": 0,
+              "UseRange": false,
+              "WithinRange": 0.0,
+              "UseDirection": false,
+              "Angle": 0.0,
+              "Direction": 0,
+              "ContainsCategoryValue": [],
+              "FilterForActionOnEntity": false,
+              "ActionOnEntity": null
+            }
+          ],
+          "RemoveResultOnActionDeletion": false
+        }
+      ],
+      "Type": 3,
+      "InputButtonState": 1,
+      "IgnoreCharges": true,
+      "IgnoreCooldown": true,
+      "IgnoreMulticastChance": true,
+      "RandomResult": false,
+      "ChannelingDuration": 0.0,
+      "EditorPathExplanation": "Reset stacks when combat ends",
+      "TooltipSectionHeadline": null,
+      "TooltipSectionDescription": null,
+      "PassiveApplied": false,
+      "PassiveConditionWasActiveBefore": false
+    }
+  ],
+  "ActionType": 11,
+  "Rarity": 2,
+  "IsDebuff": false,
+  "CooldownDuration": 0.0,
+  "MaxCharges": 1,
+  "Charges": 1,
+  "ChargesConsumedAmount": 0,
+  "ChargesRechargeTime": 0.0,
+  "ChargesRechargeTimeReduction": 0.0,
+  "ChargesGrantedPerRecharge": 1,
+  "ChargesFreeCostChance": 0.0,
+  "RechargeChargesWhileInCooldown": false,
+  "DestroyOnNoCharges": false,
+  "UseActionLifetime": false,
+  "ActionLifetime": 0.0,
+  "UseStacks": true,
+  "StartingStacks": 0,
+  "MaxStacks": 5,
+  "CanBeUsedWhileStunned": true,
+  "Icon": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 0,
+      "ID": 0
+    },
+    "_idInDepot": 1977336495
+  },
+  "IconBackground": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 0,
+      "ID": 0
+    },
+    "_idInDepot": 1034529390
+  },
+  "ActionTechnology": null,
+  "NoteDescription": null,
+  "TypeDescription": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 0,
+      "ID": 0
+    },
+    "_idInDepot": 637486302
+  },
+  "FeedbackAction": null,
+  "IgnoreActionActivationUIEffects": false,
+  "IgnoreAnyPathActivationUIEffects": false,
+  "HideInActionBar": true,
+  "ShowPopupOnGranted": false,
+  "UniquePipeline": true,
+  "ShowTooltipOnGranted": false,
+  "HideInMainMenu": true,
+  "RemoveResultsOnEntityDeath": true,
+  "Placeable": false,
+  "PlaceablePrefabIndicator": null,
+  "IconUpgrade": null,
+  "Synergies": [],
+  "CustomResultDescription": null,
+  "AffectedActionsCategoriesText": null,
+  "AffectedActionsCategories": [],
+  "ActionStatScaling": [],
+  "HideBonusValues": false,
+  "MinicriticalChance": 0.0,
+  "CriticalChance": 0.0,
+  "DoubleOcurranceChance": 0.0,
+  "TripleOcurranceChance": 0.0,
+  "QuadrupleOcurranceChance": 0.0,
+  "MulticastChance": 0.0,
+  "NoCooldownChance": 0.0,
+  "CooldownReduction": 0.0,
+  "ActionResultDurationMultiplier": {
+    "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+    "Flat": 0.0,
+    "Mod": 0.0
+  },
+  "BuffEffectPower": {
+    "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+    "Flat": 0.0,
+    "Mod": 0.0
+  },
+  "DebuffEffectPower": {
+    "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+    "Flat": 0.0,
+    "Mod": 0.0
+  },
+  "BuffAmplification": {
+    "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+    "Flat": 0.0,
+    "Mod": 0.0
+  },
+  "BuffDuration": {
+    "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+    "Flat": 0.0,
+    "Mod": 0.0
+  },
+  "DebuffResistance": {
+    "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+    "Flat": 0.0,
+    "Mod": 0.0
+  },
+  "DebuffDuration": {
+    "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+    "Flat": 0.0,
+    "Mod": 0.0
+  },
+  "AdditionalBuyingCostInShop": [],
+  "Name": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 777001,
+      "ID": 1001
+    },
+    "_idInDepot": 705
+  },
+  "Description": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 777001,
+      "ID": 1001
+    },
+    "_idInDepot": 706
+  },
+  "SecondayDescription": null,
+  "Thumbnail": null,
+  "Categories": [
+    {
+      "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+      "_depotID": {
+        "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+        "CreatorID": 0,
+        "ID": 0
+      },
+      "_idInDepot": 957898706
+    }
+  ]
+}

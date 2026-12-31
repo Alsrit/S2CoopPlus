@@ -1,0 +1,1414 @@
+#!/usr/bin/env python3
+"""Generator for S2CoopPlus DifficultyModifierConfig assets from depot/777001_1001/modifiers_spec.json."""
+
+import json
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DEPOT_ROOT = REPO_ROOT / "depot" / "777001_1001"
+SPEC_PATH = DEPOT_ROOT / "modifiers_spec.json"
+CONF_DIR = DEPOT_ROOT / "Configurations"
+MOD_DIR = CONF_DIR / "DifficultyModifierConfig"
+ACTION_DIR = CONF_DIR / "Action"
+LOC_DIR = CONF_DIR / "LocalizationTerm"
+
+CREATOR_ID = 777001
+DEPOT_ID = 1001
+
+
+def depot_ref(sub_id: int, creator: int = 0, depot: int = 0) -> dict:
+    return {
+        "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+        "_depotID": {
+            "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+            "CreatorID": creator,
+            "ID": depot,
+        },
+        "_idInDepot": sub_id,
+    }
+
+
+def mod_ref(sub_id: int) -> dict:
+    return depot_ref(sub_id, CREATOR_ID, DEPOT_ID)
+
+
+def zero_pair() -> dict:
+    return {
+        "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+        "Flat": 0.0,
+        "Mod": 0.0,
+    }
+
+
+def target(target_type: int = 0, use_range: bool = False, within_range: float = 0.0) -> dict:
+    return {
+        "$type": "FlowFire.Framework.Gameplay.Actions.TargetTypeWithRange, Framework",
+        "TargetType": target_type,
+        "UseRange": use_range,
+        "WithinRange": float(within_range),
+        "UseDirection": False,
+        "Angle": 0.0,
+        "Direction": 0,
+        "ContainsCategoryValue": [],
+        "FilterForActionOnEntity": False,
+        "ActionOnEntity": None,
+    }
+
+
+def op(name: str, **extra) -> dict:
+    d = {
+        "$type": f"FlowFire.Framework.Gameplay.Actions.{name}, Framework",
+        "IsConstantOperand": False,
+    }
+    d.update(extra)
+    return d
+
+
+def const_bool(val: bool = True) -> dict:
+    return op("ConstantBoolOperand", IsConstantOperand=True, Value=val)
+
+
+def const_float(val: float) -> dict:
+    return op("ConstantFloatOperand", IsConstantOperand=True, Value=float(val))
+
+
+def const_int(val: int) -> dict:
+    return op("ConstantIntOperand", IsConstantOperand=True, Value=int(val))
+
+
+def cond(lh: dict, operator_name: str, rh: dict, negated: bool = False) -> dict:
+    return {
+        "$type": "FlowFire.Framework.Gameplay.Actions.Condition, Framework",
+        "LHOperand": lh,
+        "RHOperand": rh,
+        "Operator": {"$type": f"FlowFire.Framework.Gameplay.Actions.{operator_name}, Framework"},
+        "Negated": negated,
+    }
+
+
+def cond_always() -> dict:
+    return cond(const_bool(True), "EqualsOperator", const_bool(True))
+
+
+def make_path(
+    path_type: int,
+    results: list,
+    lh_cond: dict = None,
+    center_cond: dict = None,
+    rh_cond: dict = None,
+    first_op: str = None,
+    second_op: str = None,
+    explanation: str = "",
+) -> dict:
+    return {
+        "$type": "FlowFire.Framework.Gameplay.Actions.ActionPath, Framework",
+        "LHCondition": lh_cond if lh_cond is not None else cond_always(),
+        "FirstOperator": (
+            {"$type": f"FlowFire.Framework.Gameplay.Actions.{first_op}, Framework"}
+            if first_op
+            else None
+        ),
+        "CenterCondition": center_cond,
+        "SecondOperator": (
+            {"$type": f"FlowFire.Framework.Gameplay.Actions.{second_op}, Framework"}
+            if second_op
+            else None
+        ),
+        "RHCondition": rh_cond,
+        "Results": results,
+        "Type": path_type,
+        "InputButtonState": 1,
+        "IgnoreCharges": True,
+        "IgnoreCooldown": True,
+        "IgnoreMulticastChance": True,
+        "RandomResult": False,
+        "ChannelingDuration": 0.0,
+        "EditorPathExplanation": explanation,
+        "TooltipSectionHeadline": None,
+        "TooltipSectionDescription": None,
+        "PassiveApplied": False,
+        "PassiveConditionWasActiveBefore": False,
+    }
+
+
+def res_modify_stat(stats: list, duration: float = 0.0, remove_on_delete: bool = True) -> dict:
+    items = []
+    for stat_id, flat, mod in stats:
+        items.append({
+            "$type": "FlowFire.Framework.Gameplay.Actions.StatModifyInstance, Framework",
+            "Stat": depot_ref(stat_id),
+            "Value": {
+                "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+                "Flat": float(flat),
+                "Mod": float(mod),
+            },
+        })
+    return {
+        "$type": "FlowFire.Framework.Gameplay.Actions.ModifyStat, Framework",
+        "StatsToModify": items,
+        "ScalingCoefficient": 0.0,
+        "ShowInTooltip": True,
+        "Duration": float(duration),
+        "Weight": 1,
+        "Targets": [target()],
+        "RemoveResultOnActionDeletion": remove_on_delete,
+    }
+
+
+def res_modify_shield_pct(fraction: float) -> dict:
+    # Verified against 0_0_742302358: ModifyingType=1 uses fraction of max shield (-0.25 = -25%)
+    return {
+        "$type": "FlowFire.Framework.Gameplay.Actions.ModifyCurrentShield, Framework",
+        "Amount": float(fraction),
+        "ScalingCoefficient": 0.0,
+        "ModifyingType": 1,
+        "ShowInTooltip": True,
+        "Duration": 0.0,
+        "Weight": 1,
+        "Targets": [target()],
+        "RemoveResultOnActionDeletion": False,
+    }
+
+
+def res_heal_pct(pct: float) -> dict:
+    # Verified against 0_0_1849203679 (100.0) and 0_0_584225830 (3.0): percentage 0..100
+    return {
+        "$type": "Framework.Gameplay.Actions.ActionResults.HealEntity, Framework",
+        "HealInfo": {
+            "$type": "Framework.Gameplay.Attack.Heal, Framework",
+            "MaxHealthPercentageHealAmount": float(pct),
+            "EstimatedByteSize": 13,
+        },
+        "NumberOfRays": 12,
+        "Range": 0.0,
+        "ShowInTooltip": True,
+        "Duration": 0.0,
+        "Weight": 1,
+        "Targets": [target()],
+        "RemoveResultOnActionDeletion": False,
+    }
+
+
+def res_disable_shooting(duration: float) -> dict:
+    return {
+        "$type": "FlowFire.Framework.Gameplay.Actions.DisableShooting, Framework",
+        "Duration": float(duration),
+        "Weight": 1,
+        "Targets": [target()],
+        "RemoveResultOnActionDeletion": False,
+    }
+
+
+def res_reduce_heat(amount: float) -> dict:
+    # Positive amount vents heat; negative amount adds heat
+    return {
+        "$type": "FlowFire.Framework.Gameplay.Actions.ReduceWeaponHeat, Framework",
+        "amount": float(amount),
+        "Duration": 0.0,
+        "Weight": 1,
+        "Targets": [target()],
+        "RemoveResultOnActionDeletion": False,
+    }
+
+
+def res_deal_damage_self(base_dmg: float, max_hp_pct: float = 6.0) -> dict:
+    return {
+        "$type": "FlowFire.Framework.Gameplay.Actions.DealDamage, Framework",
+        "DamageInfo": {
+            "$type": "FlowFire.Framework.Gameplay.Attack.AttackDamage, Framework",
+            "BaseDamage": float(base_dmg),
+            "DamageMultiplierAtDistances": [],
+            "CurrentHPPercentageBonusDamage": 0.0,
+            "CurrentHPPercentageMaximumBonusDamage": 0.0,
+            "MaxHPPercentageBonusDamage": float(max_hp_pct),
+            "MaxHPPercentageMaximumBonusDamage": 400.0,
+            "ArmorPenetration": 30.0,
+            "BackstabHitDamageMultiplier": 1.0,
+            "IgnoreFriendlyFireModifiers": True,
+        },
+        "NumberOfRays": 1,
+        "Range": 0.0,
+        "ShowInTooltip": True,
+        "Duration": 0.0,
+        "Weight": 1,
+        "Targets": [target()],
+        "RemoveResultOnActionDeletion": False,
+    }
+
+
+def res_aoe_damage_at_self(radius: float, dmg: float) -> dict:
+    return {
+        "$type": "FlowFire.Framework.Gameplay.Actions.AOEDamageAtSelf, Framework",
+        "Radius": float(radius),
+        "DamageAmount": float(dmg),
+        "Duration": 0.0,
+        "Weight": 1,
+        "Targets": [target()],
+        "RemoveResultOnActionDeletion": False,
+    }
+
+
+def res_push_back_enemies(radius: float, strength: int) -> dict:
+    return {
+        "$type": "FlowFire.Framework.Gameplay.Actions.PushBackInArea, Framework",
+        "Strenght": int(strength),
+        "Duration": 0.0,
+        "Weight": 1,
+        "Targets": [target(target_type=7, use_range=True, within_range=radius)],
+        "RemoveResultOnActionDeletion": False,
+    }
+
+
+def res_weapon_ammo_speed(value: float) -> dict:
+    return {
+        "$type": "FlowFire.Framework.Gameplay.Actions.ActionResults.ModifyWeaponAmmoSpeedModifier, Framework",
+        "Value": float(value),
+        "Duration": 0.0,
+        "Weight": 1,
+        "Targets": [target()],
+        "RemoveResultOnActionDeletion": True,
+    }
+
+
+def res_spawn_explosion_enemy_death(ammo_0_0_id: int, mult: float = 0.65) -> dict:
+    # Verified per #14 & 0_0_1155261727: TeamAffiliation=1 (OwnTeam), SpawnPosition=7, SnapToNavMesh=false
+    return {
+        "$type": "FlowFire.Framework.Gameplay.Actions.SpawnExplosion, Framework",
+        "Ammo": depot_ref(ammo_0_0_id),
+        "DamageAndRadiusMultiplier": float(mult),
+        "TeamAffiliation": 1,
+        "SpawnPosition": 7,
+        "MinDistance": 0.0,
+        "MaxDistance": 0.0,
+        "SnapToNavMesh": False,
+        "SkipNavMeshValidation": False,
+        "Fallback": 0,
+        "Duration": 0.0,
+        "Weight": 1,
+        "Targets": [target()],
+        "RemoveResultOnActionDeletion": False,
+    }
+
+
+def res_modify_credits(amount: float, use_gain_stat: bool = False) -> dict:
+    return {
+        "$type": "FlowFire.Framework.Gameplay.Actions.ModifyCurrency, Framework",
+        "CurrencyConfig": depot_ref(1010736343),
+        "Amount": float(amount),
+        "UseCurrencyGainStat": use_gain_stat,
+        "Duration": 0.0,
+        "Weight": 1,
+        "Targets": [target()],
+        "RemoveResultOnActionDeletion": False,
+    }
+
+
+def res_modify_plating(amount: int) -> dict:
+    return {
+        "$type": "FlowFire.Framework.Gameplay.Actions.ModifyCurrentPlating, Framework",
+        "Amount": int(amount),
+        "ShowInTooltip": True,
+        "Duration": 0.0,
+        "Weight": 1,
+        "Targets": [target()],
+        "RemoveResultOnActionDeletion": False,
+    }
+
+
+def op_class_ability_used() -> dict:
+    return op(
+        "OnClassAbilityUsed",
+        FilterCategories=[
+            depot_ref(1657723290),
+            depot_ref(1960969756),
+            depot_ref(144390705),
+            depot_ref(1853708729),
+        ],
+    )
+
+
+def res_modify_stacks(amount: float) -> dict:
+    return {
+        "$type": "FlowFire.Framework.Gameplay.Actions.ModifyStacks, Framework",
+        "Amount": float(amount),
+        "ApplyOnSelf": True,
+        "ActionTypeFilter": [],
+        "ExtraSpecificActions": [],
+        "TechnologyTypes": [],
+        "FilterCategories": [],
+        "Duration": 0.0,
+        "Weight": 1,
+        "Targets": [target()],
+        "RemoveResultOnActionDeletion": False,
+    }
+
+
+def res_reset_stacks() -> dict:
+    return {
+        "$type": "FlowFire.Framework.Gameplay.Actions.ResetStacks, Framework",
+        "Duration": 0.0,
+        "Weight": 1,
+        "Targets": [target()],
+        "RemoveResultOnActionDeletion": False,
+    }
+
+
+def res_chamber_ammo_from_backpack(amount: int) -> dict:
+    return {
+        "$type": "FlowFire.Framework.Gameplay.Actions.ModifyAmmoMagazine, Framework",
+        "Amount": int(amount),
+        "AmountIsPercentageOfMagazineSize": False,
+        "OnlyOnActiveWeapon": True,
+        "TakeItFromTheBackpack": True,
+        "ScalingCoefficient": 0.0,
+        "Duration": 0.0,
+        "Weight": 1,
+        "Targets": [target()],
+        "RemoveResultOnActionDeletion": False,
+    }
+
+
+def res_play_sound(clip_id: int, volume: float = 0.9) -> dict:
+    return {
+        "$type": "FlowFire.Framework.Gameplay.Actions.ActionResults.PlaySound, Framework",
+        "AudioClip": [depot_ref(clip_id)],
+        "Volume": volume,
+        "MaxVoices": 3,
+        "MinimumDistance": 10.0,
+        "PitchMin": 1.0,
+        "PitchMax": 1.0,
+        "Duration": 0.0,
+        "Weight": 1,
+        "Targets": [target()],
+        "RemoveResultOnActionDeletion": False,
+    }
+
+
+def res_show_particles(vfx_id: int, duration: float = 1.5) -> dict:
+    return {
+        "$type": "FlowFire.Framework.Gameplay.Actions.ActionResults.ShowParticles, Framework",
+        "ParticleSystem": depot_ref(vfx_id),
+        "RootTransformName": "",
+        "Duration": float(duration),
+        "Weight": 1,
+        "Targets": [target()],
+        "RemoveResultOnActionDeletion": False,
+    }
+
+
+def res_screen_effect(effect_type: int, duration: float = 1.2, peak: float = 0.35) -> dict:
+    return {
+        "$type": "FlowFire.Framework.Gameplay.Actions.ActivateScreenEffect, Framework",
+        "Type": int(effect_type),
+        "Curve": {
+            "$type": "FlowFire.Framework.AssetManagement.IngameEditor.Database.SerializableAnimationCurve, Framework",
+            "length": 3,
+            "keys": [
+                {
+                    "$type": "FlowFire.Framework.AssetManagement.IngameEditor.Database.SerializableKeyframe, Framework",
+                    "time": 0.0,
+                    "value": float(peak),
+                    "inTangent": 0.5,
+                    "outTangent": 0.0,
+                },
+                {
+                    "$type": "FlowFire.Framework.AssetManagement.IngameEditor.Database.SerializableKeyframe, Framework",
+                    "time": float(duration * 0.7),
+                    "value": float(peak),
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                },
+                {
+                    "$type": "FlowFire.Framework.AssetManagement.IngameEditor.Database.SerializableKeyframe, Framework",
+                    "time": float(duration),
+                    "value": 0.0,
+                    "inTangent": 0.0,
+                    "outTangent": 0.0,
+                },
+            ],
+        },
+        "Duration": 0.0,
+        "Weight": 1,
+        "Targets": [target()],
+        "RemoveResultOnActionDeletion": False,
+    }
+
+
+def build_paths_for_kind(kind: str) -> tuple:
+    """Returns (paths, use_stacks, max_stacks, remove_on_death)."""
+    if kind == "hair_trigger_bolt_players":
+        return (
+            [
+                make_path(
+                    5,
+                    [res_modify_stat([(53888177, 0.0, 0.30), (1804897078, 0.0, -0.15)])],
+                    explanation="Jamming Chance +30%, Eject Speed -15%",
+                ),
+                make_path(
+                    3,
+                    [
+                        res_disable_shooting(2.0),
+                        res_modify_shield_pct(-0.25),
+                        res_play_sound(1127676099),
+                        res_show_particles(1425385620, 1.5),
+                    ],
+                    lh_cond=cond(op("ActiveReloadFailedOperand"), "EqualsOperator", const_bool(True)),
+                    explanation="Failed active reload locks firing for 2s and drains 25% shield",
+                ),
+                make_path(
+                    3,
+                    [
+                        res_modify_stat([(234734667, 0.0, 0.30), (957670142, 15.0, 0.0)], duration=4.0),
+                        res_reduce_heat(0.45),
+                    ],
+                    lh_cond=cond(op("ActiveReloadSuccessOperand"), "EqualsOperator", const_bool(True)),
+                    explanation="Perfect active reload grants 4s +30% weapon damage, +15 flat crit chance, and vents heat",
+                ),
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "redline_cooling_players":
+        return (
+            [
+                make_path(
+                    5,
+                    [res_modify_stat([(1519688528, 0.0, 0.35), (2136401399, 0.0, -0.20)])],
+                    explanation="Heat +35%, Cooling -20%",
+                ),
+                make_path(
+                    4,
+                    [res_modify_stat([(234734667, 0.0, 0.30), (1634668876, 0.0, 0.25)])],
+                    lh_cond=cond(op("CurrentHeatOperand"), "BiggerThanOperator", const_float(0.6)),
+                    explanation="High weapon heat (>60%) grants +30% weapon damage and +25% fire rate",
+                ),
+                make_path(
+                    3,
+                    [
+                        res_deal_damage_self(25.0, 6.0),
+                        res_aoe_damage_at_self(6.0, 220.0),
+                        res_push_back_enemies(6.0, 14),
+                        res_show_particles(1977097410, 1.5),
+                        res_screen_effect(27, duration=1.2, peak=0.4),
+                    ],
+                    lh_cond=cond(op("WeaponOverheatedOperand"), "EqualsOperator", const_bool(True)),
+                    explanation="Overheat damages chassis and releases a 6m thermal blast and pushback",
+                ),
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "ricochet_kickback_players":
+        return (
+            [
+                make_path(
+                    5,
+                    [
+                        res_modify_stat([
+                            (1203162236, 3.0, 0.0),    # BodyRecoilMultiplier Flat +3.0 on base 1.0
+                            (1791078258, 0.0, 0.30),   # Recoil +30%
+                            (1536749105, 60.0, 0.0),   # DeflectionRicochetChance Flat +60.0
+                            (1573549127, 0.0, 0.25),   # Movement Accuracy +25%
+                            (559326214, 15.0, 0.0),    # Armor Penetration Flat +15
+                        ])
+                    ],
+                    explanation="Heavy recoil knockback, deflection ricochets, moving accuracy, and armor penetration",
+                )
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "ricochet_kickback_hostiles":
+        return (
+            [
+                make_path(
+                    5,
+                    [
+                        res_modify_stat([(1536749105, 50.0, 0.0)]),
+                        res_weapon_ammo_speed(0.20),
+                    ],
+                    explanation="Hostiles gain +50 flat deflection ricochet chance and +20% projectile speed",
+                )
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "dead_stop_players":
+        return (
+            [
+                make_path(
+                    4,
+                    [
+                        res_modify_stat([(293297814, 0.0, 0.35), (1979355776, 0.0, 0.50)]),
+                        res_show_particles(430804955, 1.0),
+                    ],
+                    lh_cond=cond(op("StandingStillTime", ResetOnTrigger=False), "BiggerThanOperator", const_float(1.8)),
+                    explanation="Standing still >1.8s raises damage taken +35% and shield regen delay +50%",
+                ),
+                make_path(
+                    3,
+                    [
+                        res_modify_shield_pct(-0.10),
+                        res_play_sound(1405065411, 0.7),
+                    ],
+                    lh_cond=cond(op("StandingStillTime", ResetOnTrigger=False), "BiggerThanOperator", const_float(2.0)),
+                    first_op="AndOperator",
+                    center_cond=cond(op("TimerOperand"), "BiggerThanOperator", const_float(1.5)),
+                    explanation="Standing still >2.0s drains 10% shield every 1.5s",
+                ),
+                make_path(
+                    4,
+                    [
+                        res_modify_stat([
+                            (1367031376, 0.0, 0.15),   # Movement Speed +15%
+                            (721939199, 15.0, 0.0),    # Dodge Chance Flat +15
+                            (1573549127, 0.0, 0.30),   # Movement Accuracy +30%
+                        ])
+                    ],
+                    lh_cond=cond(op("StandingStillTime", ResetOnTrigger=False), "SmallerThanOperator", const_float(0.25)),
+                    explanation="Staying mobile grants speed, dodge, and moving accuracy",
+                ),
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "dead_stop_hostiles":
+        return (
+            [
+                make_path(
+                    5,
+                    [res_modify_stat([(1546986520, 0.0, 0.25), (1367031376, 0.0, 0.10)])],
+                    explanation="Hostiles gain +25% detection range and +10% movement speed",
+                )
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "volatile_reactors_players":
+        return (
+            [
+                make_path(
+                    3,
+                    [
+                        res_modify_shield_pct(0.08),
+                        res_reduce_heat(0.35),
+                    ],
+                    lh_cond=cond(op("OnWeakpointKilledOther", HitTarget=2), "EqualsOperator", const_bool(True)),
+                    explanation="Weakpoint kills restore 8% shield and vent weapon heat",
+                )
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "volatile_reactors_hostiles":
+        return (
+            [
+                make_path(
+                    3,
+                    [
+                        res_spawn_explosion_enemy_death(1257155239, 0.65),
+                        res_play_sound(1405065411, 0.8),
+                    ],
+                    lh_cond=cond(op("OnDeath"), "EqualsOperator", const_bool(True)),
+                    first_op="AndOperator",
+                    center_cond=cond(op("RandomPercentage", Chance=60.0, LuckScale=0.0), "EqualsOperator", const_bool(True)),
+                    explanation="60% chance for enemy to detonate on death (TeamAffiliation 1, SpawnPosition 7, SnapToNavMesh false)",
+                ),
+                make_path(
+                    3,
+                    [
+                        res_modify_stat([(1634668876, 0.0, 0.20), (1367031376, 0.0, 0.15)], duration=5.0),
+                        res_show_particles(1662713762, 1.5),
+                    ],
+                    lh_cond=cond(op("EntityDiedNear", TargetRelationship=1, MaxDistance=8.0), "EqualsOperator", const_bool(True)),
+                    explanation="Nearby hostiles enrage for 5s when an ally unit dies within 8m",
+                ),
+            ],
+            False,
+            0,
+            False,
+        )
+
+    if kind == "squad_tether_players":
+        tether_buff = res_modify_stat([
+            (528272674, 0.0, 0.20),   # Reload Speed +20%
+            (1086898307, 0.0, 0.15),  # Shield Regen +15%
+            (234734667, 0.0, 0.15),   # Weapon Damage +15%
+        ])
+        tether_debuff = res_modify_stat([
+            (293297814, 0.0, 0.25),   # Damage Taken +25%
+            (1086898307, 0.0, -0.25), # Shield Regen -25%
+        ])
+        return (
+            [
+                make_path(
+                    4,
+                    [tether_buff],
+                    lh_cond=cond(op("PlayerEntityAmountOperand"), "BiggerOrEqualsThanOperator", const_int(2)),
+                    first_op="AndOperator",
+                    center_cond=cond(
+                        op("EntitiesWithinRangeAmountOperand", Radius=14.0, FilterByTeam=True, TeamRelation=0),
+                        "BiggerThanOperator",
+                        const_int(1),
+                    ),
+                    explanation="Co-op within 14m of an ally: reload, shield regen, and weapon damage buff",
+                ),
+                make_path(
+                    4,
+                    [tether_debuff, res_show_particles(2045145083, 1.0)],
+                    lh_cond=cond(op("PlayerEntityAmountOperand"), "BiggerOrEqualsThanOperator", const_int(2)),
+                    first_op="AndOperator",
+                    center_cond=cond(
+                        op("EntitiesWithinRangeAmountOperand", Radius=14.0, FilterByTeam=True, TeamRelation=0),
+                        "SmallerOrEqualsThanOperator",
+                        const_int(1),
+                    ),
+                    explanation="Co-op separated >14m from allies: damage taken +25% and weaker shield regen",
+                ),
+                make_path(
+                    4,
+                    [tether_buff],
+                    lh_cond=cond(op("PlayerEntityAmountOperand"), "SmallerThanOperator", const_int(2)),
+                    first_op="AndOperator",
+                    center_cond=cond(op("CombatStateOperand", IsInCombat=True), "EqualsOperator", const_bool(True)),
+                    second_op="AndOperator",
+                    rh_cond=cond(
+                        op("EntityWithinRangeOperand", Radius=10.0, Mode=2, TeamRelation=1),
+                        "EqualsOperator",
+                        const_bool(True),
+                    ),
+                    explanation="Solo in combat within 10m of enemies: reload, shield regen, and weapon damage buff",
+                ),
+                make_path(
+                    4,
+                    [tether_debuff],
+                    lh_cond=cond(op("PlayerEntityAmountOperand"), "SmallerThanOperator", const_int(2)),
+                    first_op="AndOperator",
+                    center_cond=cond(op("CombatStateOperand", IsInCombat=True), "EqualsOperator", const_bool(True)),
+                    second_op="AndOperator",
+                    rh_cond=cond(
+                        op("EntityWithinRangeOperand", Radius=10.0, Mode=2, TeamRelation=1),
+                        "EqualsOperator",
+                        const_bool(False),
+                    ),
+                    explanation="Solo in combat >10m from enemies: damage taken +25% and weaker shield regen",
+                ),
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "squad_tether_hostiles":
+        return (
+            [
+                make_path(
+                    5,
+                    [res_modify_stat([(153599829, 0.0, 0.15), (234734667, 0.0, 0.10)])],
+                    explanation="Hostiles gain +15% max health and +10% weapon damage",
+                )
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "blood_tax_players":
+        return (
+            [
+                make_path(
+                    5,
+                    [res_modify_stat([(1484611222, 0.0, -0.25), (528266393, 0.0, -0.25)])],
+                    explanation="Base Currency Gain -25% and Healing Gain -25%",
+                ),
+                make_path(
+                    3,
+                    [res_modify_credits(8.0, use_gain_stat=False)],
+                    lh_cond=cond(op("OnWeakpointKilledOther", HitTarget=2), "EqualsOperator", const_bool(True)),
+                    explanation="Weakpoint kills grant flat +8 Credits (UseCurrencyGainStat: false)",
+                ),
+                make_path(
+                    3,
+                    [
+                        res_modify_credits(-45.0, use_gain_stat=False),
+                        res_play_sound(34635018, 0.8),
+                    ],
+                    lh_cond=cond(op("GetHitOperand", HitTarget=2), "EqualsOperator", const_bool(True)),
+                    first_op="AndOperator",
+                    center_cond=cond(op("CurrentShieldOperand"), "SmallerOrEqualsThanOperator", const_float(0.0)),
+                    explanation="Health hit with 0 shield deducts 45 Credits",
+                ),
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "blood_tax_hostiles":
+        return (
+            [
+                make_path(
+                    5,
+                    [res_modify_stat([(234734667, 0.0, 0.15), (79595502, 15.0, 0.0)])],
+                    explanation="Hostiles gain +15% weapon damage and +15 flat armor",
+                )
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "siphon_protocol_players":
+        return (
+            [
+                make_path(
+                    5,
+                    [res_modify_stat([(528266393, 0.0, -0.60), (1086898307, 0.0, -0.50)])],
+                    explanation="Healing Gain -60%, Shield Regen -50%",
+                ),
+                make_path(
+                    3,
+                    [
+                        res_modify_shield_pct(-0.06),
+                        res_screen_effect(29, duration=0.8, peak=0.25),
+                    ],
+                    lh_cond=cond(op("CombatStateOperand", IsInCombat=True), "EqualsOperator", const_bool(True)),
+                    first_op="AndOperator",
+                    center_cond=cond(op("TimerOperand"), "BiggerThanOperator", const_float(3.0)),
+                    explanation="In combat, steadily drains 6% shield every 3s",
+                ),
+                make_path(
+                    3,
+                    [
+                        res_heal_pct(5.0),
+                        res_modify_shield_pct(0.12),
+                        res_modify_stacks(1.0),
+                    ],
+                    lh_cond=cond(op("OnKilledOther", HitTarget=2), "EqualsOperator", const_bool(True)),
+                    explanation="Kills heal 5% max HP, restore 12% shield, and add +1 stack (max 5)",
+                ),
+                make_path(
+                    4,
+                    [res_modify_stat([(1367031376, 0.0, 0.10), (957670142, 8.0, 0.0)])],
+                    lh_cond=cond(op("CurrentStacks"), "BiggerOrEqualsThanOperator", const_int(2)),
+                    explanation="2+ stacks: +10% movement speed and +8 flat crit chance",
+                ),
+                make_path(
+                    4,
+                    [res_modify_stat([(1367031376, 0.0, 0.10), (957670142, 7.0, 0.0)])],
+                    lh_cond=cond(op("CurrentStacks"), "BiggerOrEqualsThanOperator", const_int(4)),
+                    explanation="4+ stacks: additional +10% movement speed and +7 flat crit chance",
+                ),
+                make_path(
+                    3,
+                    [res_reset_stacks()],
+                    lh_cond=cond(op("CombatEnded"), "EqualsOperator", const_bool(True)),
+                    explanation="Reset stacks when combat ends",
+                ),
+            ],
+            True,
+            5,
+            True,
+        )
+
+    if kind == "siphon_protocol_hostiles":
+        return (
+            [
+                make_path(
+                    5,
+                    [res_modify_stat([(606539294, 0.0, 0.50), (1183071701, 0.0, 0.20)])],
+                    explanation="Hostiles gain +50% Shield Steal and +20% Damage Against Health",
+                )
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "live_ordnance_players":
+        return (
+            [
+                make_path(
+                    5,
+                    [
+                        res_modify_stat([
+                            (2103077045, 0.0, -1.0),   # Friendly Explosion Damage Resistance -100% (base 0.25 -> 0)
+                            (164151104, 0.0, -0.50),   # Explosion Damage Resistance -50%
+                            (1612383481, 0.0, 0.25),   # Weakpoint Damage +25%
+                            (559326214, 20.0, 0.0),    # Armor Penetration Flat +20
+                            (1367031376, 0.0, 0.15),   # Movement Speed +15%
+                        ])
+                    ],
+                    explanation="Full friendly explosion lethality; bonus weakpoint damage, armor pen, and speed",
+                )
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "live_ordnance_hostiles":
+        return (
+            [
+                make_path(
+                    5,
+                    [res_modify_stat([(234734667, 0.0, 0.15), (164151104, 0.0, -0.25)])],
+                    explanation="Hostiles gain +15% weapon damage but -25% explosion resistance",
+                )
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "tactical_scarcity_players":
+        return (
+            [
+                make_path(
+                    5,
+                    [
+                        res_modify_stat([
+                            (1182949949, 0.0, -0.30),  # Magazine Size -30%
+                            (1918259688, 0.0, -0.35),  # Spare Ammunition -35%
+                            (829629665, 0.0, -0.25),   # Ammo Gained -25%
+                            (234734667, 0.0, 0.30),    # Weapon Damage +30%
+                            (553742972, 0.0, 0.30),    # Critical Damage +30%
+                        ])
+                    ],
+                    explanation="Smaller magazines and reserve ammo; higher weapon and critical damage",
+                ),
+                make_path(
+                    3,
+                    [res_chamber_ammo_from_backpack(2)],
+                    lh_cond=cond(op("OnWeakpointKilledOther", HitTarget=2), "EqualsOperator", const_bool(True)),
+                    explanation="Weakpoint kills chamber 2 rounds directly from reserve backpack",
+                ),
+                make_path(
+                    3,
+                    [
+                        res_reduce_heat(-0.40),
+                        res_modify_stat([(53888177, 0.0, 0.60), (1519688528, 0.0, 0.40)], duration=4.0),
+                        res_play_sound(1127676099),
+                        res_show_particles(1425385620, 1.5),
+                    ],
+                    lh_cond=cond(op("EjectStartedOperand"), "EqualsOperator", const_bool(True)),
+                    first_op="AndOperator",
+                    center_cond=cond(op("CurrentAmmoAmountInMagazine"), "BiggerThanOperator", const_int(0)),
+                    explanation="Wasteful early eject with rounds remaining triggers 4s overheat and jam penalty",
+                ),
+            ],
+            False,
+            0,
+            True,
+        )
+
+    # --- v1.2 Modifiers (261..268 -> Actions 518..533) ---
+    if kind == "plating_protocol_players":
+        return (
+            [
+                make_path(
+                    5,
+                    [
+                        res_modify_stat([
+                            (822887716, 0.0, -0.35),   # Max Shield -35%
+                            (1086898307, 0.0, -0.30),  # Shield Regen -30%
+                            (315522689, 2.0, 0.0),     # Max Plating Flat +2
+                            (79595502, 20.0, 0.0),     # Armor Flat +20
+                        ])
+                    ],
+                    explanation="Max Shield -35%, Shield Regen -30%, Max Plating Flat +2, Armor Flat +20",
+                ),
+                make_path(
+                    3,
+                    [res_modify_plating(1)],
+                    lh_cond=cond(op("OnKilledOther", HitTarget=2), "EqualsOperator", const_bool(True)),
+                    explanation="Kills restore 1 plating via ModifyCurrentPlating",
+                ),
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "plating_protocol_hostiles":
+        return (
+            [
+                make_path(
+                    5,
+                    [res_modify_stat([(79595502, 20.0, 0.0), (1775744413, 0.0, 0.15)])],
+                    explanation="Hostiles gain Armor Flat +20 and +15% Damage Against Shield",
+                )
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "glass_capacitor_players":
+        return (
+            [
+                make_path(
+                    5,
+                    [
+                        res_modify_stat([
+                            (153599829, 0.0, -0.25),   # Max Health -25%
+                            (1979355776, 0.0, 0.30),   # Shield Regen Delay +30%
+                            (845119667, 0.0, 0.35),    # Ability Effect Power +35%
+                            (253863283, 0.0, 0.25),    # Item Effect Power +25%
+                            (1282290419, 0.0, 0.20),   # Action Cooldown Reduction +20%
+                        ])
+                    ],
+                    explanation="Max Health -25%, Shield Regen Delay +30%, Ability/Item Power and Action CD Reduction up",
+                ),
+                make_path(
+                    3,
+                    [
+                        res_reduce_heat(0.25),
+                        res_modify_shield_pct(0.06),
+                    ],
+                    lh_cond=cond(op_class_ability_used(), "EqualsOperator", const_bool(True)),
+                    explanation="Using class ability vents 0.25 heat and restores 6% shield",
+                ),
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "glass_capacitor_hostiles":
+        return (
+            [
+                make_path(
+                    5,
+                    [res_modify_stat([(1634668876, 0.0, 0.20), (234734667, 0.0, 0.15)])],
+                    explanation="Hostiles gain +20% Fire Rate and +15% Weapon Damage",
+                )
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "flank_doctrine_players":
+        return (
+            [
+                make_path(
+                    5,
+                    [
+                        res_modify_stat([
+                            (153599829, 0.0, -0.15),   # Max Health -15%
+                            (293297814, 0.0, 0.20),    # Damage Taken +20%
+                            (1622060982, 0.0, 0.40),   # Backstab Damage +40%
+                            (1612383481, 0.0, 0.25),   # Weakpoint Damage +25%
+                            (1367031376, 0.0, 0.15),   # Movement Speed +15%
+                        ])
+                    ],
+                    explanation="Max Health -15%, Damage Taken +20%, Backstab +40%, Weakpoint +25%, Speed +15%",
+                )
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "flank_doctrine_hostiles":
+        return (
+            [
+                make_path(
+                    5,
+                    [res_modify_stat([(1367031376, 0.0, 0.20), (1546986520, 0.0, 0.15)])],
+                    explanation="Hostiles gain +20% Movement Speed and +15% Detection Range",
+                )
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "kinetic_surge_players":
+        return (
+            [
+                make_path(
+                    5,
+                    [
+                        res_modify_stat([
+                            (1791078258, 0.0, 0.30),   # Recoil +30%
+                            (2096360318, 0.0, 0.25),   # Deviation +25%
+                            (394021260, 25.0, 0.0),    # ExtraShotChance Flat +25
+                            (1253815232, 15.0, 0.0),   # NoAmmoCostChance Flat +15
+                            (566107992, 0.0, 0.25),    # Damage Against Armor +25%
+                        ])
+                    ],
+                    explanation="Recoil +30%, Deviation +25%, ExtraShot Flat +25, NoAmmoCost Flat +15, Damage vs Armor +25%",
+                )
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "kinetic_surge_hostiles":
+        return (
+            [
+                make_path(
+                    5,
+                    [res_modify_stat([(153599829, 0.0, 0.20), (1634668876, 0.0, 0.15)])],
+                    explanation="Hostiles gain +20% Max Health and +15% Fire Rate",
+                )
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "berserk_calibration_players":
+        return (
+            [
+                make_path(
+                    5,
+                    [res_modify_stat([(528266393, 0.0, -0.35), (822887716, 0.0, -0.25)])],
+                    explanation="Healing Gain -35%, Max Shield -25%",
+                ),
+                make_path(
+                    4,
+                    [
+                        res_modify_stat([
+                            (234734667, 0.0, 0.35),    # Weapon Damage +35%
+                            (1634668876, 0.0, 0.25),   # Fire Rate +25%
+                            (721939199, 15.0, 0.0),    # Dodge Chance Flat +15
+                        ])
+                    ],
+                    lh_cond=cond(op("CurrentHealthPercentageOperand"), "SmallerThanOperator", const_float(50.0)),
+                    explanation="Below 50% HP: Weapon Damage +35%, Fire Rate +25%, Dodge Chance Flat +15",
+                ),
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "berserk_calibration_hostiles":
+        return (
+            [
+                make_path(
+                    5,
+                    [res_modify_stat([(234734667, 0.0, 0.20), (1183071701, 0.0, 0.15)])],
+                    explanation="Hostiles gain +20% Weapon Damage and +15% Damage Against Health",
+                )
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "heavy_trigger_players":
+        return (
+            [
+                make_path(
+                    5,
+                    [
+                        res_modify_stat([
+                            (804729314, 0.0, -0.35),   # Firing Slowdown Deduction -35%
+                            (528272674, 0.0, -0.15),   # Reload Speed -15%
+                            (514679531, 0.0, 0.20),    # Burst-fire Delay +20%
+                            (234734667, 0.0, 0.30),    # Weapon Damage +30%
+                            (553742972, 0.0, 0.30),    # Critical Damage +30%
+                            (1656111998, 0.0, 0.25),   # Damage Against Elite +25%
+                        ])
+                    ],
+                    explanation="Firing Slowdown Deduction -35%, Reload -15%, Burst Delay +20%, Weapon/Crit +30%, Elite +25%",
+                )
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "heavy_trigger_hostiles":
+        return (
+            [
+                make_path(
+                    5,
+                    [res_modify_stat([(153599829, 0.0, 0.20), (79595502, 15.0, 0.0)])],
+                    explanation="Hostiles gain +20% Max Health and Armor Flat +15",
+                )
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "bounty_protocol_players":
+        return (
+            [
+                make_path(
+                    5,
+                    [
+                        res_modify_stat([
+                            (822887716, 0.0, -0.20),   # Max Shield -20%
+                            (1791078258, 0.0, 0.25),   # Recoil +25%
+                            (721592125, 0.0, 0.25),    # Damage Against Boss +25%
+                            (1656111998, 0.0, 0.25),   # Damage Against Elite +25%
+                            (1194891647, 0.0, 0.25),   # Pickup Find Chance +25%
+                        ])
+                    ],
+                    explanation="Max Shield -20%, Recoil +25%, Boss/Elite Damage +25%, Pickup Find Chance +25%",
+                ),
+                make_path(
+                    3,
+                    [res_modify_credits(12.0, use_gain_stat=False)],
+                    lh_cond=cond(op("Operands.OnMultiKilled"), "EqualsOperator", const_bool(True)),
+                    explanation="Multikills award +12 flat Credits (UseCurrencyGainStat: false)",
+                ),
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "bounty_protocol_hostiles":
+        return (
+            [
+                make_path(
+                    5,
+                    [res_modify_stat([(153599829, 0.0, 0.25), (234734667, 0.0, 0.15)])],
+                    explanation="Hostiles gain +25% Max Health and +15% Weapon Damage",
+                )
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "shield_overload_players":
+        return (
+            [
+                make_path(
+                    5,
+                    [
+                        res_modify_stat([
+                            (822887716, 0.0, 0.35),    # Max Shield +35%
+                            (1086898307, 0.0, 0.30),   # Shield Regen +30%
+                            (1979355776, 0.0, 0.40),   # Shield Regen Delay +40%
+                        ])
+                    ],
+                    explanation="Max Shield +35%, Shield Regen +30%, Shield Regen Delay +40%",
+                ),
+                make_path(
+                    4,
+                    [res_modify_stat([(293297814, 0.0, 0.35), (1367031376, 0.0, -0.15)])],
+                    lh_cond=cond(op("CurrentShieldOperand"), "SmallerOrEqualsThanOperator", const_float(0.0)),
+                    explanation="At zero shield: Damage Taken +35% and Movement Speed -15%",
+                ),
+            ],
+            False,
+            0,
+            True,
+        )
+
+    if kind == "shield_overload_hostiles":
+        return (
+            [
+                make_path(
+                    5,
+                    [res_modify_stat([(822887716, 0.0, 0.30), (1775744413, 0.0, 0.25)])],
+                    explanation="Hostiles gain +30% Max Shield and +25% Damage Against Shield",
+                )
+            ],
+            False,
+            0,
+            True,
+        )
+
+    raise ValueError(f"Unknown modifier action kind: {kind}")
+
+
+def make_modifier_action(act_spec: dict) -> dict:
+    paths, use_stacks, max_stacks, remove_on_death = build_paths_for_kind(act_spec["kind"])
+    return {
+        "$type": "FlowFire.Framework.AssetManagement.ActionConfiguration, Framework",
+        "DebugName": act_spec["debug_name"],
+        "ResourceID": mod_ref(act_spec["id"]),
+        "ConfigState": 1,
+        "Paths": paths,
+        "ActionType": 11,
+        "Rarity": 2,
+        "IsDebuff": False,
+        "CooldownDuration": 0.0,
+        "MaxCharges": 1,
+        "Charges": 1,
+        "ChargesConsumedAmount": 0,
+        "ChargesRechargeTime": 0.0,
+        "ChargesRechargeTimeReduction": 0.0,
+        "ChargesGrantedPerRecharge": 1,
+        "ChargesFreeCostChance": 0.0,
+        "RechargeChargesWhileInCooldown": False,
+        "DestroyOnNoCharges": False,
+        "UseActionLifetime": False,
+        "ActionLifetime": 0.0,
+        "UseStacks": use_stacks,
+        "StartingStacks": 0,
+        "MaxStacks": max_stacks,
+        "CanBeUsedWhileStunned": True,
+        "Icon": depot_ref(act_spec["icon_0_0_id"]),
+        "IconBackground": depot_ref(1034529390),
+        "ActionTechnology": None,
+        "NoteDescription": None,
+        "TypeDescription": depot_ref(637486302),
+        "FeedbackAction": None,
+        "IgnoreActionActivationUIEffects": False,
+        "IgnoreAnyPathActivationUIEffects": False,
+        "HideInActionBar": True,
+        "ShowPopupOnGranted": False,
+        "UniquePipeline": True,
+        "ShowTooltipOnGranted": False,
+        "HideInMainMenu": True,
+        "RemoveResultsOnEntityDeath": remove_on_death,
+        "Placeable": False,
+        "PlaceablePrefabIndicator": None,
+        "IconUpgrade": None,
+        "Synergies": [],
+        "CustomResultDescription": None,
+        "AffectedActionsCategoriesText": None,
+        "AffectedActionsCategories": [],
+        "ActionStatScaling": [],
+        "HideBonusValues": False,
+        "MinicriticalChance": 0.0,
+        "CriticalChance": 0.0,
+        "DoubleOcurranceChance": 0.0,
+        "TripleOcurranceChance": 0.0,
+        "QuadrupleOcurranceChance": 0.0,
+        "MulticastChance": 0.0,
+        "NoCooldownChance": 0.0,
+        "CooldownReduction": 0.0,
+        "ActionResultDurationMultiplier": zero_pair(),
+        "BuffEffectPower": zero_pair(),
+        "DebuffEffectPower": zero_pair(),
+        "BuffAmplification": zero_pair(),
+        "BuffDuration": zero_pair(),
+        "DebuffResistance": zero_pair(),
+        "DebuffDuration": zero_pair(),
+        "AdditionalBuyingCostInShop": [],
+        "Name": mod_ref(act_spec["name_loc_id"]),
+        "Description": mod_ref(act_spec["desc_loc_id"]),
+        "SecondayDescription": None,
+        "Thumbnail": None,
+        "Categories": [depot_ref(957898706)],
+    }
+
+
+def make_modifier_config(spec: dict) -> dict:
+    mult = float(spec["multiplier"])
+    return {
+        "$type": "FlowFire.Framework.AssetManagement.DifficultyModifierConfig, Framework",
+        "DebugName": f"S2CP Mutator - {spec['title_en']}",
+        "ResourceID": mod_ref(spec["id"]),
+        "ConfigState": 1,
+        "Icon": depot_ref(spec["icon_0_0_id"]),
+        "UseDropMechanic": False,
+        "AddedExperienceGainMultiplier": mult,
+        "AddedOutgameCurrencyGainMultiplier": mult,
+        "AddedDifficultyMultiplier": mult,
+        "ActionsOnlyPlayers": [mod_ref(aid) for aid in spec.get("player_action_ids", [])],
+        "ActionsPlayerFriendlyTeams": [],
+        "ActionsPlayerHostileTeams": [mod_ref(aid) for aid in spec.get("hostile_action_ids", [])],
+        "ActionsAllTeams": [],
+        "Name": mod_ref(spec["name_loc_id"]),
+        "Description": mod_ref(spec["desc_loc_id"]),
+        "SecondayDescription": mod_ref(spec["secdesc_loc_id"]),
+        "Thumbnail": None,
+        "Categories": [],
+    }
+
+
+def make_loc(sub_id: int, debug_name: str, context: str, en: str, ru: str) -> dict:
+    vals = [None] * 40
+    vals[0] = en
+    vals[3] = ru
+    return {
+        "$type": "FlowFire.Framework.AssetManagement.Depots.ConfigurationTypes.Localization.LocalizationTermConfiguration, Framework",
+        "DebugName": debug_name,
+        "ResourceID": mod_ref(sub_id),
+        "ConfigState": 1,
+        "EditorDisplayName": debug_name,
+        "LocalizationUsage": 1,
+        "TermContextDescription": context,
+        "LanguagesValues": vals,
+        "Name": None,
+        "Description": None,
+        "SecondayDescription": None,
+        "Thumbnail": None,
+        "Categories": [],
+    }
+
+
+def write_json(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def generate() -> None:
+    spec = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
+    mod_count = 0
+    act_count = 0
+    loc_count = 0
+
+    for m in spec["modifiers"]:
+        if not m.get("generated", False):
+            continue
+
+        # DifficultyModifierConfig
+        write_json(MOD_DIR / f"{CREATOR_ID}_{DEPOT_ID}_{m['id']}.json", make_modifier_config(m))
+        mod_count += 1
+
+        # Modifier LocalizationTerms (Name, Desc, SecDesc)
+        write_json(
+            LOC_DIR / f"{CREATOR_ID}_{DEPOT_ID}_{m['name_loc_id']}.json",
+            make_loc(m["name_loc_id"], f"S2CP Mod - {m['title_en']} Name", "Modifier title", m["title_en"], m["title_ru"]),
+        )
+        write_json(
+            LOC_DIR / f"{CREATOR_ID}_{DEPOT_ID}_{m['desc_loc_id']}.json",
+            make_loc(m["desc_loc_id"], f"S2CP Mod - {m['title_en']} Desc", "Modifier description", m["desc_en"], m["desc_ru"]),
+        )
+        write_json(
+            LOC_DIR / f"{CREATOR_ID}_{DEPOT_ID}_{m['secdesc_loc_id']}.json",
+            make_loc(m["secdesc_loc_id"], f"S2CP Mod - {m['title_en']} SecDesc", "Modifier summary", m["secdesc_en"], m["secdesc_ru"]),
+        )
+        loc_count += 3
+
+        # Player & Hostile Actions + their LocalizationTerms
+        for act in m.get("player_actions", []) + m.get("hostile_actions", []):
+            write_json(ACTION_DIR / f"{CREATOR_ID}_{DEPOT_ID}_{act['id']}.json", make_modifier_action(act))
+            act_count += 1
+            write_json(
+                LOC_DIR / f"{CREATOR_ID}_{DEPOT_ID}_{act['name_loc_id']}.json",
+                make_loc(act["name_loc_id"], f"{act['debug_name']} Name", "Modifier action title", act["name_en"], act["name_ru"]),
+            )
+            write_json(
+                LOC_DIR / f"{CREATOR_ID}_{DEPOT_ID}_{act['desc_loc_id']}.json",
+                make_loc(act["desc_loc_id"], f"{act['debug_name']} Desc", "Modifier action description", act["desc_en"], act["desc_ru"]),
+            )
+            loc_count += 2
+
+    print(
+        f"Generated {mod_count} DifficultyModifierConfigs, {act_count} modifier Actions, "
+        f"and {loc_count} LocalizationTerms from {SPEC_PATH.name}."
+    )
+
+
+if __name__ == "__main__":
+    generate()

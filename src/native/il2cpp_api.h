@@ -178,6 +178,10 @@ bool s2cp_gameplay_hooks_install(void);
 void s2cp_gameplay_hooks_shutdown(void);
 void s2cp_gameplay_on_remote_event(const s2cp_event_trigger_t *wire_evt);
 void s2cp_gameplay_on_desync_reconcile(const s2cp_state_checksum_t *remote_cs);
+uint64_t s2cp_gameplay_get_active_mod_mask(void);
+
+/* Load Depot 777001_1001 dynamic hash and S2CoopPlus_events.json registry (safe to re-invoke). */
+bool s2cp_depot_load_runtime_assets(const char *explicit_depot_dir);
 
 #ifdef __cplusplus
 }

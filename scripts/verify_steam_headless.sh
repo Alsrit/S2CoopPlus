@@ -37,6 +37,7 @@ for req in \
     "${S2_GAME_DIR}/S2CoopPlus.dll" \
     "${S2_GAME_DIR}/S2CoopPlus.ini" \
     "${S2_APPDATA_DIR}/Depots/777001_1001/Configurations/777001_1001.json" \
+    "${S2_APPDATA_DIR}/Depots/777001_1001/S2CoopPlus_events.json" \
     "${PROTON_BIN}"
 do
     if [[ ! -e "${req}" ]]; then
@@ -209,12 +210,17 @@ if [[ ! -f "${VERIFY_DIR}/Player.log" ]]; then
     exit 1
 fi
 
-grep -q "S2CoopPlus v1.0 initializing" "${VERIFY_DIR}/S2CoopPlus.log" || {
-    echo "FAIL: Missing initialization banner in S2CoopPlus.log" >&2
+grep -q "S2CoopPlus v1.2 initializing" "${VERIFY_DIR}/S2CoopPlus.log" || {
+    echo "FAIL: Missing v1.2 initialization banner in S2CoopPlus.log" >&2
     exit 1
 }
 grep -q "S2CoopPlus READY" "${VERIFY_DIR}/S2CoopPlus.log" || {
     echo "FAIL: Missing 'S2CoopPlus READY' in S2CoopPlus.log" >&2
+    cat "${VERIFY_DIR}/S2CoopPlus.log" >&2
+    exit 1
+}
+grep -q "S2CoopPlus READY.*events=30" "${VERIFY_DIR}/S2CoopPlus.log" || {
+    echo "FAIL: S2CoopPlus READY did not report events=30" >&2
     cat "${VERIFY_DIR}/S2CoopPlus.log" >&2
     exit 1
 }
@@ -238,6 +244,11 @@ grep -qE "777001_1001|S2CoopPlus" "${VERIFY_DIR}/Player.log" || {
 }
 if grep -qE "Crash!!!|SIGSEGV|Got a SIGABRT" "${VERIFY_DIR}/Player.log"; then
     echo "FAIL: Crash signature detected in Player.log" >&2
+    exit 1
+fi
+if grep -qiE "(777001_1001.*(exception|error|failed to load|could not deserialize)|(exception|error|failed to load|could not deserialize).*777001_1001)" "${VERIFY_DIR}/Player.log"; then
+    echo "FAIL: Depot 777001_1001 deserialization/load error detected in Player.log:" >&2
+    grep -iE "(777001_1001.*(exception|error|failed to load|could not deserialize)|(exception|error|failed to load|could not deserialize).*777001_1001)" "${VERIFY_DIR}/Player.log" >&2
     exit 1
 fi
 

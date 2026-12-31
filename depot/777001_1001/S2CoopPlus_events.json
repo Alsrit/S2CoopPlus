@@ -1,0 +1,838 @@
+{
+  "schema_version": 1,
+  "depot_creator_id": 777001,
+  "depot_id": 1001,
+  "events": [
+    {
+      "id": 1,
+      "code_name": "EVT_CHAMBER_OVERPRESSURE",
+      "depot_action_subid": 101,
+      "client_local_action_subid": 0,
+      "client_local_on_host": true,
+      "exec_scope": "LOCAL_ALL_PEERS",
+      "target_policy": "ALL_PLAYERS",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 321,
+      "loc_desc_subid": 322,
+      "title_en": "CHAMBER OVERPRESSURE",
+      "desc_en": "Fire-rate spikes. Heat, recoil, and jam risk increased.",
+      "title_ru": "ИЗБЫТОЧНОЕ ДАВЛЕНИЕ",
+      "desc_ru": "Скорострельность выше. Растут нагрев, отдача и риск заклинивания.",
+      "base_cooldown_sec": 42.0,
+      "priority": 5,
+      "trigger": {
+        "min_kills_10s": 5
+      }
+    },
+    {
+      "id": 2,
+      "code_name": "EVT_HUNTER_SQUAD",
+      "depot_action_subid": 102,
+      "client_local_action_subid": 0,
+      "client_local_on_host": true,
+      "exec_scope": "HOST_ONLY_WORLD_SPAWN",
+      "target_policy": "PRIMARY_LOWEST_HP",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": true,
+      "crisis_priority": false,
+      "loc_title_subid": 323,
+      "loc_desc_subid": 324,
+      "title_en": "HUNTER SQUAD",
+      "desc_en": "Legion kill-team deployed to your sector.",
+      "title_ru": "ОТРЯД ЗАЧИСТКИ",
+      "desc_ru": "Карательный отряд Легиона высажен в секторе.",
+      "base_cooldown_sec": 75.0,
+      "priority": 5,
+      "trigger": {
+        "timer_init_min": 40,
+        "timer_init_max": 40,
+        "timer_cd_min": 75,
+        "timer_cd_max": 105,
+        "any_of": [
+          {
+            "min_terror": 1
+          },
+          {
+            "min_scaled_time": 65.0
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "code_name": "EVT_ORBITAL_LOCK",
+      "depot_action_subid": 103,
+      "client_local_action_subid": 0,
+      "client_local_on_host": true,
+      "exec_scope": "HOST_ONLY_WORLD_SPAWN",
+      "target_policy": "PRIMARY_LOWEST_HP",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": true,
+      "crisis_priority": false,
+      "loc_title_subid": 325,
+      "loc_desc_subid": 326,
+      "title_en": "ORBITAL LOCK",
+      "desc_en": "Hostile orbital beam tracking your position.",
+      "title_ru": "ОРБИТАЛЬНЫЙ ЗАХВАТ",
+      "desc_ru": "Вражеский орбитальный луч наведён на вашу позицию.",
+      "base_cooldown_sec": 75.0,
+      "priority": 5,
+      "trigger": {
+        "timer_init_min": 45,
+        "timer_init_max": 70,
+        "timer_cd_min": 75,
+        "timer_cd_max": 110
+      }
+    },
+    {
+      "id": 4,
+      "code_name": "EVT_THERMAL_RUPTURE",
+      "depot_action_subid": 104,
+      "client_local_action_subid": 0,
+      "client_local_on_host": true,
+      "exec_scope": "LOCAL_ALL_PEERS",
+      "target_policy": "OVERHEAT_PLAYER",
+      "local_target_policy": "TARGET_ENTITY",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 327,
+      "loc_desc_subid": 328,
+      "title_en": "THERMAL RUPTURE",
+      "desc_en": "Overheated weapon vents into armor and shield.",
+      "title_ru": "ТЕРМИЧЕСКИЙ ПРОБОЙ",
+      "desc_ru": "Перегрев оружия бьёт по броне и сбрасывает щит.",
+      "base_cooldown_sec": 28.0,
+      "priority": 6,
+      "trigger": {
+        "require_overheat": true
+      }
+    },
+    {
+      "id": 5,
+      "code_name": "EVT_SHIELD_INTERFERENCE",
+      "depot_action_subid": 105,
+      "client_local_action_subid": 0,
+      "client_local_on_host": true,
+      "exec_scope": "LOCAL_ALL_PEERS",
+      "target_policy": "ALL_PLAYERS",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 329,
+      "loc_desc_subid": 330,
+      "title_en": "SHIELD INTERFERENCE",
+      "desc_en": "Close allies disrupt shields and armor while boosting weapon damage.",
+      "title_ru": "ПОМЕХИ ЩИТАМ",
+      "desc_ru": "При сближении отряда щит и броня слабеют, но урон оружия растёт.",
+      "base_cooldown_sec": 45.0,
+      "priority": 5,
+      "trigger": {
+        "min_players": 2,
+        "coop_prox_sec": 5.0
+      }
+    },
+    {
+      "id": 6,
+      "code_name": "EVT_CHASSIS_BREACH",
+      "depot_action_subid": 106,
+      "client_local_action_subid": 134,
+      "client_local_on_host": true,
+      "exec_scope": "HOST_ONLY_WORLD_SPAWN",
+      "target_policy": "PRIMARY_LOWEST_HP",
+      "local_target_policy": "LIVING_PLAYERS",
+      "chaos_second_target": false,
+      "crisis_priority": true,
+      "loc_title_subid": 331,
+      "loc_desc_subid": 332,
+      "title_en": "CHASSIS BREACH",
+      "desc_en": "Low integrity detected. Hunters inbound, shield regen disrupted.",
+      "title_ru": "ПРОБОЙ КОРПУСА",
+      "desc_ru": "Критическое повреждение. Высланы охотники, восстановление щита снижено.",
+      "base_cooldown_sec": 55.0,
+      "priority": 7,
+      "trigger": {
+        "require_crisis": true
+      }
+    },
+    {
+      "id": 7,
+      "code_name": "EVT_RIGGED_DROP",
+      "depot_action_subid": 107,
+      "client_local_action_subid": 0,
+      "client_local_on_host": true,
+      "exec_scope": "HOST_ONLY_WORLD_SPAWN",
+      "target_policy": "PRIMARY_LOWEST_HP",
+      "local_target_policy": "TARGET_ENTITY",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 333,
+      "loc_desc_subid": 334,
+      "title_en": "RIGGED DROP",
+      "desc_en": "Sabotaged cache drains shield and arms mines. Credits recovered.",
+      "title_ru": "ЗАМИНИРОВАННЫЙ СБРОС",
+      "desc_ru": "Груз с ловушкой: щит снят, вокруг мины. Получены кредиты.",
+      "base_cooldown_sec": 40.0,
+      "priority": 6,
+      "trigger": {
+        "kill_milestone_step": 25,
+        "or_boss_killed": true
+      }
+    },
+    {
+      "id": 8,
+      "code_name": "EVT_GRID_BLACKOUT",
+      "depot_action_subid": 108,
+      "client_local_action_subid": 135,
+      "client_local_on_host": true,
+      "exec_scope": "HOST_ONLY_WORLD_SPAWN",
+      "target_policy": "PRIMARY_LOWEST_HP",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 335,
+      "loc_desc_subid": 336,
+      "title_en": "GRID BLACKOUT",
+      "desc_en": "EMP surge drains shields, stalls modules, and deploys a patrol.",
+      "title_ru": "СБОЙ ЭНЕРГОСЕТИ",
+      "desc_ru": "ЭМИ-импульс снимает щит, замедляет модули и вызывает патруль.",
+      "base_cooldown_sec": 80.0,
+      "priority": 5,
+      "trigger": {
+        "timer_init_min": 55,
+        "timer_init_max": 85,
+        "timer_cd_min": 80,
+        "timer_cd_max": 115
+      }
+    },
+    {
+      "id": 9,
+      "code_name": "EVT_ACIDIC_FALLOUT",
+      "depot_action_subid": 109,
+      "client_local_action_subid": 0,
+      "client_local_on_host": true,
+      "exec_scope": "LOCAL_ALL_PEERS",
+      "target_policy": "ALL_PLAYERS",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 337,
+      "loc_desc_subid": 338,
+      "title_en": "ACIDIC FALLOUT",
+      "desc_en": "Corrosive mist strips armor and slows movement.",
+      "title_ru": "КОРРОЗИЙНЫЙ ВЫБРОС",
+      "desc_ru": "Кислотный туман разъедает броню и замедляет передвижение.",
+      "base_cooldown_sec": 50.0,
+      "priority": 5,
+      "trigger": {
+        "any_of": [
+          {
+            "min_kills_10s": 3,
+            "min_level_time": 20.0
+          },
+          {
+            "min_kills_total": 8,
+            "min_level_time": 30.0
+          }
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "code_name": "EVT_SNIPER_OVERWATCH",
+      "depot_action_subid": 110,
+      "client_local_action_subid": 0,
+      "client_local_on_host": true,
+      "exec_scope": "HOST_ONLY_WORLD_SPAWN",
+      "target_policy": "PRIMARY_LOWEST_HP",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": true,
+      "crisis_priority": false,
+      "loc_title_subid": 339,
+      "loc_desc_subid": 340,
+      "title_en": "SNIPER OVERWATCH",
+      "desc_en": "Legion marksmen deployed. Stay in cover.",
+      "title_ru": "СНАЙПЕРСКАЯ ЗАСАДА",
+      "desc_ru": "В секторе снайперы Легиона. Держитесь в укрытии.",
+      "base_cooldown_sec": 75.0,
+      "priority": 5,
+      "trigger": {
+        "timer_init_min": 30,
+        "timer_init_max": 55,
+        "timer_cd_min": 80,
+        "timer_cd_max": 115
+      }
+    },
+    {
+      "id": 11,
+      "code_name": "EVT_MAGAZINE_LOCK",
+      "depot_action_subid": 111,
+      "client_local_action_subid": 0,
+      "client_local_on_host": true,
+      "exec_scope": "LOCAL_ALL_PEERS",
+      "target_policy": "ALL_PLAYERS",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 365,
+      "loc_desc_subid": 366,
+      "title_en": "MAGAZINE LOCK",
+      "desc_en": "Weapon jam risk surges and reload slows for 8s.",
+      "title_ru": "СБОЙ ПОДАЧИ",
+      "desc_ru": "Резко растёт риск заклинивания, перезарядка замедлена на 8 с.",
+      "base_cooldown_sec": 48.0,
+      "priority": 5,
+      "trigger": {
+        "any_of": [
+          {
+            "min_kills_10s": 4
+          },
+          {
+            "min_kills_total": 12,
+            "min_scaled_time": 25.0
+          }
+        ]
+      }
+    },
+    {
+      "id": 12,
+      "code_name": "EVT_SHOCK_ASSAULT",
+      "depot_action_subid": 112,
+      "client_local_action_subid": 0,
+      "client_local_on_host": true,
+      "exec_scope": "HOST_ONLY_WORLD_SPAWN",
+      "target_policy": "PRIMARY_LOWEST_HP",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": true,
+      "crisis_priority": false,
+      "loc_title_subid": 367,
+      "loc_desc_subid": 368,
+      "title_en": "SHOCK ASSAULT",
+      "desc_en": "Heavy shock unit teleporting in. Eliminate for Credits.",
+      "title_ru": "ШТУРМОВОЙ ДЕСАНТ",
+      "desc_ru": "Тяжёлая группа прорыва на подходе. Уничтожьте ради кредитов.",
+      "base_cooldown_sec": 75.0,
+      "priority": 5,
+      "trigger": {
+        "timer_init_min": 35,
+        "timer_init_max": 60,
+        "timer_cd_min": 80,
+        "timer_cd_max": 115,
+        "any_of": [
+          {
+            "min_kills_total": 10
+          },
+          {
+            "min_terror": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 13,
+      "code_name": "EVT_PRIORITY_TARGET",
+      "depot_action_subid": 113,
+      "client_local_action_subid": 131,
+      "client_local_on_host": true,
+      "exec_scope": "HOST_ONLY_WORLD_SPAWN",
+      "target_policy": "HOST_RANDOM_LIVING",
+      "local_target_policy": "TARGET_ENTITY",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 601,
+      "loc_desc_subid": 602,
+      "title_en": "PRIORITY TARGET",
+      "desc_en": "One ally is marked, slowed, and hunted. Protect them and clear the squad for Credits.",
+      "title_ru": "ПРИОРИТЕТНАЯ ЦЕЛЬ",
+      "desc_ru": "Напарник помечен и замедлен, на него идёт засада. Прикройте его ради кредитов.",
+      "base_cooldown_sec": 75.0,
+      "priority": 6,
+      "trigger": {
+        "min_players": 2,
+        "require_no_downed": true,
+        "min_scaled_time": 50.0
+      }
+    },
+    {
+      "id": 14,
+      "code_name": "EVT_SUPPRESSION_PYLONS",
+      "depot_action_subid": 114,
+      "client_local_action_subid": 0,
+      "client_local_on_host": true,
+      "exec_scope": "HOST_ONLY_WORLD_SPAWN",
+      "target_policy": "PRIMARY_LOWEST_HP",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 603,
+      "loc_desc_subid": 604,
+      "title_en": "SUPPRESSION PYLONS",
+      "desc_en": "EMP pylon and orbital tower active under guard. Destroy both for Credits.",
+      "title_ru": "ПИЛОНЫ ПОДАВЛЕНИЯ",
+      "desc_ru": "В секторе развёрнуты ЭМИ-пилон и орбитальная вышка. Уничтожьте их ради кредитов.",
+      "base_cooldown_sec": 75.0,
+      "priority": 5,
+      "trigger": {
+        "any_of": [
+          {
+            "min_terror": 1
+          },
+          {
+            "min_scaled_time": 75.0
+          }
+        ]
+      }
+    },
+    {
+      "id": 15,
+      "code_name": "EVT_EXECUTION_WARRANT",
+      "depot_action_subid": 115,
+      "client_local_action_subid": 0,
+      "client_local_on_host": true,
+      "exec_scope": "HOST_ONLY_WORLD_SPAWN",
+      "target_policy": "PRIMARY_LOWEST_HP",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 605,
+      "loc_desc_subid": 606,
+      "title_en": "EXECUTION WARRANT",
+      "desc_en": "Two-stage kill squad inbound. Fallen units detonate. Clear both waves for Credits.",
+      "title_ru": "ОРДЕР НА ЛИКВИДАЦИЮ",
+      "desc_ru": "Две волны карателей. Враги детонируют при гибели. Уничтожьте обе волны ради кредитов.",
+      "base_cooldown_sec": 100.0,
+      "priority": 6,
+      "trigger": {
+        "min_scaled_time": 70.0,
+        "any_of": [
+          {
+            "min_kills_total": 20
+          },
+          {
+            "min_terror": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": 16,
+      "code_name": "EVT_DOUBLE_FEED_SURGE",
+      "depot_action_subid": 116,
+      "client_local_action_subid": 0,
+      "client_local_on_host": true,
+      "exec_scope": "LOCAL_ALL_PEERS",
+      "target_policy": "ALL_PLAYERS",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 607,
+      "loc_desc_subid": 608,
+      "title_en": "DOUBLE-FEED SURGE",
+      "desc_en": "Double shots burn twice the ammo with heavy kickback and wider spread.",
+      "title_ru": "ДВОЙНАЯ ПОДАЧА",
+      "desc_ru": "Двойные выстрелы за двойной расход патронов. Сильная отдача и разброс.",
+      "base_cooldown_sec": 55.0,
+      "priority": 5,
+      "trigger": {
+        "any_of": [
+          {
+            "min_kills_10s": 4
+          },
+          {
+            "min_scaled_time": 35.0
+          }
+        ]
+      }
+    },
+    {
+      "id": 17,
+      "code_name": "EVT_MORTAR_BARRAGE",
+      "depot_action_subid": 117,
+      "client_local_action_subid": 132,
+      "client_local_on_host": true,
+      "exec_scope": "HOST_ONLY_WORLD_SPAWN",
+      "target_policy": "PRIMARY_LOWEST_HP",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 609,
+      "loc_desc_subid": 610,
+      "title_en": "MORTAR BARRAGE",
+      "desc_en": "Mortar battery deployed and blast resistance cut. Destroy the battery for Credits.",
+      "title_ru": "МИНОМЁТНЫЙ НАЛЁТ",
+      "desc_ru": "Высажена миномётная батарея, защита от взрывов снижена. Уничтожьте её ради кредитов.",
+      "base_cooldown_sec": 75.0,
+      "priority": 5,
+      "trigger": {
+        "min_scaled_time": 45.0
+      }
+    },
+    {
+      "id": 18,
+      "code_name": "EVT_CHRONO_RIFT",
+      "depot_action_subid": 118,
+      "client_local_action_subid": 133,
+      "client_local_on_host": true,
+      "exec_scope": "HOST_ONLY_WORLD_SPAWN",
+      "target_policy": "PRIMARY_LOWEST_HP",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 611,
+      "loc_desc_subid": 612,
+      "title_en": "CHRONO RIFT",
+      "desc_en": "Temporal rift cuts weapon range and speed. Clear Chrono units for Credits.",
+      "title_ru": "ХРОНО-РАЗЛОМ",
+      "desc_ru": "Разлом снижает дальность огня и скорость. Уничтожьте отряд Хроно ради кредитов.",
+      "base_cooldown_sec": 85.0,
+      "priority": 5,
+      "trigger": {
+        "any_of": [
+          {
+            "min_terror": 1
+          },
+          {
+            "min_scaled_time": 60.0
+          }
+        ]
+      }
+    },
+    {
+      "id": 19,
+      "code_name": "EVT_TOXIC_CONTAINMENT",
+      "depot_action_subid": 119,
+      "client_local_action_subid": 0,
+      "client_local_on_host": true,
+      "exec_scope": "HOST_ONLY_WORLD_SPAWN",
+      "target_policy": "PRIMARY_LOWEST_HP",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 613,
+      "loc_desc_subid": 614,
+      "title_en": "TOXIC CONTAINMENT",
+      "desc_en": "Chemical emitter, mines, and spider pack deployed. Destroy them for Credits.",
+      "title_ru": "ХИМИЧЕСКАЯ ЗАВЕСА",
+      "desc_ru": "В секторе развёрнуты химический эмиттер, мины и пауки. Уничтожьте их ради кредитов.",
+      "base_cooldown_sec": 85.0,
+      "priority": 5,
+      "trigger": {
+        "min_scaled_time": 55.0,
+        "min_kills_total": 15
+      }
+    },
+    {
+      "id": 20,
+      "code_name": "EVT_FIREBOX_AIRDROP",
+      "depot_action_subid": 120,
+      "client_local_action_subid": 0,
+      "client_local_on_host": true,
+      "exec_scope": "HOST_ONLY_WORLD_SPAWN",
+      "target_policy": "PRIMARY_LOWEST_HP",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 615,
+      "loc_desc_subid": 616,
+      "title_en": "FIREBOX AIRDROP",
+      "desc_en": "Enemy turrets and plasma mines deployed nearby. Destroy them for Credits.",
+      "title_ru": "ОГНЕВОЙ ПЕРИМЕТР",
+      "desc_ru": "Рядом высажены турели и плазменные мины. Уничтожьте турели ради кредитов.",
+      "base_cooldown_sec": 80.0,
+      "priority": 5,
+      "trigger": {
+        "min_scaled_time": 50.0,
+        "min_kills_total": 12
+      }
+    },
+    {
+      "id": 21,
+      "code_name": "EVT_OPTICS_JAMMING",
+      "depot_action_subid": 121,
+      "client_local_action_subid": 0,
+      "client_local_on_host": true,
+      "exec_scope": "LOCAL_ALL_PEERS",
+      "target_policy": "ALL_PLAYERS",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 617,
+      "loc_desc_subid": 618,
+      "title_en": "OPTICS JAMMING",
+      "desc_en": "Targeting optics disrupted. Accuracy on the move drops and weapon swaps stall.",
+      "title_ru": "ПОМЕХИ ОПТИКИ",
+      "desc_ru": "Прицельная оптика сбоит. Точность в движении падает, смена оружия задерживает огонь.",
+      "base_cooldown_sec": 60.0,
+      "priority": 5,
+      "trigger": {
+        "min_kills_total": 10,
+        "min_scaled_time": 30.0
+      }
+    },
+    {
+      "id": 22,
+      "code_name": "EVT_RIOT_PHALANX",
+      "depot_action_subid": 122,
+      "client_local_action_subid": 0,
+      "client_local_on_host": true,
+      "exec_scope": "HOST_ONLY_WORLD_SPAWN",
+      "target_policy": "PRIMARY_LOWEST_HP",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": true,
+      "crisis_priority": false,
+      "loc_title_subid": 715,
+      "loc_desc_subid": 716,
+      "title_en": "RIOT PHALANX",
+      "desc_en": "Shielded riot unit and shock escorts incoming. Clear squad for Credits.",
+      "title_ru": "ЩИТОВОЙ ЗАСЛОН",
+      "desc_ru": "Высадка щитовика с шоковым прикрытием. Уничтожьте отряд ради кредитов.",
+      "base_cooldown_sec": 80.0,
+      "priority": 5,
+      "trigger": {
+        "timer_init_min": 45,
+        "timer_init_max": 75,
+        "timer_cd_min": 80,
+        "timer_cd_max": 115,
+        "any_of": [
+          {
+            "min_terror": 1
+          },
+          {
+            "min_scaled_time": 70.0
+          }
+        ]
+      }
+    },
+    {
+      "id": 23,
+      "code_name": "EVT_ION_LANCE_SWEEP",
+      "depot_action_subid": 123,
+      "client_local_action_subid": 136,
+      "client_local_on_host": true,
+      "exec_scope": "HOST_ONLY_WORLD_SPAWN",
+      "target_policy": "PRIMARY_LOWEST_HP",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 717,
+      "loc_desc_subid": 718,
+      "title_en": "ION LANCE SWEEP",
+      "desc_en": "Ion squad and precision laser strike inbound. Clear units for Credits.",
+      "title_ru": "ИОННЫЙ ПРОЖЕКТОР",
+      "desc_ru": "Ионный отряд и точечный лазерный удар на подходе. Устраните ради кредитов.",
+      "base_cooldown_sec": 85.0,
+      "priority": 5,
+      "trigger": {
+        "any_of": [
+          {
+            "min_terror": 1,
+            "min_scaled_time": 50.0
+          },
+          {
+            "min_scaled_time": 80.0
+          }
+        ]
+      }
+    },
+    {
+      "id": 24,
+      "code_name": "EVT_ARC_STORM_FRONT",
+      "depot_action_subid": 124,
+      "client_local_action_subid": 137,
+      "client_local_on_host": true,
+      "exec_scope": "HOST_ONLY_WORLD_SPAWN",
+      "target_policy": "PRIMARY_LOWEST_HP",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 719,
+      "loc_desc_subid": 720,
+      "title_en": "ARC STORM FRONT",
+      "desc_en": "Shock squad and lightning strikes disrupt movement. Clear for Credits.",
+      "title_ru": "ДУГОВОЙ ШТОРМ",
+      "desc_ru": "Шоковый отряд и разряды молний замедляют отряд. Зачистите ради кредитов.",
+      "base_cooldown_sec": 80.0,
+      "priority": 5,
+      "trigger": {
+        "timer_init_min": 50,
+        "timer_init_max": 80,
+        "timer_cd_min": 80,
+        "timer_cd_max": 115
+      }
+    },
+    {
+      "id": 25,
+      "code_name": "EVT_RECOIL_FEEDBACK",
+      "depot_action_subid": 125,
+      "client_local_action_subid": 0,
+      "client_local_on_host": true,
+      "exec_scope": "LOCAL_ALL_PEERS",
+      "target_policy": "ALL_PLAYERS",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 721,
+      "loc_desc_subid": 722,
+      "title_en": "RECOIL FEEDBACK",
+      "desc_en": "Weapon stabilizers fail for 12s. Heavy kickback and slower recovery.",
+      "title_ru": "ОТКАТ СТАБИЛИЗАТОРА",
+      "desc_ru": "Стабилизаторы сбоят 12 с. Сильная отдача и медленный возврат прицела.",
+      "base_cooldown_sec": 55.0,
+      "priority": 5,
+      "trigger": {
+        "any_of": [
+          {
+            "min_kills_10s": 4
+          },
+          {
+            "min_kills_total": 14,
+            "min_scaled_time": 35.0
+          }
+        ]
+      }
+    },
+    {
+      "id": 26,
+      "code_name": "EVT_THERMAL_THROTTLE",
+      "depot_action_subid": 126,
+      "client_local_action_subid": 0,
+      "client_local_on_host": true,
+      "exec_scope": "LOCAL_ALL_PEERS",
+      "target_policy": "ALL_PLAYERS",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 723,
+      "loc_desc_subid": 724,
+      "title_en": "THERMAL THROTTLE",
+      "desc_en": "Cooling manifolds choke for 12s. Heat surges and bursts stall.",
+      "title_ru": "ТЕПЛОВОЕ ДРОССЕЛИРОВАНИЕ",
+      "desc_ru": "Охлаждение нарушено на 12 с. Растёт нагрев, тормозятся очереди и сброс.",
+      "base_cooldown_sec": 52.0,
+      "priority": 5,
+      "trigger": {
+        "any_of": [
+          {
+            "min_kills_10s": 3,
+            "min_scaled_time": 25.0
+          },
+          {
+            "min_kills_total": 16,
+            "min_scaled_time": 40.0
+          }
+        ]
+      }
+    },
+    {
+      "id": 27,
+      "code_name": "EVT_SIEGE_SPIDER_NEST",
+      "depot_action_subid": 127,
+      "client_local_action_subid": 0,
+      "client_local_on_host": true,
+      "exec_scope": "HOST_ONLY_WORLD_SPAWN",
+      "target_policy": "PRIMARY_LOWEST_HP",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 725,
+      "loc_desc_subid": 726,
+      "title_en": "SIEGE SPIDER NEST",
+      "desc_en": "Armored spider pack and laser mines deployed. Clear pack for Credits.",
+      "title_ru": "ОСАДНЫЙ РОЙ ПАУКОВ",
+      "desc_ru": "Высажены осадные пауки и лазерные мины. Уничтожьте стаю ради кредитов.",
+      "base_cooldown_sec": 85.0,
+      "priority": 5,
+      "trigger": {
+        "min_scaled_time": 65.0,
+        "min_kills_total": 18
+      }
+    },
+    {
+      "id": 28,
+      "code_name": "EVT_BREACHER_SPEARHEAD",
+      "depot_action_subid": 128,
+      "client_local_action_subid": 0,
+      "client_local_on_host": true,
+      "exec_scope": "HOST_ONLY_WORLD_SPAWN",
+      "target_policy": "PRIMARY_LOWEST_HP",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": true,
+      "crisis_priority": false,
+      "loc_title_subid": 727,
+      "loc_desc_subid": 728,
+      "title_en": "BREACHER SPEARHEAD",
+      "desc_en": "Juggernaut spearhead and trophy defense deployed. Clear for Credits.",
+      "title_ru": "ТАРАННЫЙ ПРОРЫВ",
+      "desc_ru": "Джаггернаут и защитная установка на подходе. Устраните ради кредитов.",
+      "base_cooldown_sec": 95.0,
+      "priority": 6,
+      "trigger": {
+        "min_scaled_time": 85.0,
+        "any_of": [
+          {
+            "min_kills_total": 24
+          },
+          {
+            "min_terror": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": 29,
+      "code_name": "EVT_SIGNAL_DISRUPTOR",
+      "depot_action_subid": 129,
+      "client_local_action_subid": 138,
+      "client_local_on_host": true,
+      "exec_scope": "HOST_ONLY_WORLD_SPAWN",
+      "target_policy": "PRIMARY_LOWEST_HP",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 729,
+      "loc_desc_subid": 730,
+      "title_en": "SIGNAL DISRUPTOR",
+      "desc_en": "Relay station and patrol jam modules and armor. Destroy station for Credits.",
+      "title_ru": "ПОДАВИТЕЛЬ СИГНАЛА",
+      "desc_ru": "Реле помех и патруль ослабляют модули и броню. Разрушьте реле ради кредитов.",
+      "base_cooldown_sec": 80.0,
+      "priority": 5,
+      "trigger": {
+        "any_of": [
+          {
+            "min_terror": 1
+          },
+          {
+            "min_scaled_time": 60.0
+          }
+        ]
+      }
+    },
+    {
+      "id": 30,
+      "code_name": "EVT_CROSSFIRE_PROTOCOL",
+      "depot_action_subid": 130,
+      "client_local_action_subid": 139,
+      "client_local_on_host": true,
+      "exec_scope": "HOST_ONLY_WORLD_SPAWN",
+      "target_policy": "HOST_RANDOM_LIVING",
+      "local_target_policy": "ALL_PLAYERS",
+      "chaos_second_target": false,
+      "crisis_priority": false,
+      "loc_title_subid": 731,
+      "loc_desc_subid": 732,
+      "title_en": "CROSSFIRE PROTOCOL",
+      "desc_en": "Chrono strike team and repeater disrupt aim and reload. Clear for Credits.",
+      "title_ru": "ПЕРЕКРЁСТНЫЙ ОГОНЬ",
+      "desc_ru": "Отряд Хроно и ретранслятор сбивают прицел и перезарядку. Зачистите ради кредитов.",
+      "base_cooldown_sec": 85.0,
+      "priority": 6,
+      "trigger": {
+        "min_players": 2,
+        "require_no_downed": true,
+        "min_scaled_time": 60.0
+      }
+    }
+  ]
+}

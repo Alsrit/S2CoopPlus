@@ -1,0 +1,70 @@
+{
+  "$type": "FlowFire.Framework.AssetManagement.DifficultyModifierConfig, Framework",
+  "DebugName": "S2CP Mutator - Tactical Scarcity",
+  "ResourceID": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 777001,
+      "ID": 1001
+    },
+    "_idInDepot": 260
+  },
+  "ConfigState": 1,
+  "Icon": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 0,
+      "ID": 0
+    },
+    "_idInDepot": 1045893170
+  },
+  "UseDropMechanic": false,
+  "AddedExperienceGainMultiplier": 0.35,
+  "AddedOutgameCurrencyGainMultiplier": 0.35,
+  "AddedDifficultyMultiplier": 0.35,
+  "ActionsOnlyPlayers": [
+    {
+      "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+      "_depotID": {
+        "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+        "CreatorID": 777001,
+        "ID": 1001
+      },
+      "_idInDepot": 517
+    }
+  ],
+  "ActionsPlayerFriendlyTeams": [],
+  "ActionsPlayerHostileTeams": [],
+  "ActionsAllTeams": [],
+  "Name": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 777001,
+      "ID": 1001
+    },
+    "_idInDepot": 678
+  },
+  "Description": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 777001,
+      "ID": 1001
+    },
+    "_idInDepot": 679
+  },
+  "SecondayDescription": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 777001,
+      "ID": 1001
+    },
+    "_idInDepot": 680
+  },
+  "Thumbnail": null,
+  "Categories": []
+}

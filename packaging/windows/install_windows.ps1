@@ -84,6 +84,13 @@ if (Test-Path (Join-Path $scriptDir "game\version.dll")) {
     throw "Could not locate version.dll / S2CoopPlus.dll in .\game\ or ..\..\build\win64\."
 }
 
+if (-not (Test-Path (Join-Path $depotSrc "Configurations\777001_1001.json"))) {
+    throw "Missing Depot manifest: $(Join-Path $depotSrc 'Configurations\777001_1001.json')"
+}
+if (-not (Test-Path (Join-Path $depotSrc "S2CoopPlus_events.json"))) {
+    throw "Missing event registry: $(Join-Path $depotSrc 'S2CoopPlus_events.json')"
+}
+
 if ([string]::IsNullOrWhiteSpace($GameDir)) {
     $GameDir = Find-Synthetik2GameDir
 }

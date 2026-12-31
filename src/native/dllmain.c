@@ -75,6 +75,107 @@ static void load_ini_config(void) {
     }
 }
 
+static bool dir_exists_utf8(const char *path_utf8) {
+    if (!path_utf8 || path_utf8[0] == '\0') return false;
+    WCHAR wpath[MAX_PATH * 4];
+    int n = MultiByteToWideChar(CP_UTF8, 0, path_utf8, -1,
+                                wpath, (int)(sizeof(wpath) / sizeof(wpath[0])));
+    if (n <= 0) return false;
+    DWORD attr = GetFileAttributesW(wpath);
+    return (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) != 0u);
+}
+
+static bool resolve_depot_dir_utf8(const char *explicit_depot_dir, char *out_utf8, size_t cap) {
+    if (!out_utf8 || cap == 0u) return false;
+    out_utf8[0] = '\0';
+
+    if (explicit_depot_dir && explicit_depot_dir[0] != '\0' && dir_exists_utf8(explicit_depot_dir)) {
+        snprintf(out_utf8, cap, "%s", explicit_depot_dir);
+        return true;
+    }
+
+    WCHAR env_w[MAX_PATH * 2];
+    char  env_utf8[MAX_PATH * 4];
+    char  cand[MAX_PATH * 4];
+
+    DWORD en = GetEnvironmentVariableW(L"S2CP_DEPOT_DIR", env_w, (DWORD)(sizeof(env_w) / sizeof(env_w[0])));
+    if (en > 0u && en < (DWORD)(sizeof(env_w) / sizeof(env_w[0]))) {
+        wide_to_utf8(env_w, env_utf8, sizeof(env_utf8));
+        if (dir_exists_utf8(env_utf8)) {
+            snprintf(out_utf8, cap, "%s", env_utf8);
+            return true;
+        }
+    }
+
+    en = GetEnvironmentVariableW(L"USERPROFILE", env_w, (DWORD)(sizeof(env_w) / sizeof(env_w[0])));
+    if (en > 0u && en < (DWORD)(sizeof(env_w) / sizeof(env_w[0]))) {
+        wide_to_utf8(env_w, env_utf8, sizeof(env_utf8));
+        snprintf(cand, sizeof(cand), "%s/AppData/LocalLow/FlowFire/Synthetik2/Depots/777001_1001", env_utf8);
+        if (dir_exists_utf8(cand)) {
+            snprintf(out_utf8, cap, "%s", cand);
+            return true;
+        }
+    }
+
+    en = GetEnvironmentVariableW(L"LOCALAPPDATA", env_w, (DWORD)(sizeof(env_w) / sizeof(env_w[0])));
+    if (en > 0u && en < (DWORD)(sizeof(env_w) / sizeof(env_w[0]))) {
+        wide_to_utf8(env_w, env_utf8, sizeof(env_utf8));
+        snprintf(cand, sizeof(cand), "%sLow/FlowFire/Synthetik2/Depots/777001_1001", env_utf8);
+        if (dir_exists_utf8(cand)) {
+            snprintf(out_utf8, cap, "%s", cand);
+            return true;
+        }
+    }
+
+    char mod_dir_utf8[MAX_PATH * 4];
+    wide_to_utf8(g_mod_dir, mod_dir_utf8, sizeof(mod_dir_utf8));
+    if (mod_dir_utf8[0] != '\0') {
+        size_t mlen = strlen(mod_dir_utf8);
+        while (mlen > 0u && (mod_dir_utf8[mlen - 1u] == '\\' || mod_dir_utf8[mlen - 1u] == '/')) {
+            mod_dir_utf8[--mlen] = '\0';
+        }
+        snprintf(cand, sizeof(cand), "%s/Depots/777001_1001", mod_dir_utf8);
+        if (dir_exists_utf8(cand)) {
+            snprintf(out_utf8, cap, "%s", cand);
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool s2cp_depot_load_runtime_assets(const char *explicit_depot_dir) {
+    char depot_dir[MAX_PATH * 4];
+    if (!resolve_depot_dir_utf8(explicit_depot_dir, depot_dir, sizeof(depot_dir))) {
+        s2cp_log(1, "Depot 777001_1001 folder not found yet; using fallback depot_hash=0x%08X and %zu built-in events",
+                 (unsigned)g_depot_hash, s2cp_event_registry_count());
+        return false;
+    }
+
+    uint32_t tree_hash = 0u;
+    size_t   file_cnt  = 0u;
+    if (s2cp_compute_depot_tree_hash(depot_dir, &tree_hash, &file_cnt)) {
+        g_depot_hash = tree_hash;
+        s2cp_log(1, "Computed dynamic Depot 777001_1001 hash=0x%08X (%zu files) from %s",
+                 (unsigned)g_depot_hash, file_cnt, depot_dir);
+    } else {
+        s2cp_log(1, "WARN: Could not hash Depot 777001_1001 at %s; keeping depot_hash=0x%08X",
+                 depot_dir, (unsigned)g_depot_hash);
+    }
+
+    char events_path[MAX_PATH * 4];
+    snprintf(events_path, sizeof(events_path), "%s/S2CoopPlus_events.json", depot_dir);
+    if (s2cp_event_registry_load_file(events_path)) {
+        s2cp_log(1, "Loaded %zu data-driven events from %s (max_id=%u)",
+                 s2cp_event_registry_count(), events_path, (unsigned)s2cp_event_registry_max_id());
+        return true;
+    }
+
+    s2cp_log(1, "S2CoopPlus_events.json not loaded from %s; using %zu built-in fallback events",
+             events_path, s2cp_event_registry_count());
+    return false;
+}
+
 static DWORD WINAPI s2cp_init_worker(LPVOID param) {
     (void)param;
 
@@ -84,10 +185,14 @@ static DWORD WINAPI s2cp_init_worker(LPVOID param) {
 
     s2cp_log_init(g_mod_dir);
     load_ini_config();
+    (void)s2cp_depot_load_runtime_assets(NULL);
 
     g_local_platform = s2cp_detect_local_platform();
-    s2cp_log(1, "S2CoopPlus v1.0 initializing (platform=%s, build=%u)",
-             s2cp_platform_name(g_local_platform), (unsigned)g_game_build);
+    s2cp_log(1, "S2CoopPlus v1.2 initializing (platform=%s, build=%u, depot_hash=0x%08X, events=%zu)",
+             s2cp_platform_name(g_local_platform),
+             (unsigned)g_game_build,
+             (unsigned)g_depot_hash,
+             s2cp_event_registry_count());
 
     s2cp_hooks_init();
     s2cp_veh_install();
@@ -124,11 +229,13 @@ static DWORD WINAPI s2cp_init_worker(LPVOID param) {
 
     s2cp_il2cpp_detach_current_thread();
 
-    s2cp_log(1, "S2CoopPlus READY (net_hooks=%s, gameplay_hooks=%s, enable_netcode=%d, enable_events=%d, zero_ai=1)",
+    s2cp_log(1, "S2CoopPlus READY (net_hooks=%s, gameplay_hooks=%s, enable_netcode=%d, enable_events=%d, events=%zu, depot_hash=0x%08X, zero_ai=1)",
              net_ok ? "OK" : "PARTIAL",
              gp_ok ? "OK" : "PARTIAL",
              g_cfg.enable_netcode_fixes ? 1 : 0,
-             g_cfg.enable_event_director ? 1 : 0);
+             g_cfg.enable_event_director ? 1 : 0,
+             s2cp_event_registry_count(),
+             (unsigned)g_depot_hash);
 
     return 0;
 }

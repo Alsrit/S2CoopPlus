@@ -189,7 +189,8 @@ int main(void) {
                     size_t rd = fread(buf, 1, sizeof(buf) - 1, f);
                     fclose(f);
                     buf[rd] = '\0';
-                    if (strstr(buf, "S2CoopPlus v1.0 initializing") != NULL) {
+                    if (strstr(buf, "S2CoopPlus v1.2 initializing") != NULL &&
+                        strstr(buf, "events=30") != NULL) {
                         break;
                     }
                 }
@@ -223,6 +224,7 @@ class TestWineLoad(unittest.TestCase):
             shutil.copy2(WIN64_DIR / "version.dll", stage_dir / "version.dll")
             shutil.copy2(WIN64_DIR / "S2CoopPlus.dll", stage_dir / "S2CoopPlus.dll")
             shutil.copy2(WIN64_DIR / "S2CoopPlus.ini", stage_dir / "S2CoopPlus.ini")
+            shutil.copytree(REPO_ROOT / "depot" / "777001_1001", stage_dir / "Depots" / "777001_1001")
 
             probe_c = tmp_path / "wine_probe.c"
             probe_exe = stage_dir / "wine_probe.exe"
@@ -270,7 +272,9 @@ class TestWineLoad(unittest.TestCase):
             log_path = stage_dir / "S2CoopPlus.log"
             self.assertTrue(log_path.is_file(), "S2CoopPlus.log was not created")
             log_text = log_path.read_text(encoding="utf-8", errors="replace")
-            self.assertIn("S2CoopPlus v1.0 initializing", log_text)
+            self.assertIn("S2CoopPlus v1.2 initializing", log_text)
+            self.assertIn("events=30", log_text)
+            self.assertIn("Loaded 30 data-driven events", log_text)
             self.assertIn("Loaded config from", log_text)
             self.assertNotIn("VEH CAUGHT", log_text)
             self.assertNotIn("FATAL", log_text)

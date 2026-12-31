@@ -1,7 +1,7 @@
 {
   "$type": "FlowFire.Framework.AssetManagement.Depot, Framework",
   "Name": "S2CoopPlus",
-  "Description": "Co-op link stabilization, six combat modifiers, and live sector hazards.",
+  "Description": "Co-op link stabilization, twenty-four combat modifiers, and thirty sector hazards.",
   "DepotID": {
     "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
     "CreatorID": 777001,

@@ -949,6 +949,518 @@ static void test_apply_remote_validation_and_state(void) {
           "apply_remote sets global_cooldown_remaining >= 10.0f under 2.0x intensity");
 }
 
+static void test_floor_cleared_and_suspend_triggers(void) {
+    s2cp_event_director_t dir;
+    s2cp_triggered_event_t evt;
+    s2cp_game_snapshot_t snap;
+
+    /* 1. Non-latching snap.suspend_triggers pauses triggers WITHOUT latching dir.floor_cleared,
+          and does not mutate rng_state or next_event_seq; clearing suspend_triggers resumes normally. */
+    s2cp_event_director_init(&dir, 0x555111u, true);
+    uint64_t rng_before = dir.rng_state;
+    uint32_t seq_before = dir.next_event_seq;
+    float time_before = dir.level_time_sec;
+
+    snap = make_neutral_snap(4000u);
+    snap.suspend_triggers = true;
+    snap.any_player_overheating = true;
+    snap.overheat_target_entity_id = 77u;
+    snap.kills_in_last_10s = 5u;
+    snap.kill_count_total = 30u;
+    snap.min_player_health_pct = 0.10f;
+    snap.any_player_downed = true;
+    snap.boss_just_killed = true;
+
+    for (int i = 0; i < 60; ++i) {
+        snap.tick = 4000u + (uint32_t)i;
+        CHECK(!s2cp_event_director_step(&dir, 1.0f, &snap, &evt),
+              "suspend_triggers suppresses event triggers");
+        CHECK(!dir.floor_cleared, "suspend_triggers does not latch dir.floor_cleared");
+        CHECK(dir.rng_state == rng_before, "suspend_triggers does not mutate dir.rng_state");
+        CHECK(dir.next_event_seq == seq_before, "suspend_triggers does not mutate dir.next_event_seq");
+        CHECK(dir.total_triggers == 0u, "suspend_triggers does not increment total_triggers");
+        CHECK((dir.level_time_sec - time_before) < 1e-6f && (time_before - dir.level_time_sec) < 1e-6f,
+              "suspend_triggers does not advance level_time_sec");
+    }
+
+    snap.suspend_triggers = false;
+    snap.any_player_downed = false;
+    snap.min_player_health_pct = 1.0f;
+    snap.kills_in_last_10s = 0u;
+    snap.kill_count_total = 0u;
+    snap.boss_just_killed = false;
+    snap.any_player_overheating = true;
+    CHECK(s2cp_event_director_step(&dir, 0.1f, &snap, &evt) &&
+          evt.event_id == EVT_THERMAL_RUPTURE,
+          "clearing suspend_triggers resumes normal triggering");
+
+    /* 2. snap.floor_cleared == true latches dir.floor_cleared = true and suppresses all triggers
+          even after snap.floor_cleared is later false and overheat/kills/crisis/timers are maxed,
+          without mutating dir.rng_state or dir.next_event_seq. */
+    s2cp_event_director_init(&dir, 0x555222u, true);
+    snap = make_neutral_snap(4100u);
+    snap.any_player_overheating = true;
+    snap.overheat_target_entity_id = 77u;
+    CHECK(s2cp_event_director_step(&dir, 0.1f, &snap, &evt) &&
+          evt.event_id == EVT_THERMAL_RUPTURE,
+          "floor_cleared test: initial event fires before floor clear");
+
+    rng_before = dir.rng_state;
+    seq_before = dir.next_event_seq;
+    uint32_t triggers_before = dir.total_triggers;
+
+    snap = make_neutral_snap(4101u);
+    snap.floor_cleared = true;
+    snap.any_player_overheating = true;
+    snap.min_player_health_pct = 0.05f;
+    snap.any_player_downed = true;
+    CHECK(!s2cp_event_director_step(&dir, 1.0f, &snap, &evt),
+          "snap.floor_cleared == true blocks triggering");
+    CHECK(dir.floor_cleared, "snap.floor_cleared == true latches dir.floor_cleared = true");
+    CHECK(dir.rng_state == rng_before, "floor_cleared does not mutate dir.rng_state");
+    CHECK(dir.next_event_seq == seq_before, "floor_cleared does not mutate dir.next_event_seq");
+
+    /* Later steps with snap.floor_cleared = false and maxed triggers stay suppressed */
+    snap.floor_cleared = false;
+    snap.kills_in_last_10s = 10u;
+    snap.kill_count_total = 100u;
+    snap.terror_level = 3u;
+    snap.boss_just_killed = true;
+    snap.coop_min_ally_distance_m = 2.0f;
+    for (int i = 0; i < 200; ++i) {
+        snap.tick = 4102u + (uint32_t)i;
+        CHECK(!s2cp_event_director_step(&dir, 1.0f, &snap, &evt),
+              "latched dir.floor_cleared keeps suppressing all triggers even with maxed conditions");
+        CHECK(dir.floor_cleared, "dir.floor_cleared stays latched true");
+        CHECK(dir.rng_state == rng_before, "latched floor_cleared never mutates dir.rng_state");
+        CHECK(dir.next_event_seq == seq_before, "latched floor_cleared never mutates dir.next_event_seq");
+        CHECK(dir.total_triggers == triggers_before, "latched floor_cleared never increments total_triggers");
+    }
+
+    /* 3. s2cp_event_director_set_floor_cleared(&dir, ...) works as specified */
+    s2cp_event_director_init(&dir, 0x555333u, true);
+    rng_before = dir.rng_state;
+    seq_before = dir.next_event_seq;
+    s2cp_event_director_set_floor_cleared(&dir, true);
+    CHECK(dir.floor_cleared, "set_floor_cleared(true) sets dir.floor_cleared = true");
+    snap = make_neutral_snap(4400u);
+    snap.any_player_overheating = true;
+    snap.min_player_health_pct = 0.05f;
+    snap.kills_in_last_10s = 8u;
+    CHECK(!s2cp_event_director_step(&dir, 20.0f, &snap, &evt),
+          "set_floor_cleared(true) suppresses triggers");
+    CHECK(dir.rng_state == rng_before && dir.next_event_seq == seq_before,
+          "set_floor_cleared(true) preserves rng_state and next_event_seq");
+
+    s2cp_event_director_set_floor_cleared(&dir, false);
+    CHECK(!dir.floor_cleared, "set_floor_cleared(false) clears dir.floor_cleared");
+    snap.min_player_health_pct = 1.0f;
+    snap.kills_in_last_10s = 0u;
+    CHECK(s2cp_event_director_step(&dir, 0.1f, &snap, &evt) &&
+          evt.event_id == EVT_THERMAL_RUPTURE,
+          "set_floor_cleared(false) restores normal triggering");
+
+    /* 4. s2cp_event_director_init(&dir, next_seed, true) (simulating SetSeedForLevel on next floor)
+          resets dir.floor_cleared = false and restores normal event triggering. */
+    s2cp_event_director_set_floor_cleared(&dir, true);
+    CHECK(dir.floor_cleared, "floor_cleared latched before level transition");
+    s2cp_event_director_init(&dir, 0x555444u, true);
+    CHECK(!dir.floor_cleared, "s2cp_event_director_init resets dir.floor_cleared = false");
+    snap = make_neutral_snap(4500u);
+    snap.any_player_overheating = true;
+    CHECK(s2cp_event_director_step(&dir, 0.1f, &snap, &evt) &&
+          evt.event_id == EVT_THERMAL_RUPTURE,
+          "next level after SetSeedForLevel triggers events normally");
+}
+
+static void test_json_registry_30_events_and_fallback(void) {
+    /* Verify fallback built-in state first */
+    s2cp_event_registry_reset_builtin();
+    CHECK(!s2cp_event_registry_is_external(), "builtin registry is not external");
+    CHECK(s2cp_event_registry_count() == 12u, "builtin registry has 12 events");
+    CHECK(s2cp_event_registry_max_id() == 12u, "builtin registry max_id == 12");
+
+    /* Missing file and malformed JSON must fail cleanly without corrupting registry */
+    CHECK(!s2cp_event_registry_load_file("depot/777001_1001/does_not_exist_events.json"),
+          "missing JSON file returns false");
+    CHECK(s2cp_event_registry_count() == 12u && !s2cp_event_registry_is_external(),
+          "failed file load preserves built-in 12-event fallback");
+
+    const char *bad_json = "{ \"schema_version\": 1, \"events\": [ { \"id\": 1 } ";
+    CHECK(!s2cp_event_registry_load_json(bad_json, strlen(bad_json)),
+          "truncated JSON rejected");
+    const char *dup_json =
+        "{\"schema_version\":1,\"events\":["
+        "{\"id\":1,\"code_name\":\"A\",\"depot_action_subid\":101,\"base_cooldown_sec\":10.0,\"priority\":5,"
+        "\"title_en\":\"A\",\"desc_en\":\"A\",\"title_ru\":\"A\",\"desc_ru\":\"A\",\"trigger\":{}},"
+        "{\"id\":1,\"code_name\":\"B\",\"depot_action_subid\":102,\"base_cooldown_sec\":10.0,\"priority\":5,"
+        "\"title_en\":\"B\",\"desc_en\":\"B\",\"title_ru\":\"B\",\"desc_ru\":\"B\",\"trigger\":{}}]}";
+    CHECK(!s2cp_event_registry_load_json(dup_json, strlen(dup_json)),
+          "duplicate event ID rejected");
+    CHECK(s2cp_event_registry_count() == 12u, "rejected JSON leaves registry intact");
+
+    /* Load real depot/777001_1001/S2CoopPlus_events.json with all 30 events */
+    CHECK(s2cp_event_registry_load_file("depot/777001_1001/S2CoopPlus_events.json"),
+          "load real depot/777001_1001/S2CoopPlus_events.json");
+    CHECK(s2cp_event_registry_is_external(), "loaded registry marked external");
+    CHECK(s2cp_event_registry_count() == 30u, "loaded registry has 30 events");
+    CHECK(s2cp_event_registry_max_id() == 30u, "loaded registry max_id == 30");
+
+    for (uint32_t id = 1u; id <= 30u; ++id) {
+        const s2cp_event_info_t *info = s2cp_event_get_info((s2cp_event_id_t)id);
+        CHECK(info != NULL, "event 1..30 present in JSON registry");
+        if (!info) continue;
+        CHECK((uint32_t)info->id == id, "JSON event id matches slot");
+        CHECK(info->depot_action_subid == 100u + id, "JSON depot_action_subid == 100 + id");
+        CHECK(info->code_name && info->code_name[0] != '\0', "JSON code_name non-empty");
+        CHECK(info->title_en && info->title_en[0] != '\0', "JSON title_en non-empty");
+        CHECK(info->desc_en && info->desc_en[0] != '\0', "JSON desc_en non-empty");
+        CHECK(info->title_ru && info->title_ru[0] != '\0', "JSON title_ru non-empty");
+        CHECK(info->desc_ru && info->desc_ru[0] != '\0', "JSON desc_ru non-empty");
+        CHECK(info->base_cooldown_sec > 0.0f && info->priority > 0u, "JSON cooldown/priority valid");
+    }
+    CHECK(s2cp_event_get_info((s2cp_event_id_t)31) == NULL, "unregistered id 31 returns NULL");
+
+    /* Regression guard: verify existing v1.1 events 1..21 keep exact v1.1 parameters */
+    struct v11_event_expect {
+        uint32_t             id;
+        const char          *code_name;
+        uint32_t             client_local_subid;
+        s2cp_exec_scope_t    exec_scope;
+        s2cp_target_policy_t target_policy;
+        s2cp_target_policy_t local_target_policy;
+        bool                 chaos_second_target;
+        bool                 crisis_priority;
+        float                base_cooldown_sec;
+        uint8_t              priority;
+        uint16_t             min_players;
+        bool                 require_no_downed;
+    };
+    static const struct v11_event_expect kV11Expect[21] = {
+        {  1u, "EVT_CHAMBER_OVERPRESSURE",   0u, S2CP_EXEC_LOCAL_ALL_PEERS,       S2CP_TARGET_ALL_PLAYERS,        S2CP_TARGET_ALL_PLAYERS, false, false,  42.0f, 5u, 0u, false },
+        {  2u, "EVT_HUNTER_SQUAD",           0u, S2CP_EXEC_HOST_ONLY_WORLD_SPAWN, S2CP_TARGET_PRIMARY_LOWEST_HP,  S2CP_TARGET_ALL_PLAYERS, true,  false,  75.0f, 5u, 0u, false },
+        {  3u, "EVT_ORBITAL_LOCK",           0u, S2CP_EXEC_HOST_ONLY_WORLD_SPAWN, S2CP_TARGET_PRIMARY_LOWEST_HP,  S2CP_TARGET_ALL_PLAYERS, true,  false,  75.0f, 5u, 0u, false },
+        {  4u, "EVT_THERMAL_RUPTURE",        0u, S2CP_EXEC_LOCAL_ALL_PEERS,       S2CP_TARGET_OVERHEAT_PLAYER,    S2CP_TARGET_ENTITY_ONLY, false, false,  28.0f, 6u, 0u, false },
+        {  5u, "EVT_SHIELD_INTERFERENCE",    0u, S2CP_EXEC_LOCAL_ALL_PEERS,       S2CP_TARGET_ALL_PLAYERS,        S2CP_TARGET_ALL_PLAYERS, false, false,  45.0f, 5u, 2u, false },
+        {  6u, "EVT_CHASSIS_BREACH",       134u, S2CP_EXEC_HOST_ONLY_WORLD_SPAWN, S2CP_TARGET_PRIMARY_LOWEST_HP,  S2CP_TARGET_LIVING_PLAYERS, false, true, 55.0f, 7u, 0u, false },
+        {  7u, "EVT_RIGGED_DROP",            0u, S2CP_EXEC_HOST_ONLY_WORLD_SPAWN, S2CP_TARGET_PRIMARY_LOWEST_HP,  S2CP_TARGET_ENTITY_ONLY, false, false,  40.0f, 6u, 0u, false },
+        {  8u, "EVT_GRID_BLACKOUT",        135u, S2CP_EXEC_HOST_ONLY_WORLD_SPAWN, S2CP_TARGET_PRIMARY_LOWEST_HP,  S2CP_TARGET_ALL_PLAYERS, false, false,  80.0f, 5u, 0u, false },
+        {  9u, "EVT_ACIDIC_FALLOUT",         0u, S2CP_EXEC_LOCAL_ALL_PEERS,       S2CP_TARGET_ALL_PLAYERS,        S2CP_TARGET_ALL_PLAYERS, false, false,  50.0f, 5u, 0u, false },
+        { 10u, "EVT_SNIPER_OVERWATCH",       0u, S2CP_EXEC_HOST_ONLY_WORLD_SPAWN, S2CP_TARGET_PRIMARY_LOWEST_HP,  S2CP_TARGET_ALL_PLAYERS, true,  false,  75.0f, 5u, 0u, false },
+        { 11u, "EVT_MAGAZINE_LOCK",          0u, S2CP_EXEC_LOCAL_ALL_PEERS,       S2CP_TARGET_ALL_PLAYERS,        S2CP_TARGET_ALL_PLAYERS, false, false,  48.0f, 5u, 0u, false },
+        { 12u, "EVT_SHOCK_ASSAULT",          0u, S2CP_EXEC_HOST_ONLY_WORLD_SPAWN, S2CP_TARGET_PRIMARY_LOWEST_HP,  S2CP_TARGET_ALL_PLAYERS, true,  false,  75.0f, 5u, 0u, false },
+        { 13u, "EVT_PRIORITY_TARGET",      131u, S2CP_EXEC_HOST_ONLY_WORLD_SPAWN, S2CP_TARGET_HOST_RANDOM_LIVING, S2CP_TARGET_ENTITY_ONLY, false, false,  75.0f, 6u, 2u, true  },
+        { 14u, "EVT_SUPPRESSION_PYLONS",     0u, S2CP_EXEC_HOST_ONLY_WORLD_SPAWN, S2CP_TARGET_PRIMARY_LOWEST_HP,  S2CP_TARGET_ALL_PLAYERS, false, false,  75.0f, 5u, 0u, false },
+        { 15u, "EVT_EXECUTION_WARRANT",      0u, S2CP_EXEC_HOST_ONLY_WORLD_SPAWN, S2CP_TARGET_PRIMARY_LOWEST_HP,  S2CP_TARGET_ALL_PLAYERS, false, false, 100.0f, 6u, 0u, false },
+        { 16u, "EVT_DOUBLE_FEED_SURGE",      0u, S2CP_EXEC_LOCAL_ALL_PEERS,       S2CP_TARGET_ALL_PLAYERS,        S2CP_TARGET_ALL_PLAYERS, false, false,  55.0f, 5u, 0u, false },
+        { 17u, "EVT_MORTAR_BARRAGE",       132u, S2CP_EXEC_HOST_ONLY_WORLD_SPAWN, S2CP_TARGET_PRIMARY_LOWEST_HP,  S2CP_TARGET_ALL_PLAYERS, false, false,  75.0f, 5u, 0u, false },
+        { 18u, "EVT_CHRONO_RIFT",          133u, S2CP_EXEC_HOST_ONLY_WORLD_SPAWN, S2CP_TARGET_PRIMARY_LOWEST_HP,  S2CP_TARGET_ALL_PLAYERS, false, false,  85.0f, 5u, 0u, false },
+        { 19u, "EVT_TOXIC_CONTAINMENT",      0u, S2CP_EXEC_HOST_ONLY_WORLD_SPAWN, S2CP_TARGET_PRIMARY_LOWEST_HP,  S2CP_TARGET_ALL_PLAYERS, false, false,  85.0f, 5u, 0u, false },
+        { 20u, "EVT_FIREBOX_AIRDROP",        0u, S2CP_EXEC_HOST_ONLY_WORLD_SPAWN, S2CP_TARGET_PRIMARY_LOWEST_HP,  S2CP_TARGET_ALL_PLAYERS, false, false,  80.0f, 5u, 0u, false },
+        { 21u, "EVT_OPTICS_JAMMING",         0u, S2CP_EXEC_LOCAL_ALL_PEERS,       S2CP_TARGET_ALL_PLAYERS,        S2CP_TARGET_ALL_PLAYERS, false, false,  60.0f, 5u, 0u, false },
+    };
+    for (size_t i = 0u; i < 21u; ++i) {
+        const struct v11_event_expect *ex = &kV11Expect[i];
+        const s2cp_event_info_t *info = s2cp_event_get_info((s2cp_event_id_t)ex->id);
+        CHECK(info != NULL, "v1.1 event present");
+        if (!info) continue;
+        CHECK(strcmp(info->code_name, ex->code_name) == 0, "v1.1 code_name unchanged");
+        CHECK(info->depot_action_subid == 100u + ex->id, "v1.1 depot_action_subid unchanged");
+        CHECK(info->client_local_action_subid == ex->client_local_subid, "v1.1 client_local_action_subid unchanged");
+        CHECK(info->exec_scope == ex->exec_scope, "v1.1 exec_scope unchanged");
+        CHECK(info->target_policy == ex->target_policy, "v1.1 target_policy unchanged");
+        CHECK(info->local_target_policy == ex->local_target_policy, "v1.1 local_target_policy unchanged");
+        CHECK(info->chaos_second_target == ex->chaos_second_target, "v1.1 chaos_second_target unchanged");
+        CHECK(info->crisis_priority == ex->crisis_priority, "v1.1 crisis_priority unchanged");
+        CHECK((info->base_cooldown_sec - ex->base_cooldown_sec) < 1e-4f &&
+              (ex->base_cooldown_sec - info->base_cooldown_sec) < 1e-4f,
+              "v1.1 base_cooldown_sec unchanged");
+        CHECK(info->priority == ex->priority, "v1.1 priority unchanged");
+        CHECK(info->trigger.min_players == ex->min_players, "v1.1 min_players unchanged");
+        CHECK(info->trigger.require_no_downed == ex->require_no_downed, "v1.1 require_no_downed unchanged");
+    }
+
+    /* Verify exec_scope & HOST_ONLY_WORLD_SPAWN plan on Host vs Client vs Solo */
+    s2cp_triggered_event_t evt;
+    s2cp_event_exec_plan_t plan;
+
+    /* id=13 EVT_PRIORITY_TARGET: HOST_ONLY_WORLD_SPAWN + client_local_action_subid=131 (TARGET_ENTITY) */
+    memset(&evt, 0, sizeof(evt));
+    evt.event_id         = (s2cp_event_id_t)13;
+    evt.intensity_bps    = 10000u;
+    evt.target_entity_id = 303u;
+    evt.info             = s2cp_event_get_info((s2cp_event_id_t)13);
+    CHECK(s2cp_event_plan_execution(&evt, true, true, &plan), "plan PRIORITY_TARGET on host");
+    CHECK(plan.primary_action_subid == 113u && plan.local_action_subid == 131u &&
+          plan.local_target_policy == S2CP_TARGET_ENTITY_ONLY && plan.show_hud_banner,
+          "host runs spawn 113 + local mark 131 on TARGET_ENTITY");
+    CHECK(s2cp_event_plan_execution(&evt, true, false, &plan), "plan PRIORITY_TARGET on client");
+    CHECK(plan.primary_action_subid == 0u && plan.local_action_subid == 131u &&
+          plan.local_target_policy == S2CP_TARGET_ENTITY_ONLY && plan.show_hud_banner,
+          "client skips world spawn (0) and runs ONLY local mark 131 + HUD");
+
+    /* id=14 EVT_SUPPRESSION_PYLONS: HOST_ONLY_WORLD_SPAWN with client_local=0 */
+    evt.event_id = (s2cp_event_id_t)14;
+    evt.info     = s2cp_event_get_info((s2cp_event_id_t)14);
+    CHECK(s2cp_event_plan_execution(&evt, true, true, &plan) &&
+          plan.primary_action_subid == 114u && plan.local_action_subid == 0u,
+          "host spawns SUPPRESSION_PYLONS (114)");
+    CHECK(s2cp_event_plan_execution(&evt, true, false, &plan) &&
+          plan.primary_action_subid == 0u && plan.local_action_subid == 0u && plan.show_hud_banner,
+          "client gets HUD only for SUPPRESSION_PYLONS (0 double spawns)");
+
+    /* id=17 EVT_MORTAR_BARRAGE: HOST_ONLY_WORLD_SPAWN + local debuff 132 on ALL_PLAYERS */
+    evt.event_id = (s2cp_event_id_t)17;
+    evt.info     = s2cp_event_get_info((s2cp_event_id_t)17);
+    CHECK(s2cp_event_plan_execution(&evt, true, true, &plan) &&
+          plan.primary_action_subid == 117u && plan.local_action_subid == 132u &&
+          plan.local_target_policy == S2CP_TARGET_ALL_PLAYERS,
+          "host runs MORTAR_BARRAGE spawn 117 + local debuff 132");
+    CHECK(s2cp_event_plan_execution(&evt, true, false, &plan) &&
+          plan.primary_action_subid == 0u && plan.local_action_subid == 132u &&
+          plan.local_target_policy == S2CP_TARGET_ALL_PLAYERS,
+          "client runs ONLY local debuff 132 + HUD for MORTAR_BARRAGE");
+
+    /* id=16 EVT_DOUBLE_FEED_SURGE: LOCAL_ALL_PEERS runs on both host and client */
+    evt.event_id = (s2cp_event_id_t)16;
+    evt.info     = s2cp_event_get_info((s2cp_event_id_t)16);
+    CHECK(s2cp_event_plan_execution(&evt, true, false, &plan) &&
+          plan.primary_action_subid == 116u && plan.primary_target_policy == S2CP_TARGET_ALL_PLAYERS,
+          "LOCAL_ALL_PEERS runs 116 on remote client");
+
+    /* Verify execution plans for v1.2 events 22..30 */
+    struct v12_plan_expect {
+        uint32_t             id;
+        const char          *code_name;
+        uint32_t             host_primary_subid;
+        uint32_t             client_primary_subid;
+        s2cp_target_policy_t primary_policy;
+        uint32_t             local_subid;
+        s2cp_target_policy_t local_policy;
+        bool                 chaos_second_target;
+    };
+    static const struct v12_plan_expect kV12Plans[9] = {
+        { 22u, "EVT_RIOT_PHALANX",       122u,   0u, S2CP_TARGET_PRIMARY_LOWEST_HP,  0u, S2CP_TARGET_ALL_PLAYERS, true  },
+        { 23u, "EVT_ION_LANCE_SWEEP",    123u,   0u, S2CP_TARGET_PRIMARY_LOWEST_HP, 136u, S2CP_TARGET_ALL_PLAYERS, false },
+        { 24u, "EVT_ARC_STORM_FRONT",    124u,   0u, S2CP_TARGET_PRIMARY_LOWEST_HP, 137u, S2CP_TARGET_ALL_PLAYERS, false },
+        { 25u, "EVT_RECOIL_FEEDBACK",    125u, 125u, S2CP_TARGET_ALL_PLAYERS,         0u, S2CP_TARGET_ALL_PLAYERS, false },
+        { 26u, "EVT_THERMAL_THROTTLE",   126u, 126u, S2CP_TARGET_ALL_PLAYERS,         0u, S2CP_TARGET_ALL_PLAYERS, false },
+        { 27u, "EVT_SIEGE_SPIDER_NEST",  127u,   0u, S2CP_TARGET_PRIMARY_LOWEST_HP,   0u, S2CP_TARGET_ALL_PLAYERS, false },
+        { 28u, "EVT_BREACHER_SPEARHEAD", 128u,   0u, S2CP_TARGET_PRIMARY_LOWEST_HP,   0u, S2CP_TARGET_ALL_PLAYERS, true  },
+        { 29u, "EVT_SIGNAL_DISRUPTOR",   129u,   0u, S2CP_TARGET_PRIMARY_LOWEST_HP, 138u, S2CP_TARGET_ALL_PLAYERS, false },
+        { 30u, "EVT_CROSSFIRE_PROTOCOL", 130u,   0u, S2CP_TARGET_HOST_RANDOM_LIVING, 139u, S2CP_TARGET_ALL_PLAYERS, false },
+    };
+    for (size_t i = 0u; i < 9u; ++i) {
+        const struct v12_plan_expect *ep = &kV12Plans[i];
+        const s2cp_event_info_t *info = s2cp_event_get_info((s2cp_event_id_t)ep->id);
+        CHECK(info != NULL && strcmp(info->code_name, ep->code_name) == 0,
+              "v1.2 event present with expected code_name");
+        if (!info) continue;
+
+        memset(&evt, 0, sizeof(evt));
+        evt.event_id = (s2cp_event_id_t)ep->id;
+        evt.intensity_bps = 20000u; /* Chaos 2.0x to verify chaos_second_target */
+        evt.target_entity_id = 42u;
+        evt.info = info;
+
+        CHECK(s2cp_event_plan_execution(&evt, true, true, &plan), "v1.2 host plan succeeds");
+        CHECK(plan.primary_action_subid == ep->host_primary_subid &&
+              plan.primary_target_policy == ep->primary_policy &&
+              plan.local_action_subid == ep->local_subid &&
+              (ep->local_subid == 0u || plan.local_target_policy == ep->local_policy) &&
+              plan.apply_chaos_second_target == ep->chaos_second_target &&
+              plan.show_hud_banner,
+              "v1.2 host execution plan matches spec");
+
+        CHECK(s2cp_event_plan_execution(&evt, true, false, &plan), "v1.2 client plan succeeds");
+        CHECK(plan.primary_action_subid == ep->client_primary_subid &&
+              plan.primary_target_policy == ep->primary_policy &&
+              plan.local_action_subid == ep->local_subid &&
+              (ep->local_subid == 0u || plan.local_target_policy == ep->local_policy) &&
+              !plan.apply_chaos_second_target &&
+              plan.show_hud_banner,
+              "v1.2 remote client execution plan prevents world double-spawns");
+    }
+
+    /* HOST_RANDOM_LIVING: order-independent sorted SplitMix64 target choice + wire roundtrip */
+    uint32_t seen_targets_mask = 0u;
+    for (uint32_t seed = 100u; seed < 124u; ++seed) {
+        s2cp_event_director_t d_a, d_b, d_cli;
+        s2cp_event_director_init(&d_a, seed, true);
+        s2cp_event_director_init(&d_b, seed, true);
+        s2cp_event_director_init(&d_cli, seed, true);
+
+        s2cp_game_snapshot_t sa = make_neutral_snap(3000u);
+        sa.player_count = 3u;
+        sa.any_player_downed = false;
+        sa.living_player_count = 3u;
+        sa.living_player_entity_ids[0] = 300u;
+        sa.living_player_entity_ids[1] = 100u;
+        sa.living_player_entity_ids[2] = 200u;
+
+        s2cp_game_snapshot_t sb = sa;
+        sb.living_player_entity_ids[0] = 200u;
+        sb.living_player_entity_ids[1] = 300u;
+        sb.living_player_entity_ids[2] = 100u;
+
+        /* Step to t=51s (PRIORITY_TARGET prio 6 wins over timed/50s prio 5 events) */
+        s2cp_triggered_event_t ea, eb;
+        bool fa = s2cp_event_director_step(&d_a, 51.0f, &sa, &ea);
+        bool fb = s2cp_event_director_step(&d_b, 51.0f, &sb, &eb);
+        CHECK(fa && fb, "HOST_RANDOM_LIVING triggers at t=51s");
+        CHECK(ea.event_id == (s2cp_event_id_t)13 && eb.event_id == (s2cp_event_id_t)13,
+              "EVT_PRIORITY_TARGET selected at t=51s in 3p co-op");
+        CHECK(ea.target_entity_id == eb.target_entity_id,
+              "HOST_RANDOM_LIVING target is identical regardless of input player order");
+        CHECK(ea.target_entity_id == 100u || ea.target_entity_id == 200u || ea.target_entity_id == 300u,
+              "HOST_RANDOM_LIVING target is one of the living players");
+        if (ea.target_entity_id == 100u) seen_targets_mask |= 1u;
+        if (ea.target_entity_id == 200u) seen_targets_mask |= 2u;
+        if (ea.target_entity_id == 300u) seen_targets_mask |= 4u;
+
+        /* Wire roundtrip: client strictly receives host-chosen target_entity_id */
+        verify_wire_roundtrip_for_event(&ea, &d_cli);
+    }
+    CHECK(seen_targets_mask == 7u, "HOST_RANDOM_LIVING distributes across all 3 living players");
+
+    /* PRIORITY_TARGET (13) and CROSSFIRE_PROTOCOL (30) must NOT trigger when any_player_downed == true */
+    {
+        s2cp_event_director_t d_down;
+        s2cp_event_director_init(&d_down, 777u, true);
+        s2cp_game_snapshot_t sd = make_neutral_snap(3100u);
+        sd.player_count = 2u;
+        sd.any_player_downed = true;
+        sd.living_player_count = 1u;
+        sd.living_player_entity_ids[0] = 100u;
+        for (int step = 0; step < 80; ++step) {
+            s2cp_triggered_event_t ed;
+            if (s2cp_event_director_step(&d_down, 1.0f, &sd, &ed)) {
+                CHECK(ed.event_id != (s2cp_event_id_t)13 && ed.event_id != (s2cp_event_id_t)30,
+                      "EVT_PRIORITY_TARGET and EVT_CROSSFIRE_PROTOCOL blocked when any_player_downed is true");
+            }
+        }
+    }
+
+    /* Full 30-event anti-spam rotation long run across 6 seeds x 4 regimes */
+    static const uint32_t kSeeds[6] = {
+        58939u, 54283u, 92066u, 0xA11CE001u, 0xBEEF4202u, 0x77700103u
+    };
+    struct regime30 {
+        const char *label;
+        uint16_t    player_count;
+        bool        chaos;
+        float       scale;
+        float       min_global_cd;
+    };
+    static const struct regime30 kRegimes[4] = {
+        { "v12-solo-normal", 1u, false, 1.0f, 14.0f },
+        { "v12-solo-chaos",  1u, true,  2.0f, 10.0f },
+        { "v12-coop-normal", 2u, false, 1.0f, 14.0f },
+        { "v12-coop-chaos",  2u, true,  2.0f, 10.0f }
+    };
+
+    bool seen_solo[S2CP_EVENT_CAPACITY];
+    bool seen_coop[S2CP_EVENT_CAPACITY];
+    memset(seen_solo, 0, sizeof(seen_solo));
+    memset(seen_coop, 0, sizeof(seen_coop));
+
+    for (size_t s = 0u; s < 6u; ++s) {
+        for (size_t r = 0u; r < 4u; ++r) {
+            const struct regime30 *reg = &kRegimes[r];
+            s2cp_event_director_t dir;
+            s2cp_event_director_init(&dir, kSeeds[s], true);
+
+            s2cp_event_id_t history[64];
+            uint32_t counts[S2CP_EVENT_CAPACITY];
+            memset(counts, 0, sizeof(counts));
+
+            uint32_t total_fired = 0u;
+            float sim_t = 0.0f;
+            float last_fire_t = -1000.0f;
+            const float dt = 0.5f;
+
+            for (uint32_t step = 0u; step < 9000u && total_fired < 60u; ++step) {
+                sim_t += dt;
+                s2cp_game_snapshot_t snap = make_neutral_snap(8000u + step);
+                snap.player_count = reg->player_count;
+                snap.chaos_protocol_active = reg->chaos;
+                snap.event_cadence_scale = reg->scale;
+                snap.kill_count_total = step / 4u;
+                snap.terror_level = step / 150u;
+                snap.kills_in_last_10s = ((step % 40u) < 12u) ? 5u : (((step % 28u) < 10u) ? 3u : 1u);
+                snap.any_player_overheating = ((step % 70u) >= 10u && (step % 70u) <= 13u);
+                snap.overheat_target_entity_id = snap.any_player_overheating ? 77u : 0u;
+                snap.min_player_health_pct = ((step % 220u) >= 150u && (step % 220u) <= 156u) ? 0.20f : 0.85f;
+                snap.boss_just_killed = (step == 600u || step == 1400u || step == 2200u);
+                snap.coop_min_ally_distance_m = (reg->player_count >= 2u && (step % 90u) < 16u) ? 5.0f : 22.0f;
+                snap.living_player_count = (uint8_t)reg->player_count;
+                snap.living_player_entity_ids[0] = 42u;
+                snap.living_player_entity_ids[1] = 84u;
+
+                s2cp_triggered_event_t ev;
+                if (s2cp_event_director_step(&dir, dt, &snap, &ev)) {
+                    if (total_fired > 0u) {
+                        float gap = sim_t - last_fire_t;
+                        if (gap + 1e-3f < reg->min_global_cd) {
+                            fprintf(stderr, "[FAIL] v1.2 seed=%u %s gap=%.2f < %.2f\n",
+                                    kSeeds[s], reg->label, (double)gap, (double)reg->min_global_cd);
+                            g_failures++;
+                        }
+                        if (ev.event_id == history[total_fired - 1u]) {
+                            fprintf(stderr, "[FAIL] v1.2 seed=%u %s back-to-back repeat evt=%d\n",
+                                    kSeeds[s], reg->label, (int)ev.event_id);
+                            g_failures++;
+                        }
+                    }
+                    if (total_fired >= 3u) {
+                        if (ev.event_id == history[total_fired - 2u] &&
+                            history[total_fired - 1u] == history[total_fired - 3u]) {
+                            fprintf(stderr, "[FAIL] v1.2 seed=%u %s A-B-A-B ping-pong (%d <-> %d)\n",
+                                    kSeeds[s], reg->label,
+                                    (int)history[total_fired - 1u], (int)ev.event_id);
+                            g_failures++;
+                        }
+                    }
+                    last_fire_t = sim_t;
+                    history[total_fired++] = ev.event_id;
+                    counts[(uint32_t)ev.event_id]++;
+                    if (reg->player_count == 1u) {
+                        seen_solo[(uint32_t)ev.event_id] = true;
+                    } else {
+                        seen_coop[(uint32_t)ev.event_id] = true;
+                    }
+                }
+            }
+
+            CHECK(total_fired >= 50u && total_fired < 64u,
+                  "30-event simulation produced >= 50 and < 64 events");
+            uint32_t max_cnt = 0u;
+            for (uint32_t id = 1u; id <= 30u; ++id) {
+                if (counts[id] > max_cnt) {
+                    max_cnt = counts[id];
+                }
+            }
+            if (max_cnt * 100u > total_fired * 30u) {
+                fprintf(stderr, "[FAIL] v1.2 seed=%u %s max event share %u/%u (>30%%)\n",
+                        kSeeds[s], reg->label, max_cnt, total_fired);
+                g_failures++;
+            }
+        }
+    }
+
+    for (uint32_t id = 1u; id <= 30u; ++id) {
+        if (id == 5u || id == 13u || id == 30u) {
+            CHECK(!seen_solo[id], "solo never triggers co-op-only events (5, 13, 30)");
+            CHECK(seen_coop[id], "co-op triggers co-op-only events (5, 13, 30)");
+        } else {
+            CHECK(seen_solo[id], "solo 30-event long-run covers all 27 solo-eligible events");
+            CHECK(seen_coop[id], "co-op 30-event long-run covers all 30 events");
+        }
+    }
+
+    s2cp_event_registry_reset_builtin();
+}
+
 int main(void) {
     test_splitmix64_reference_vectors();
     test_event_metadata_table();
@@ -959,6 +1471,8 @@ int main(void) {
     test_antispam_rotation_long_run();
     test_sparse_zero_kill_solo_stress();
     test_apply_remote_validation_and_state();
+    test_floor_cleared_and_suspend_triggers();
+    test_json_registry_30_events_and_fallback();
 
     if (g_failures == 0) {
         printf("[PASS] test_event_director: all assertions passed.\n");
