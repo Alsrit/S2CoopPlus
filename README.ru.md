@@ -1,6 +1,6 @@
 # S2CoopPlus — Исправление сетевого кода, кроссплей и события сектора для Synthetik 2
 
-[![CI](https://github.com/Alsrit/S2CoopPlus/actions/workflows/ci.yml/badge.svg)](https://github.com/Alsrit/S2CoopPlus/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/Alsrit/S2CoopPlus/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Alsrit/S2CoopPlus/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 [English](README.md) | **Русский**
 
