@@ -4,7 +4,7 @@
 
 [English](README.md) | **Русский**
 
-Модификация **S2CoopPlus v1.4.0** для **Synthetik 2** (Steam, кроссплей Linux Proton <-> Windows Steam), исправляющая сетевые вылеты и рассинхроны без модификации `Synthetik2.exe` / `GameAssembly.dll` на диске, добавляющая поддержку переподключения после дисконнекта, **25 модификаторов сложности** (до **6 слотов** в лобби вместо 3), **30 событий сектора** на data-driven локальной логике и интеграцию во внутриигровую энциклопедию «БАЗА ДАННЫХ» (Compendium).
+Модификация **S2CoopPlus v1.4.1** для **Synthetik 2** (Steam, кроссплей Linux Proton <-> Windows Steam), исправляющая сетевые вылеты и рассинхроны без модификации `Synthetik2.exe` / `GameAssembly.dll` на диске, добавляющая поддержку переподключения после дисконнекта, **25 модификаторов сложности** (до **6 слотов** в лобби вместо 3), **30 событий сектора** на data-driven локальной логике и интеграцию во внутриигровую энциклопедию «БАЗА ДАННЫХ» (Compendium).
 
 ## Возможности
 - **Чистый рантайм-загрузчик (`version.dll` -> `S2CoopPlus.dll`)**:
@@ -37,11 +37,11 @@
 ---
 
 ## Установка на Windows (Steam)
-Скачайте архив `S2CoopPlus-Win64.zip` на странице [Releases](https://github.com/Alsrit/S2CoopPlus/releases) (или соберите его из исходников командой `bash scripts/build.sh`), распакуйте и запустите установщик (подробная инструкция — в `INSTALL_WINDOWS.txt`):
+Скачайте архив `S2CoopPlus-Win64.zip` на странице [Releases](https://github.com/Alsrit/S2CoopPlus/releases) (или соберите его из исходников командой `bash scripts/build.sh`), распакуйте и запустите двойным кликом **`install_windows.bat`** (если Synthetik 2 стоит в нестандартной папке, установщик сам попросит вставить путь или выбрать папку), либо через PowerShell (подробная инструкция — в `INSTALL_WINDOWS.txt`):
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install_windows.ps1
 ```
-Откат (удаление) на Windows:
+Откат (удаление) на Windows — двойной клик по **`uninstall_windows.bat`** или:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\uninstall_windows.ps1
 ```

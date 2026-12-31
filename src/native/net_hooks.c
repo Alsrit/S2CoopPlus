@@ -88,7 +88,8 @@ typedef struct s2cp_conn_timing {
 static s2cp_conn_timing_t g_conn_timing[S2CP_CONN_TIMING_CAP];
 
 /* Reliable resend native timing table (256 slots) */
-#define S2CP_REL_TIMING_CAP 256u
+#define S2CP_REL_TIMING_CAP 1024u
+#define S2CP_REL_BATCH_CAP  256u
 typedef struct s2cp_rel_timing {
     uintptr_t msg_ptr;
     uint32_t  seq;
@@ -1060,6 +1061,71 @@ static void clear_all_replay_backoffs_locked(void) {
     }
 }
 
+static bool dict_param0_is_int32(const MethodInfo *mi) {
+    if (!mi || !g_il2cpp.method_get_param || !g_il2cpp.type_get_name) {
+        return false;
+    }
+    const Il2CppType *pt = g_il2cpp.method_get_param(mi, 0u);
+    if (!pt) return false;
+    char *tname = g_il2cpp.type_get_name(pt);
+    if (!tname) return false;
+    bool is_i32 = (strcmp(tname, "System.Int32") == 0);
+    if (g_il2cpp.free) g_il2cpp.free(tname);
+    return is_i32;
+}
+
+/* Safe scan of Dictionary<TRefKey, int>._entries (x64 Entry layout: +0 hashCode, +4 next, +8 key*, +16 int value). */
+static bool dict_find_by_int_value_scan(Il2CppObject *dict,
+                                        int32_t target_val,
+                                        Il2CppObject **out_key_obj) {
+    if (out_key_obj) *out_key_obj = NULL;
+    if (!dict || !s2cp_is_readable_ptr(dict, 32u)) return false;
+    ensure_dict_offsets(dict);
+    if (g_off_dict_entries < 0 || g_off_dict_count < 0) return false;
+
+    Il2CppArray *entries_arr = (Il2CppArray *)read_obj_field(dict, g_off_dict_entries);
+    int32_t dict_count = 0;
+    if (!entries_arr || !read_i32_field(dict, g_off_dict_count, &dict_count) || dict_count <= 0) {
+        return false;
+    }
+    uint32_t arr_len = 0u;
+    uint8_t *raw = s2cp_il2cpp_get_array_data(entries_arr, &arr_len);
+    if (!raw || arr_len == 0u || !g_il2cpp.array_get_byte_length) return false;
+    uint32_t byte_len = g_il2cpp.array_get_byte_length(entries_arr);
+    uint32_t stride = byte_len / arr_len;
+    if (stride < 20u || stride > 64u) return false;
+
+    size_t limit = (size_t)dict_count;
+    if (limit > (size_t)arr_len) limit = (size_t)arr_len;
+    volatile bool found = false;
+    Il2CppObject *found_key = NULL;
+
+    s2cp_veh_guard_t guard;
+    if (S2CP_VEH_TRY(&guard)) {
+        for (size_t i = 0u; i < limit; ++i) {
+            const uint8_t *ent = raw + i * stride;
+            int32_t hash_code = *(const int32_t *)(ent + 0);
+            if (hash_code < 0) continue;
+            int32_t val = *(const int32_t *)(ent + 16);
+            if (val == target_val) {
+                Il2CppObject *kobj = *(Il2CppObject * const *)(ent + 8);
+                if (kobj && s2cp_is_readable_ptr(kobj, 16u)) {
+                    found_key = kobj;
+                }
+                found = true;
+                break;
+            }
+        }
+        S2CP_VEH_END(&guard);
+    } else {
+        S2CP_VEH_END(&guard);
+        found = false;
+        found_key = NULL;
+    }
+    if (out_key_obj) *out_key_obj = found_key;
+    return found;
+}
+
 static bool dict_contains_int_key(Il2CppObject *dict, int32_t key) {
     if (!dict || !s2cp_is_readable_ptr(dict, 24u) || !g_il2cpp.object_get_class) {
         return false;
@@ -1068,6 +1134,9 @@ static bool dict_contains_int_key(Il2CppObject *dict, int32_t key) {
     if (!dcls) return false;
     const MethodInfo *mi_ck = s2cp_il2cpp_find_method(dcls, "ContainsKey", 1);
     if (!mi_ck) return false;
+    if (!dict_param0_is_int32(mi_ck)) {
+        return dict_find_by_int_value_scan(dict, key, NULL);
+    }
     void *args[1] = { &key };
     bool ok = false;
     Il2CppObject *res = s2cp_il2cpp_invoke_safe(mi_ck, dict, args, &ok);
@@ -1086,6 +1155,11 @@ static Il2CppObject *dict_get_obj_by_int_key(Il2CppObject *dict, int32_t key) {
     if (!dcls) return NULL;
     const MethodInfo *mi_get = s2cp_il2cpp_find_method(dcls, "get_Item", 1);
     if (!mi_get) return NULL;
+    if (!dict_param0_is_int32(mi_get)) {
+        Il2CppObject *key_obj = NULL;
+        (void)dict_find_by_int_value_scan(dict, key, &key_obj);
+        return key_obj;
+    }
     void *args[1] = { &key };
     bool ok = false;
     Il2CppObject *res = s2cp_il2cpp_invoke_safe(mi_get, dict, args, &ok);
@@ -1560,11 +1634,11 @@ static void adjust_reliable_batch(const s2cp_rel_msg_snapshot_t *batch,
     float adaptive_resend_s = (float)resend_ms / 1000.0f;
     float failure_timeout_s = g_cfg.reliable_failure_timeout_sec;
 
-    float new_first[64];
-    float new_last[64];
-    bool  upd_first[64];
-    bool  upd_last[64];
-    size_t n = (count < 64u) ? count : 64u;
+    float new_first[S2CP_REL_BATCH_CAP];
+    float new_last[S2CP_REL_BATCH_CAP];
+    bool  upd_first[S2CP_REL_BATCH_CAP];
+    bool  upd_last[S2CP_REL_BATCH_CAP];
+    size_t n = (count < S2CP_REL_BATCH_CAP) ? count : S2CP_REL_BATCH_CAP;
 
     for (size_t i = 0u; i < n; ++i) {
         upd_first[i] = false;
@@ -1591,7 +1665,9 @@ static void adjust_reliable_batch(const s2cp_rel_msg_snapshot_t *batch,
             new_last[i] = now_f;
             upd_last[i] = true;
         } else {
-            new_last[i]        = now_f - 1.0f;
+            /* Push LastSendTime far enough behind now_f to guarantee stock ProcessReliableResends
+             * fires immediately regardless of stock resend interval/backoff. */
+            new_last[i]        = now_f - 5.0f;
             upd_last[i]        = true;
             rt->true_last_send = now_f;
         }
@@ -2756,11 +2832,127 @@ static bool send_targeted_campaign_started(Il2CppObject *srv_mgr, Il2CppObject *
     return sent;
 }
 
+/* ---------------- SteamNetworkingSockets SendBufferSize (512KB -> 4MB) & Reliable Window (128 -> 512) ---------------- */
+
+typedef void *(*fn_steam_net_utils_get_t)(void);
+typedef uint8_t (*fn_steam_set_global_i32_t)(void *self, int32_t e_val, int32_t val);
+typedef uint8_t (*fn_steam_set_cfg_val_t)(void *self, int32_t e_val, int32_t e_scope,
+                                          intptr_t scope_obj, int32_t e_type, const void *p_arg);
+
+static volatile LONG g_steam_sendbuf_configured = 0;
+
+static void apply_steam_send_buffer_size_4mb(void) {
+    if (!g_cfg.enable_netcode_fixes) return;
+    HMODULE hsteam = GetModuleHandleW(L"steam_api64.dll");
+    if (!hsteam) return;
+
+    fn_steam_net_utils_get_t fn_get =
+        (fn_steam_net_utils_get_t)(void *)GetProcAddress(hsteam, "SteamAPI_SteamNetworkingUtils_SteamAPI_v004");
+    if (!fn_get) {
+        fn_get = (fn_steam_net_utils_get_t)(void *)GetProcAddress(hsteam, "SteamAPI_SteamNetworkingUtils_v004");
+    }
+    if (!fn_get) {
+        fn_get = (fn_steam_net_utils_get_t)(void *)GetProcAddress(hsteam, "SteamAPI_SteamNetworkingUtils_v003");
+    }
+    if (!fn_get) return;
+
+    fn_steam_set_global_i32_t fn_set_global =
+        (fn_steam_set_global_i32_t)(void *)GetProcAddress(hsteam, "SteamAPI_ISteamNetworkingUtils_SetGlobalConfigValueInt32");
+    fn_steam_set_cfg_val_t fn_set_cfg =
+        (fn_steam_set_cfg_val_t)(void *)GetProcAddress(hsteam, "SteamAPI_ISteamNetworkingUtils_SetConfigValue");
+    if (!fn_set_global && !fn_set_cfg) return;
+
+    const int32_t k_send_buf_enum = 9; /* k_ESteamNetworkingConfig_SendBufferSize */
+    const int32_t k_send_buf_bytes = 4 * 1024 * 1024;
+    volatile uint8_t ok = 0u;
+
+    s2cp_veh_guard_t guard;
+    if (S2CP_VEH_TRY(&guard)) {
+        void *utils = fn_get();
+        if (utils) {
+            if (fn_set_global) {
+                ok = fn_set_global(utils, k_send_buf_enum, k_send_buf_bytes);
+            } else if (fn_set_cfg) {
+                /* k_ESteamNetworkingConfig_Global = 1, k_ESteamNetworkingConfig_Int32 = 1 */
+                ok = fn_set_cfg(utils, k_send_buf_enum, 1, 0, 1, &k_send_buf_bytes);
+            }
+        }
+        S2CP_VEH_END(&guard);
+    } else {
+        S2CP_VEH_END(&guard);
+        ok = 0u;
+    }
+
+    if (ok && InterlockedCompareExchange(&g_steam_sendbuf_configured, 1, 0) == 0) {
+        s2cp_log(1, "SteamNetworkingUtils: raised k_ESteamNetworkingConfig_SendBufferSize -> %d bytes (4 MB)",
+                 (int)k_send_buf_bytes);
+    }
+}
+
+static int widen_reliable_window_in_class(Il2CppClass *cls, const char *cls_label) {
+    if (!cls || !g_il2cpp.class_get_methods || !g_il2cpp.method_get_name) return 0;
+    int patched = 0;
+    void *iter = NULL;
+    const MethodInfo *mi = NULL;
+    while ((mi = g_il2cpp.class_get_methods(cls, &iter)) != NULL) {
+        uint8_t *fn = (uint8_t *)s2cp_il2cpp_get_method_ptr(mi);
+        if (!fn || !s2cp_is_readable_ptr(fn, 16u)) continue;
+        const char *mname = g_il2cpp.method_get_name(mi);
+        if (!mname) continue;
+
+        /* Scan within this method (stop at 0xCC 0xCC padding) for:
+         *   E8 xx xx xx xx          call Dictionary.get_Count
+         *   3D 80 00 00 00          cmp eax, 0x80 (128 MaxPendingReliableMessages)
+         *   0F 8D ... | 7D ...      jge ...
+         */
+        size_t match_off = 0u;
+        volatile bool found = false;
+        s2cp_veh_guard_t guard;
+        if (S2CP_VEH_TRY(&guard)) {
+            for (size_t i = 5u; i + 7u < 0x600u; ++i) {
+                if (i >= 16u && fn[i] == 0xCCu && fn[i + 1u] == 0xCCu) {
+                    break;
+                }
+                if (fn[i - 5u] == 0xE8u &&
+                    fn[i] == 0x3Du && fn[i + 1u] == 0x80u &&
+                    fn[i + 2u] == 0x00u && fn[i + 3u] == 0x00u && fn[i + 4u] == 0x00u &&
+                    ((fn[i + 5u] == 0x0Fu && fn[i + 6u] == 0x8Du) || fn[i + 5u] == 0x7Du)) {
+                    match_off = i;
+                    found = true;
+                    break;
+                }
+            }
+            S2CP_VEH_END(&guard);
+        } else {
+            S2CP_VEH_END(&guard);
+            found = false;
+        }
+
+        if (found) {
+            uint8_t *imm = fn + match_off + 1u;
+            DWORD old_prot = 0;
+            if (VirtualProtect(imm, 4u, PAGE_EXECUTE_READWRITE, &old_prot)) {
+                uint32_t new_limit = 512u; /* 0x00000200 */
+                memcpy(imm, &new_limit, sizeof(new_limit));
+                FlushInstructionCache(GetCurrentProcess(), imm, 4u);
+                DWORD tmp_prot = 0;
+                VirtualProtect(imm, 4u, old_prot, &tmp_prot);
+                ++patched;
+                s2cp_log(1, "Widened reliable pending window 128 -> 512 in %s.%s (RVA=0x%llX)",
+                         cls_label ? cls_label : "?", mname,
+                         (unsigned long long)s2cp_il2cpp_rva(fn + match_off));
+            }
+        }
+    }
+    return patched;
+}
+
 /* ---------------- Hook Detour Implementations ---------------- */
 
 static void hk_steam_ctor(Il2CppObject *self, const MethodInfo *mi) {
     if (orig_steam_ctor) orig_steam_ctor(self, mi);
     g_active_steam_p2p = self;
+    apply_steam_send_buffer_size_4mb();
     EnterCriticalSection(&g_net_cs);
     s2cp_p2p_policy_init(&g_client_policy, &g_cfg, s2cp_now_ms(), g_session_nonce);
     LeaveCriticalSection(&g_net_cs);
@@ -2905,8 +3097,8 @@ static void hk_steam_resends(Il2CppObject *self, const MethodInfo *mi) {
     if (g_cfg.enable_netcode_fixes && self && g_off_steam_pending_rel >= 0) {
         Il2CppObject *dict = read_obj_field(self, g_off_steam_pending_rel);
         if (dict) {
-            s2cp_rel_msg_snapshot_t batch[64];
-            size_t cnt = collect_pending_rel_from_dict(dict, batch, 64u);
+            s2cp_rel_msg_snapshot_t batch[S2CP_REL_BATCH_CAP];
+            size_t cnt = collect_pending_rel_from_dict(dict, batch, S2CP_REL_BATCH_CAP);
             if (cnt > 0u) {
                 adjust_reliable_batch(batch, cnt, get_unscaled_time_safe(), s2cp_now_ms());
             }
@@ -2942,6 +3134,7 @@ static void hk_steam_disc_all(Il2CppObject *self, const MethodInfo *mi) {
 static void hk_srv_ctor(Il2CppObject *self, const MethodInfo *mi) {
     if (orig_srv_ctor) orig_srv_ctor(self, mi);
     g_active_steam_srv_p2p = self;
+    apply_steam_send_buffer_size_4mb();
     EnterCriticalSection(&g_net_cs);
     s2cp_p2p_policy_init(&g_host_policy, &g_cfg, s2cp_now_ms(), g_session_nonce ^ 0x484F5354ULL);
     LeaveCriticalSection(&g_net_cs);
@@ -2977,8 +3170,8 @@ static void hk_srv_resends(Il2CppObject *self, const MethodInfo *mi) {
             for (size_t i = 0u; i < scnt; ++i) {
                 Il2CppObject *pdict = read_obj_field(states[i], g_off_relstate_pending);
                 if (pdict) {
-                    s2cp_rel_msg_snapshot_t batch[64];
-                    size_t cnt = collect_pending_rel_from_dict(pdict, batch, 64u);
+                    s2cp_rel_msg_snapshot_t batch[S2CP_REL_BATCH_CAP];
+                    size_t cnt = collect_pending_rel_from_dict(pdict, batch, S2CP_REL_BATCH_CAP);
                     if (cnt > 0u) {
                         adjust_reliable_batch(batch, cnt, now_f, now_ms);
                     }
@@ -4713,6 +4906,9 @@ bool s2cp_net_hooks_install(void) {
     int installed = 0;
 
     if (g_cfg.enable_netcode_fixes) {
+        (void)widen_reliable_window_in_class(g_cls_steam_p2p, "SteamP2PConnector");
+        (void)widen_reliable_window_in_class(g_cls_steam_srv_p2p, "SteamP2PServerConnector");
+
         installed += install_il2cpp_hook(&g_hk_steam_ctor, "SteamP2PConnector..ctor",
             s2cp_il2cpp_find_method(g_cls_steam_p2p, ".ctor", 0), hk_steam_ctor, (void **)&orig_steam_ctor) ? 1 : 0;
         installed += install_il2cpp_hook(&g_hk_steam_sched_retry, "SteamP2PConnector.ScheduleConnectRetry",

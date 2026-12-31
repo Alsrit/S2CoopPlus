@@ -12,10 +12,102 @@
 param(
     [string]$GameDir = "",
     [string]$AppDataDir = "",
-    [switch]$DryRun
+    [switch]$DryRun,
+    [switch]$NoPause
 )
 
 $ErrorActionPreference = "Stop"
+
+function Wait-IfInteractive {
+    param([switch]$SkipPause)
+    if ($SkipPause -or $DryRun) { return }
+    try {
+        if ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+            Write-Host ""
+            [void](Read-Host "Press Enter to close")
+        }
+    } catch {
+        # Ignore non-interactive hosts
+    }
+}
+
+function Normalize-GameDirInput {
+    param([string]$RawPath)
+    if ([string]::IsNullOrWhiteSpace($RawPath)) { return "" }
+    $p = $RawPath.Trim().Trim('"').Trim("'")
+    if ([string]::IsNullOrWhiteSpace($p)) { return "" }
+    if ($p.EndsWith("Synthetik2.exe", [System.StringComparison]::OrdinalIgnoreCase)) {
+        $p = Split-Path -Parent $p
+    }
+    return $p.TrimEnd("\", "/")
+}
+
+function Show-FolderPicker {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop
+        $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+        $dlg.Description = "Select your SYNTHETIK 2 game folder (contains Synthetik2.exe)"
+        $dlg.ShowNewFolderButton = $false
+        $res = $dlg.ShowDialog()
+        if ($res -eq [System.Windows.Forms.DialogResult]::OK -and -not [string]::IsNullOrWhiteSpace($dlg.SelectedPath)) {
+            return $dlg.SelectedPath
+        }
+    } catch {
+        try {
+            $shell = New-Object -ComObject Shell.Application
+            $folder = $shell.BrowseForFolder(0, "Select your SYNTHETIK 2 game folder (contains Synthetik2.exe)", 0x41)
+            if ($null -ne $folder -and $null -ne $folder.Self -and -not [string]::IsNullOrWhiteSpace($folder.Self.Path)) {
+                return $folder.Self.Path
+            }
+        } catch {
+            # Ignore headless / COM unavailability
+        }
+    }
+    return ""
+}
+
+function Prompt-Synthetik2GameDir {
+    try {
+        if (-not [Environment]::UserInteractive -or [Console]::IsInputRedirected) {
+            return ""
+        }
+    } catch {
+        return ""
+    }
+
+    Write-Host ""
+    Write-Host "[S2CoopPlus] Could not auto-detect the SYNTHETIK 2 folder." -ForegroundColor Yellow
+    Write-Host "[S2CoopPlus] Tip: in Steam, right-click SYNTHETIK 2 -> Manage -> Browse local files, then copy the path."
+
+    while ($true) {
+        Write-Host ""
+        $ans = Read-Host "Paste path to SYNTHETIK 2 (or Synthetik2.exe), press Enter for Folder Picker, or type Q to cancel"
+        if ($null -eq $ans) { return "" }
+        $trimmed = $ans.Trim()
+        if ($trimmed -match '^(?i)q(uit)?$') {
+            return ""
+        }
+
+        $candidate = ""
+        if ([string]::IsNullOrWhiteSpace($trimmed) -or $trimmed -match '^(?i)browse$') {
+            Write-Host "[S2CoopPlus] Opening folder picker..."
+            $candidate = Normalize-GameDirInput (Show-FolderPicker)
+            if ([string]::IsNullOrWhiteSpace($candidate)) {
+                Write-Host "[S2CoopPlus] Folder picker cancelled. You can paste the path or type Q to cancel." -ForegroundColor Yellow
+                continue
+            }
+        } else {
+            $candidate = Normalize-GameDirInput $trimmed
+        }
+
+        if (-not [string]::IsNullOrWhiteSpace($candidate) -and (Test-LiteralExists (Join-Path $candidate "Synthetik2.exe") "Leaf")) {
+            return $candidate
+        }
+
+        Write-Host ("[S2CoopPlus] Synthetik2.exe was not found in: " + $candidate) -ForegroundColor Red
+        Write-Host "[S2CoopPlus] Please select the exact folder containing Synthetik2.exe."
+    }
+}
 
 function Get-PropValue {
     param($Obj, [string]$Name)
@@ -88,6 +180,27 @@ function Find-Synthetik2GameDir {
         $candidates.Add($fallbackSteam)
     }
 
+    try {
+        $drives = [System.IO.DriveInfo]::GetDrives()
+        foreach ($drv in $drives) {
+            if ($drv.DriveType -eq [System.IO.DriveType]::Fixed -and $drv.IsReady) {
+                $root = $drv.Name.TrimEnd("\")
+                foreach ($sub in @(
+                    "Steam\steamapps",
+                    "SteamLibrary\steamapps",
+                    "Games\Steam\steamapps",
+                    "Games\SteamLibrary\steamapps",
+                    "Program Files (x86)\Steam\steamapps",
+                    "Program Files\Steam\steamapps"
+                )) {
+                    $candidates.Add((Join-Path $root $sub))
+                }
+            }
+        }
+    } catch {
+        # Ignore drive enumeration errors
+    }
+
     foreach ($sa in ($candidates | Select-Object -Unique)) {
         try {
             if (-not (Test-LiteralExists $sa "Container")) { continue }
@@ -111,6 +224,23 @@ function Find-Synthetik2GameDir {
         } catch {
             # Ignore inaccessible or unmounted drives
         }
+    }
+
+    try {
+        $drives = [System.IO.DriveInfo]::GetDrives()
+        foreach ($drv in $drives) {
+            if ($drv.DriveType -eq [System.IO.DriveType]::Fixed -and $drv.IsReady) {
+                $root = $drv.Name.TrimEnd("\")
+                foreach ($directSub in @("SYNTHETIK 2", "Games\SYNTHETIK 2")) {
+                    $dir = Join-Path $root $directSub
+                    if (Test-LiteralExists (Join-Path $dir "Synthetik2.exe") "Leaf") {
+                        return $dir
+                    }
+                }
+            }
+        }
+    } catch {
+        # Ignore direct folder scan errors
     }
     return ""
 }
@@ -155,11 +285,12 @@ try {
     if ([string]::IsNullOrWhiteSpace($GameDir)) {
         $GameDir = Find-Synthetik2GameDir
     }
-    if (-not [string]::IsNullOrWhiteSpace($GameDir)) {
-        $GameDir = $GameDir.TrimEnd("\", "/")
+    $GameDir = Normalize-GameDirInput $GameDir
+    if (([string]::IsNullOrWhiteSpace($GameDir) -or -not (Test-LiteralExists (Join-Path $GameDir "Synthetik2.exe") "Leaf")) -and -not $DryRun) {
+        $GameDir = Prompt-Synthetik2GameDir
     }
     if ([string]::IsNullOrWhiteSpace($GameDir) -or -not (Test-LiteralExists (Join-Path $GameDir "Synthetik2.exe") "Leaf")) {
-        throw "Could not auto-detect Synthetik 2 folder. Re-run with: -GameDir `"C:\Path\To\SYNTHETIK 2`""
+        throw "Could not locate Synthetik 2 folder. Re-run with: -GameDir `"C:\Path\To\SYNTHETIK 2`""
     }
 
     if ([string]::IsNullOrWhiteSpace($AppDataDir) -and -not [string]::IsNullOrWhiteSpace($env:SYNTHETIK2_APPDATA_DIR)) {
@@ -275,12 +406,14 @@ try {
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($depotSel, $jsonOut, $utf8NoBom)
 
-    Write-Host "[S2CoopPlus] Installed successfully. Launch Synthetik 2 normally from Steam."
+    Write-Host "[S2CoopPlus] Installed successfully. Launch Synthetik 2 normally from Steam." -ForegroundColor Green
+    Wait-IfInteractive -SkipPause:$NoPause
 } catch {
     Write-Host ""
     Write-Host ("[S2CoopPlus] ERROR: " + $_.Exception.Message) -ForegroundColor Red
     if ($_.ScriptStackTrace) {
         Write-Host $_.ScriptStackTrace -ForegroundColor DarkGray
     }
+    Wait-IfInteractive -SkipPause:$NoPause
     exit 1
 }

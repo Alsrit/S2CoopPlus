@@ -4,7 +4,7 @@
 
 **English** | [Русский](README.ru.md)
 
-**S2CoopPlus v1.4.0** is a runtime and Depot mod for **Synthetik 2** (Steam, Linux Proton <-> Windows Steam crossplay) that fixes co-op disconnects and desyncs without modifying `Synthetik2.exe` or `GameAssembly.dll` on disk, adds post-disconnect rejoin support, **25 difficulty modifiers** (with up to **6 active lobby slots** instead of 3), **30 data-driven local sector events**, and full integration into the in-game **Compendium**.
+**S2CoopPlus v1.4.1** is a runtime and Depot mod for **Synthetik 2** (Steam, Linux Proton <-> Windows Steam crossplay) that fixes co-op disconnects and desyncs without modifying `Synthetik2.exe` or `GameAssembly.dll` on disk, adds post-disconnect rejoin support, **25 difficulty modifiers** (with up to **6 active lobby slots** instead of 3), **30 data-driven local sector events**, and full integration into the in-game **Compendium**.
 
 ## Features
 - **Clean runtime loader (`version.dll` -> `S2CoopPlus.dll`)**:
@@ -37,11 +37,11 @@ Technical deep dive (Russian): [`docs/NETCODE_FIX_EXPLANATION.md`](docs/NETCODE_
 ---
 
 ## Installation on Windows (Steam)
-Download `S2CoopPlus-Win64.zip` from [Releases](https://github.com/Alsrit/S2CoopPlus/releases) (or build it from source with `bash scripts/build.sh`), extract the archive, and run the installer (full guide in `INSTALL_WINDOWS.txt`):
+Download `S2CoopPlus-Win64.zip` from [Releases](https://github.com/Alsrit/S2CoopPlus/releases) (or build it from source with `bash scripts/build.sh`), extract the archive, and double-click **`install_windows.bat`** (if Synthetik 2 is in a custom folder, it will prompt you to paste the path or pick the folder), or run via PowerShell (full guide in `INSTALL_WINDOWS.txt`):
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install_windows.ps1
 ```
-Uninstall on Windows:
+Uninstall on Windows: double-click **`uninstall_windows.bat`** or run:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\uninstall_windows.ps1
 ```

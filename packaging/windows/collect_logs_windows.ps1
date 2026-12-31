@@ -106,6 +106,27 @@ function Find-Synthetik2Install {
         $candidates.Add($fallbackSteam)
     }
 
+    try {
+        $drives = [System.IO.DriveInfo]::GetDrives()
+        foreach ($drv in $drives) {
+            if ($drv.DriveType -eq [System.IO.DriveType]::Fixed -and $drv.IsReady) {
+                $root = $drv.Name.TrimEnd("\")
+                foreach ($sub in @(
+                    "Steam\steamapps",
+                    "SteamLibrary\steamapps",
+                    "Games\Steam\steamapps",
+                    "Games\SteamLibrary\steamapps",
+                    "Program Files (x86)\Steam\steamapps",
+                    "Program Files\Steam\steamapps"
+                )) {
+                    $candidates.Add((Join-Path $root $sub))
+                }
+            }
+        }
+    } catch {
+        # Ignore drive enumeration errors
+    }
+
     foreach ($sa in ($candidates | Select-Object -Unique)) {
         try {
             if (-not (Test-LiteralExists $sa "Container")) { continue }
@@ -129,6 +150,23 @@ function Find-Synthetik2Install {
         } catch {
             # Ignore inaccessible or unmounted drives
         }
+    }
+
+    try {
+        $drives = [System.IO.DriveInfo]::GetDrives()
+        foreach ($drv in $drives) {
+            if ($drv.DriveType -eq [System.IO.DriveType]::Fixed -and $drv.IsReady) {
+                $root = $drv.Name.TrimEnd("\")
+                foreach ($directSub in @("SYNTHETIK 2", "Games\SYNTHETIK 2")) {
+                    $dir = Join-Path $root $directSub
+                    if (Test-LiteralExists (Join-Path $dir "Synthetik2.exe") "Leaf") {
+                        return [pscustomobject]@{ GameDir = $dir; SteamApps = "" }
+                    }
+                }
+            }
+        }
+    } catch {
+        # Ignore direct folder scan errors
     }
     return [pscustomobject]@{ GameDir = ""; SteamApps = "" }
 }
