@@ -132,9 +132,15 @@ static Il2CppClass *g_cls_s2_profile         = NULL;
 static Il2CppClass *g_cls_player_profile     = NULL;
 static Il2CppClass *g_cls_iprofile_mgr       = NULL;
 static Il2CppClass *g_cls_lobby_diff_mgr     = NULL;
+static Il2CppClass *g_cls_depot_selector     = NULL;
+static Il2CppClass *g_cls_depot_data_mgr     = NULL;
+static Il2CppClass *g_cls_depot              = NULL;
+static Il2CppClass *g_cls_depot_selection    = NULL;
+static Il2CppClass *g_cls_s2_lobby_mgr       = NULL;
 
 static FieldInfo   *g_fld_fw_constants       = NULL;
 static FieldInfo   *g_fld_fw_profile_mgr     = NULL;
+static FieldInfo   *g_fld_fw_depot_mgr       = NULL;
 
 static const MethodInfo *g_mi_act_inst         = NULL;
 static const MethodInfo *g_mi_act_add          = NULL;
@@ -171,6 +177,9 @@ static const MethodInfo *g_mi_comp_get_component    = NULL;
 static const MethodInfo *g_mi_hlg_get_spacing       = NULL;
 static const MethodInfo *g_mi_hlg_set_spacing       = NULL;
 static const MethodInfo *g_mi_layout_rebuild        = NULL;
+static const MethodInfo *g_mi_depotsel_add          = NULL;
+static const MethodInfo *g_mi_depotsel_validate     = NULL;
+static const MethodInfo *g_mi_depotsel_save         = NULL;
 
 typedef const Il2CppType *(*fn_il2cpp_class_get_type_t)(Il2CppClass *klass);
 typedef Il2CppObject *(*fn_il2cpp_type_get_object_t)(const Il2CppType *type);
@@ -210,6 +219,13 @@ static int32_t g_off_comp_tab_content_owner = -1;
 static int32_t g_off_comp_ui_entries       = -1;
 static int32_t g_off_s2const_slots         = -1;
 static int32_t g_off_profile_active_mods   = -1;
+static int32_t g_off_list_version          = -1;
+static int32_t g_off_depotsel_list         = -1;
+static int32_t g_off_ddm_loaded            = -1;
+static int32_t g_off_ddm_available         = -1;
+static int32_t g_off_depot_depot_id        = -1;
+static int32_t g_off_depotsel_id           = -1;
+static int32_t g_off_depotsel_selected     = -1;
 
 /* Hooks */
 typedef void (*fn_set_seed_t)(Il2CppObject *self, int32_t seed, const MethodInfo *mi);
@@ -228,6 +244,8 @@ typedef void (*fn_compendium_ui_show_t)(Il2CppObject *self, Il2CppObject *compen
 typedef void (*fn_compendium_entry_show_t)(Il2CppObject *self, Il2CppObject *entry, const MethodInfo *mi);
 typedef double (*fn_compendium_stat_get_val_t)(Il2CppObject *self, const MethodInfo *mi);
 typedef Il2CppObject *(*fn_obj0_t)(Il2CppObject *self, const MethodInfo *mi);
+typedef void (*fn_void1_obj_t)(Il2CppObject *self, Il2CppObject *arg, const MethodInfo *mi);
+typedef Il2CppObject *(*fn_static_obj0_t)(const MethodInfo *mi);
 
 static s2cp_hook_t g_hk_set_seed;
 static s2cp_hook_t g_hk_sim_update;
@@ -251,6 +269,9 @@ static s2cp_hook_t g_hk_s2const_ctor;
 static s2cp_hook_t g_hk_s2profile_init;
 static s2cp_hook_t g_hk_lobby_init_mods;
 static s2cp_hook_t g_hk_lobby_get_swappable;
+static s2cp_hook_t g_hk_depot_update_sel;
+static s2cp_hook_t g_hk_depot_init_save;
+static s2cp_hook_t g_hk_lobby_get_loaded_depots;
 
 static fn_set_seed_t                orig_set_seed             = NULL;
 static fn_sim_update_t              orig_sim_update           = NULL;
@@ -274,6 +295,9 @@ static fn_void0_t                   orig_s2const_ctor         = NULL;
 static fn_void0_t                   orig_s2profile_init       = NULL;
 static fn_void0_t                   orig_lobby_init_mods      = NULL;
 static fn_obj0_t                    orig_lobby_get_swappable  = NULL;
+static fn_void1_obj_t               orig_depot_update_sel     = NULL;
+static fn_void0_t                   orig_depot_init_save      = NULL;
+static fn_static_obj0_t             orig_lobby_get_loaded_depots = NULL;
 
 /* ---------------- Safe Field Readers ---------------- */
 
@@ -311,11 +335,12 @@ static bool read_vec3_at(Il2CppObject *obj, int32_t off, s2cp_vec3_t *out) {
 }
 
 static void ensure_list_offsets(Il2CppObject *list) {
-    if (!list || (g_off_list_items >= 0 && g_off_list_size >= 0)) return;
+    if (!list || (g_off_list_items >= 0 && g_off_list_size >= 0 && g_off_list_version >= 0)) return;
     Il2CppClass *lcls = g_il2cpp.object_get_class ? g_il2cpp.object_get_class(list) : NULL;
     if (lcls) {
-        g_off_list_items = s2cp_il2cpp_get_field_offset(lcls, "_items");
-        g_off_list_size  = s2cp_il2cpp_get_field_offset(lcls, "_size");
+        if (g_off_list_items < 0)   g_off_list_items   = s2cp_il2cpp_get_field_offset(lcls, "_items");
+        if (g_off_list_size < 0)    g_off_list_size    = s2cp_il2cpp_get_field_offset(lcls, "_size");
+        if (g_off_list_version < 0) g_off_list_version = s2cp_il2cpp_get_field_offset(lcls, "_version");
     }
 }
 
@@ -2136,6 +2161,280 @@ static Il2CppObject *hk_lobby_get_swappable(Il2CppObject *self, const MethodInfo
     return orig_lobby_get_swappable ? orig_lobby_get_swappable(self, mi) : NULL;
 }
 
+/* ---------------- R8: Pin S2CoopPlus [777001_1001] Across Multiplayer Lobbies & Self-Heal ---------------- */
+
+static volatile LONG g_in_depot_update_sel = 0;
+static volatile LONG g_in_depot_init_save  = 0;
+
+static bool is_depot_id_bytes_s2cp(const uint8_t *depot_id_bytes) {
+    if (!depot_id_bytes) {
+        return false;
+    }
+    int32_t hdr = (int32_t)g_il2cpp.object_header_size;
+    int32_t cr_rel = (g_off_depotid_creator >= hdr) ? (g_off_depotid_creator - hdr) : 0;
+    int32_t id_rel = (g_off_depotid_id >= hdr) ? (g_off_depotid_id - hdr) : 8;
+    if (!s2cp_is_readable_ptr(depot_id_bytes + cr_rel, sizeof(int64_t)) ||
+        !s2cp_is_readable_ptr(depot_id_bytes + id_rel, sizeof(int32_t))) {
+        return false;
+    }
+    int64_t creator  = *(const int64_t *)(depot_id_bytes + cr_rel);
+    int32_t depot_id = *(const int32_t *)(depot_id_bytes + id_rel);
+    return (creator == 777001LL && depot_id == 1001);
+}
+
+static bool is_depot_obj_s2cp(Il2CppObject *depot_obj) {
+    if (!depot_obj || !s2cp_is_readable_ptr(depot_obj, 48u)) {
+        return false;
+    }
+    int32_t off_did = (g_off_depot_depot_id >= 0) ? g_off_depot_depot_id : 0x20;
+    return is_depot_id_bytes_s2cp((const uint8_t *)depot_obj + off_did);
+}
+
+static Il2CppObject *find_s2cp_depot_in_list(Il2CppObject *depot_list) {
+    if (!depot_list || !s2cp_is_readable_ptr(depot_list, 32u)) {
+        return NULL;
+    }
+    ensure_list_offsets(depot_list);
+    if (g_off_list_items < 0 || g_off_list_size < 0) {
+        return NULL;
+    }
+
+    Il2CppObject *found = NULL;
+    s2cp_veh_guard_t guard;
+    if (S2CP_VEH_TRY(&guard)) {
+        int32_t cnt = read_i32_at(depot_list, g_off_list_size);
+        Il2CppArray *arr = (Il2CppArray *)read_ptr_at(depot_list, g_off_list_items);
+        if (arr && cnt > 0) {
+            uint32_t cap = 0u;
+            Il2CppObject **elems = (Il2CppObject **)s2cp_il2cpp_get_array_data(arr, &cap);
+            uint32_t limit = ((uint32_t)cnt < cap) ? (uint32_t)cnt : cap;
+            for (uint32_t i = 0u; elems && i < limit; ++i) {
+                if (elems[i] && is_depot_obj_s2cp(elems[i])) {
+                    found = elems[i];
+                    break;
+                }
+            }
+        }
+        S2CP_VEH_END(&guard);
+    } else {
+        S2CP_VEH_END(&guard);
+        found = NULL;
+    }
+    return found;
+}
+
+static Il2CppObject *find_s2cp_depot_object(void) {
+    if (!g_il2cpp.ready || !g_il2cpp.field_static_get_value || !g_fld_fw_depot_mgr) {
+        return NULL;
+    }
+
+    Il2CppObject *ddm = NULL;
+    s2cp_veh_guard_t guard;
+    if (S2CP_VEH_TRY(&guard)) {
+        g_il2cpp.field_static_get_value(g_fld_fw_depot_mgr, &ddm);
+        S2CP_VEH_END(&guard);
+    } else {
+        S2CP_VEH_END(&guard);
+        ddm = NULL;
+    }
+
+    if (!ddm || !s2cp_is_readable_ptr(ddm, 40u)) {
+        return NULL;
+    }
+
+    int32_t off_avail  = (g_off_ddm_available >= 0) ? g_off_ddm_available : 0x20;
+    int32_t off_loaded = (g_off_ddm_loaded >= 0) ? g_off_ddm_loaded : 0x18;
+
+    Il2CppObject *avail_list = read_ptr_at(ddm, off_avail);
+    Il2CppObject *found = find_s2cp_depot_in_list(avail_list);
+    if (found) {
+        return found;
+    }
+
+    Il2CppObject *loaded_list = read_ptr_at(ddm, off_loaded);
+    return find_s2cp_depot_in_list(loaded_list);
+}
+
+static void hk_depot_update_selected_list(Il2CppObject *self,
+                                          Il2CppObject *new_selected_depots,
+                                          const MethodInfo *mi) {
+    if (new_selected_depots && s2cp_is_readable_ptr(new_selected_depots, 32u) &&
+        InterlockedCompareExchange(&g_in_depot_update_sel, 1, 0) == 0) {
+        if (!find_s2cp_depot_in_list(new_selected_depots)) {
+            Il2CppObject *s2cp_depot = find_s2cp_depot_object();
+            if (s2cp_depot) {
+                Il2CppClass *lcls = g_il2cpp.object_get_class
+                                        ? g_il2cpp.object_get_class(new_selected_depots)
+                                        : NULL;
+                const MethodInfo *mi_add = lcls ? s2cp_il2cpp_find_method(lcls, "Add", 1) : NULL;
+                if (mi_add) {
+                    void *args[1] = { s2cp_depot };
+                    bool ok = false;
+                    (void)s2cp_il2cpp_invoke_safe(mi_add, new_selected_depots, args, &ok);
+                    if (ok) {
+                        s2cp_log(1, "DepotSelector.UpdateSelectedList: pinned S2CoopPlus [777001_1001] into selection");
+                    }
+                }
+            }
+        }
+        InterlockedExchange(&g_in_depot_update_sel, 0);
+    }
+
+    if (orig_depot_update_sel) {
+        orig_depot_update_sel(self, new_selected_depots, mi);
+    }
+}
+
+static void hk_depot_init_from_save(Il2CppObject *self, const MethodInfo *mi) {
+    if (orig_depot_init_save) {
+        orig_depot_init_save(self, mi);
+    }
+    if (!self || !s2cp_is_readable_ptr(self, 32u) ||
+        InterlockedCompareExchange(&g_in_depot_init_save, 1, 0) != 0) {
+        return;
+    }
+
+    bool already_selected   = false;
+    bool repaired_unselected = false;
+
+    int32_t off_sel_list = (g_off_depotsel_list >= 0) ? g_off_depotsel_list : 0x10;
+    Il2CppObject *sel_list = read_ptr_at(self, off_sel_list);
+    if (sel_list && s2cp_is_readable_ptr(sel_list, 32u)) {
+        ensure_list_offsets(sel_list);
+        if (g_off_list_items >= 0 && g_off_list_size >= 0) {
+            int32_t hdr = (int32_t)g_il2cpp.object_header_size;
+            int32_t id_rel  = (g_off_depotsel_id >= hdr) ? (g_off_depotsel_id - hdr) : 0;
+            int32_t sel_rel = (g_off_depotsel_selected >= hdr) ? (g_off_depotsel_selected - hdr) : 0x18;
+
+            s2cp_veh_guard_t guard;
+            if (S2CP_VEH_TRY(&guard)) {
+                int32_t cnt = read_i32_at(sel_list, g_off_list_size);
+                Il2CppArray *arr = (Il2CppArray *)read_ptr_at(sel_list, g_off_list_items);
+                if (arr && cnt > 0) {
+                    uint32_t cap = 0u;
+                    uint8_t *base = (uint8_t *)s2cp_il2cpp_get_array_data(arr, &cap);
+                    uint32_t byte_len = (g_il2cpp.array_get_byte_length && cap > 0u)
+                                            ? g_il2cpp.array_get_byte_length(arr) : 0u;
+                    uint32_t stride = (cap > 0u && byte_len > 0u && (byte_len % cap) == 0u)
+                                          ? (byte_len / cap) : 32u;
+                    if (base && stride >= 24u && stride <= 128u &&
+                        (uint32_t)sel_rel < stride && (uint32_t)(id_rel + 12) <= stride) {
+                        uint32_t limit = ((uint32_t)cnt < cap) ? (uint32_t)cnt : cap;
+                        for (uint32_t i = 0u; i < limit; ++i) {
+                            uint8_t *elem = base + (size_t)i * stride;
+                            if (is_depot_id_bytes_s2cp(elem + id_rel)) {
+                                if (elem[sel_rel] != 0u) {
+                                    already_selected = true;
+                                } else {
+                                    elem[sel_rel] = 1u;
+                                    repaired_unselected = true;
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+                S2CP_VEH_END(&guard);
+            } else {
+                S2CP_VEH_END(&guard);
+            }
+        }
+    }
+
+    if (repaired_unselected) {
+        bool ok = false;
+        if (g_mi_depotsel_validate) {
+            (void)s2cp_il2cpp_invoke_safe(g_mi_depotsel_validate, self, NULL, &ok);
+        }
+        if (g_mi_depotsel_save) {
+            (void)s2cp_il2cpp_invoke_safe(g_mi_depotsel_save, self, NULL, &ok);
+        }
+        s2cp_log(1, "DepotSelector.InitializeDepotSelectionFromSave: re-enabled S2CoopPlus [777001_1001] in DepotSelection.json");
+    } else if (!already_selected && g_mi_depotsel_add) {
+        Il2CppObject *s2cp_depot = find_s2cp_depot_object();
+        if (s2cp_depot) {
+            uint8_t save_flag = 0u;
+            void *args[2] = { s2cp_depot, &save_flag };
+            bool ok = false;
+            (void)s2cp_il2cpp_invoke_safe(g_mi_depotsel_add, self, args, &ok);
+            if (ok) {
+                if (g_mi_depotsel_validate) {
+                    (void)s2cp_il2cpp_invoke_safe(g_mi_depotsel_validate, self, NULL, &ok);
+                }
+                if (g_mi_depotsel_save) {
+                    (void)s2cp_il2cpp_invoke_safe(g_mi_depotsel_save, self, NULL, &ok);
+                }
+                s2cp_log(1, "DepotSelector.InitializeDepotSelectionFromSave: auto-restored S2CoopPlus [777001_1001] into DepotSelection.json");
+            }
+        }
+    }
+
+    InterlockedExchange(&g_in_depot_init_save, 0);
+}
+
+static Il2CppObject *hk_lobby_get_loaded_depot_ids(const MethodInfo *mi) {
+    Il2CppObject *list = orig_lobby_get_loaded_depots ? orig_lobby_get_loaded_depots(mi) : NULL;
+    if (!list || !s2cp_is_readable_ptr(list, 32u)) {
+        return list;
+    }
+
+    ensure_list_offsets(list);
+    if (g_off_list_items < 0 || g_off_list_size < 0) {
+        return list;
+    }
+
+    int32_t removed = 0;
+    s2cp_veh_guard_t guard;
+    if (S2CP_VEH_TRY(&guard)) {
+        int32_t cnt = read_i32_at(list, g_off_list_size);
+        Il2CppArray *arr = (Il2CppArray *)read_ptr_at(list, g_off_list_items);
+        if (arr && cnt > 0) {
+            uint32_t cap = 0u;
+            uint8_t *base = (uint8_t *)s2cp_il2cpp_get_array_data(arr, &cap);
+            uint32_t byte_len = (g_il2cpp.array_get_byte_length && cap > 0u)
+                                    ? g_il2cpp.array_get_byte_length(arr) : 0u;
+            uint32_t stride = (cap > 0u && byte_len > 0u && (byte_len % cap) == 0u)
+                                  ? (byte_len / cap) : 16u;
+            if (base && stride >= 12u && stride <= 64u) {
+                uint32_t limit = ((uint32_t)cnt < cap) ? (uint32_t)cnt : cap;
+                uint32_t write_idx = 0u;
+                for (uint32_t i = 0u; i < limit; ++i) {
+                    uint8_t *src = base + (size_t)i * stride;
+                    if (is_depot_id_bytes_s2cp(src)) {
+                        ++removed;
+                        continue;
+                    }
+                    if (write_idx != i) {
+                        memmove(base + (size_t)write_idx * stride, src, stride);
+                    }
+                    ++write_idx;
+                }
+                if (removed > 0) {
+                    if (write_idx < limit) {
+                        memset(base + (size_t)write_idx * stride, 0,
+                               (size_t)(limit - write_idx) * stride);
+                    }
+                    *(int32_t *)((uint8_t *)list + g_off_list_size) = (int32_t)write_idx;
+                    int32_t off_ver = (g_off_list_version >= 0) ? g_off_list_version : 0x1C;
+                    if (s2cp_is_readable_ptr((uint8_t *)list + off_ver, sizeof(int32_t))) {
+                        *(int32_t *)((uint8_t *)list + off_ver) += 1;
+                    }
+                }
+            }
+        }
+        S2CP_VEH_END(&guard);
+    } else {
+        S2CP_VEH_END(&guard);
+        removed = 0;
+    }
+
+    if (removed > 0) {
+        s2cp_log(1, "S2LobbyManager.GetCurrentlyLoadedDepotIDs: filtered S2CoopPlus [777001_1001] from join-prompt mismatch check (removed=%d)",
+                 (int)removed);
+    }
+    return list;
+}
+
 static void hk_entmgr_start(Il2CppObject *self, const MethodInfo *mi) {
     g_entity_mgr = self;
     if (orig_entmgr_start) orig_entmgr_start(self, mi);
@@ -2405,10 +2704,19 @@ bool s2cp_gameplay_hooks_install(void) {
     g_cls_player_profile     = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Meta.PlayerProfileRelated", "PlayerProfile");
     g_cls_iprofile_mgr       = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Meta.PlayerProfileRelated", "IPlayerProfileManager");
     g_cls_lobby_diff_mgr     = s2cp_il2cpp_find_class("Synthetik2.dll", "Synthetik2.Custom_Framework.Meta.Lobby", "S2LobbyDifficultyModifierManager");
+    g_cls_depot_selector     = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.AssetManagement.Depots", "DepotSelector");
+    g_cls_depot_data_mgr     = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.AssetManagement", "DepotDataManager");
+    g_cls_depot              = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.AssetManagement", "Depot");
+    g_cls_depot_selection    = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.AssetManagement.Depots", "DepotSelection");
+    g_cls_s2_lobby_mgr       = s2cp_il2cpp_find_class("Synthetik2.dll", "Synthetik2", "S2LobbyManager");
 
     if (g_cls_fw_env && g_il2cpp.class_get_field_from_name) {
         g_fld_fw_constants   = g_il2cpp.class_get_field_from_name(g_cls_fw_env, "Constants");
         g_fld_fw_profile_mgr = g_il2cpp.class_get_field_from_name(g_cls_fw_env, "PlayerProfileManager");
+        g_fld_fw_depot_mgr   = g_il2cpp.class_get_field_from_name(g_cls_fw_env, "DepotDataManager");
+        if (!g_fld_fw_depot_mgr) {
+            g_fld_fw_depot_mgr = g_il2cpp.class_get_field_from_name(g_cls_fw_env, "<DepotDataManager>k__BackingField");
+        }
     }
 
     g_mi_act_inst         = s2cp_il2cpp_find_method(g_cls_action_mgr, "get_Instance", 0);
@@ -2446,6 +2754,9 @@ bool s2cp_gameplay_hooks_install(void) {
     g_mi_hlg_get_spacing      = find_method_hierarchy(g_cls_hlg, "get_spacing", 0);
     g_mi_hlg_set_spacing      = find_method_hierarchy(g_cls_hlg, "set_spacing", 1);
     g_mi_layout_rebuild       = s2cp_il2cpp_find_method(g_cls_layout_rebuilder, "ForceRebuildLayoutImmediate", 1);
+    g_mi_depotsel_add         = s2cp_il2cpp_find_method(g_cls_depot_selector, "AddDepotToSelection", 2);
+    g_mi_depotsel_validate    = s2cp_il2cpp_find_method(g_cls_depot_selector, "ValidateSelection", 0);
+    g_mi_depotsel_save        = s2cp_il2cpp_find_method(g_cls_depot_selector, "SaveCurrentDepotSelection", 0);
     if (g_il2cpp.game_assembly) {
         g_fn_class_get_type  = (fn_il2cpp_class_get_type_t)(void *)GetProcAddress(g_il2cpp.game_assembly, "il2cpp_class_get_type");
         g_fn_type_get_object = (fn_il2cpp_type_get_object_t)(void *)GetProcAddress(g_il2cpp.game_assembly, "il2cpp_type_get_object");
@@ -2509,6 +2820,21 @@ bool s2cp_gameplay_hooks_install(void) {
     g_off_comp_ui_entries       = s2cp_il2cpp_get_field_offset(g_cls_comp_ui, "_entries");
     g_off_s2const_slots         = s2cp_il2cpp_get_field_offset(g_cls_s2_constants, "DifficultyModifiersSwitchableSlots");
     g_off_profile_active_mods = s2cp_il2cpp_get_field_offset(g_cls_player_profile, "ActiveDifficultyModifiers");
+    g_off_depotsel_list       = s2cp_il2cpp_get_field_offset(g_cls_depot_selector, "_depotSelection");
+    g_off_ddm_loaded          = s2cp_il2cpp_get_field_offset(g_cls_depot_data_mgr, "<LoadedDepots>k__BackingField");
+    g_off_ddm_available       = s2cp_il2cpp_get_field_offset(g_cls_depot_data_mgr, "<AvailableDepots>k__BackingField");
+    g_off_depot_depot_id      = s2cp_il2cpp_get_field_offset(g_cls_depot, "DepotID");
+    if (g_off_depot_depot_id < 0) {
+        g_off_depot_depot_id = s2cp_il2cpp_get_field_offset(g_cls_depot, "<DepotID>k__BackingField");
+    }
+    g_off_depotsel_id         = s2cp_il2cpp_get_field_offset(g_cls_depot_selection, "ID");
+    if (g_off_depotsel_id < 0) {
+        g_off_depotsel_id = s2cp_il2cpp_get_field_offset(g_cls_depot_selection, "<ID>k__BackingField");
+    }
+    g_off_depotsel_selected   = s2cp_il2cpp_get_field_offset(g_cls_depot_selection, "Selected");
+    if (g_off_depotsel_selected < 0) {
+        g_off_depotsel_selected = s2cp_il2cpp_get_field_offset(g_cls_depot_selection, "<Selected>k__BackingField");
+    }
 
     int installed = 0;
     installed += install_gp_hook(&g_hk_set_seed, "RandomizationManager.SetSeedForLevel",
@@ -2618,6 +2944,27 @@ bool s2cp_gameplay_hooks_install(void) {
         if (mi_l_get) {
             installed += install_gp_hook(&g_hk_lobby_get_swappable, "S2LobbyDiffModMgr.GetSwappableDiffModifiers",
                 mi_l_get, hk_lobby_get_swappable, (void **)&orig_lobby_get_swappable) ? 1 : 0;
+        }
+    }
+
+    if (g_cls_depot_selector) {
+        const MethodInfo *mi_ds_upd = s2cp_il2cpp_find_method(g_cls_depot_selector, "UpdateSelectedList", 1);
+        if (mi_ds_upd) {
+            installed += install_gp_hook(&g_hk_depot_update_sel, "DepotSelector.UpdateSelectedList",
+                mi_ds_upd, hk_depot_update_selected_list, (void **)&orig_depot_update_sel) ? 1 : 0;
+        }
+        const MethodInfo *mi_ds_init = s2cp_il2cpp_find_method(g_cls_depot_selector, "InitializeDepotSelectionFromSave", 0);
+        if (mi_ds_init) {
+            installed += install_gp_hook(&g_hk_depot_init_save, "DepotSelector.InitializeDepotSelectionFromSave",
+                mi_ds_init, hk_depot_init_from_save, (void **)&orig_depot_init_save) ? 1 : 0;
+        }
+    }
+
+    if (g_cls_s2_lobby_mgr) {
+        const MethodInfo *mi_get_depots = s2cp_il2cpp_find_method(g_cls_s2_lobby_mgr, "GetCurrentlyLoadedDepotIDs", 0);
+        if (mi_get_depots) {
+            installed += install_gp_hook(&g_hk_lobby_get_loaded_depots, "S2LobbyManager.GetCurrentlyLoadedDepotIDs",
+                mi_get_depots, hk_lobby_get_loaded_depot_ids, (void **)&orig_lobby_get_loaded_depots) ? 1 : 0;
         }
     }
 
