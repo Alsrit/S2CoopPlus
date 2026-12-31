@@ -29,6 +29,8 @@ static void test_config_ini(void) {
     CHECK(cfg.keepalive_transient_threshold == 3u, "default KeepaliveTransientThreshold");
     CHECK(cfg.lock_minimap_north == true, "default LockMinimapNorth");
     CHECK(cfg.enable_event_director == true, "default EnableEventDirector");
+    CHECK(fabsf(cfg.event_interval_sec - 120.0f) < 1e-5f, "default EventIntervalSeconds");
+    CHECK(fabsf(cfg.chaos_event_interval_sec - 60.0f) < 1e-5f, "default ChaosEventIntervalSeconds");
     CHECK(cfg.unlock_all_modifiers_in_lobby == true, "default UnlockAllModifiersInLobby");
     CHECK(fabsf(cfg.chaos_scale - 1.0f) < 1e-5f, "default ChaosScale");
     CHECK(cfg.log_level == 1, "default LogLevel");
@@ -58,6 +60,8 @@ static void test_config_ini(void) {
         "LoadingScreenSafetyTimeoutSeconds = 40.0\r\n"
         "[Gameplay]\r\n"
         "EnableEventDirector = 0\r\n"
+        "EventIntervalSeconds = 90.0\r\n"
+        "ChaosEventIntervalSeconds = 45.0\r\n"
         "UnlockAllModifiersInLobby = off\r\n"
         "ChaosScale = 2.0\r\n"
         "LogLevel = 2\r\n";
@@ -69,6 +73,8 @@ static void test_config_ini(void) {
     CHECK(cfg.keepalive_transient_threshold == 4u, "parsed KeepaliveTransientThreshold");
     CHECK(cfg.lock_minimap_north == true, "parsed LockMinimapNorth");
     CHECK(cfg.enable_event_director == false, "parsed EnableEventDirector=0");
+    CHECK(fabsf(cfg.event_interval_sec - 90.0f) < 1e-5f, "parsed EventIntervalSeconds");
+    CHECK(fabsf(cfg.chaos_event_interval_sec - 45.0f) < 1e-5f, "parsed ChaosEventIntervalSeconds");
     CHECK(cfg.unlock_all_modifiers_in_lobby == false, "parsed UnlockAllModifiersInLobby");
     CHECK(fabsf(cfg.chaos_scale - 2.0f) < 1e-5f, "parsed ChaosScale");
     CHECK(cfg.log_level == 2, "parsed LogLevel");
@@ -82,6 +88,8 @@ static void test_config_ini(void) {
 
     const char *bad_ini =
         "NoMessageTimeoutSeconds = not_a_number\n"
+        "EventIntervalSeconds = 2.0\n"
+        "ChaosEventIntervalSeconds = 1.0\n"
         "ChaosScale = 999.0\n"
         "MaxConnectRetries = 0\n"
         "ReliableResendMinMs = 50\n"
@@ -93,6 +101,8 @@ static void test_config_ini(void) {
         "LoadingScreenSafetyTimeoutSeconds = 1.0\n";
     CHECK(s2cp_config_parse_string(&cfg, bad_ini, strlen(bad_ini)), "parse low-clamped INI safely");
     CHECK(fabsf(cfg.no_message_timeout_sec - 15.0f) < 1e-5f, "invalid float keeps safe default");
+    CHECK(fabsf(cfg.event_interval_sec - 10.0f) < 1e-5f, "EventIntervalSeconds clamped >= 10.0");
+    CHECK(fabsf(cfg.chaos_event_interval_sec - 5.0f) < 1e-5f, "ChaosEventIntervalSeconds clamped >= 5.0");
     CHECK(fabsf(cfg.chaos_scale - 4.0f) < 1e-5f, "chaos_scale clamped to 4.0");
     CHECK(cfg.max_connect_retries == 1u, "max_connect_retries clamped to >= 1");
     CHECK(cfg.reliable_resend_min_ms == 200u, "ReliableResendMinMs clamped >= 200");
@@ -103,7 +113,19 @@ static void test_config_ini(void) {
     CHECK(fabsf(cfg.auto_reconnect_delay_sec - 0.5f) < 1e-5f, "AutoReconnectDelaySeconds clamped >= 0.5");
     CHECK(fabsf(cfg.loading_screen_safety_timeout_sec - 5.0f) < 1e-5f, "LoadingScreenSafetyTimeoutSeconds clamped >= 5");
 
+    const char *invalid_interval_ini =
+        "EventIntervalSeconds = nan_value\n"
+        "ChaosEventIntervalSeconds = inf_value\n";
+    CHECK(s2cp_config_parse_string(&cfg, invalid_interval_ini, strlen(invalid_interval_ini)),
+          "parse invalid interval INI safely");
+    CHECK(fabsf(cfg.event_interval_sec - 120.0f) < 1e-5f,
+          "invalid EventIntervalSeconds falls back to 120.0");
+    CHECK(fabsf(cfg.chaos_event_interval_sec - 60.0f) < 1e-5f,
+          "invalid ChaosEventIntervalSeconds falls back to 60.0");
+
     const char *high_ini =
+        "EventIntervalSeconds = 9999.0\n"
+        "ChaosEventIntervalSeconds = 9999.0\n"
         "ReliableResendMinMs = 99999\n"
         "ReliableFailureTimeoutSeconds = 999.0\n"
         "DeferTimeoutMs = 999999\n"
@@ -112,6 +134,8 @@ static void test_config_ini(void) {
         "AutoReconnectDelaySeconds = 99.0\n"
         "LoadingScreenSafetyTimeoutSeconds = 999.0\n";
     CHECK(s2cp_config_parse_string(&cfg, high_ini, strlen(high_ini)), "parse high-clamped INI safely");
+    CHECK(fabsf(cfg.event_interval_sec - 600.0f) < 1e-5f, "EventIntervalSeconds clamped <= 600.0");
+    CHECK(fabsf(cfg.chaos_event_interval_sec - 600.0f) < 1e-5f, "ChaosEventIntervalSeconds clamped <= 600.0");
     CHECK(cfg.reliable_resend_min_ms == 5000u, "ReliableResendMinMs clamped <= 5000");
     CHECK(fabsf(cfg.reliable_failure_timeout_sec - 180.0f) < 1e-5f, "ReliableFailureTimeoutSeconds clamped <= 180");
     CHECK(cfg.defer_timeout_ms == 60000u, "DeferTimeoutMs clamped <= 60000");
@@ -121,7 +145,10 @@ static void test_config_ini(void) {
     CHECK(fabsf(cfg.loading_screen_safety_timeout_sec - 120.0f) < 1e-5f, "LoadingScreenSafetyTimeoutSeconds clamped <= 120");
 
     CHECK(s2cp_config_load_file(&cfg, "assets/S2CoopPlus.ini"), "load repo assets/S2CoopPlus.ini");
-    CHECK(cfg.enable_event_director == true && cfg.reliable_resend_min_ms == 600u &&
+    CHECK(cfg.enable_event_director == true &&
+          fabsf(cfg.event_interval_sec - 120.0f) < 1e-5f &&
+          fabsf(cfg.chaos_event_interval_sec - 60.0f) < 1e-5f &&
+          cfg.reliable_resend_min_ms == 600u &&
           cfg.defer_timeout_ms == 10000u && cfg.auto_reconnect_attempts == 3u,
           "assets/S2CoopPlus.ini matches v1.3 defaults");
 }

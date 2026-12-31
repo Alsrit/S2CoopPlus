@@ -115,9 +115,16 @@ static Il2CppClass *g_cls_campaign        = NULL;
 static Il2CppClass *g_cls_diff_mod_cfg    = NULL;
 static Il2CppClass *g_cls_s2_team_mgr        = NULL;
 static Il2CppClass *g_cls_compendium_col     = NULL;
+static Il2CppClass *g_cls_comp_options_tab   = NULL;
+static Il2CppClass *g_cls_comp_ui            = NULL;
+static Il2CppClass *g_cls_compendium         = NULL;
 static Il2CppClass *g_cls_comp_entry_ui_base = NULL;
 static Il2CppClass *g_cls_comp_stat_occ      = NULL;
 static Il2CppClass *g_cls_comp_entry_base    = NULL;
+static Il2CppClass *g_cls_rect_transform     = NULL;
+static Il2CppClass *g_cls_component          = NULL;
+static Il2CppClass *g_cls_hlg                = NULL;
+static Il2CppClass *g_cls_layout_rebuilder   = NULL;
 static Il2CppClass *g_cls_s2_constants       = NULL;
 static Il2CppClass *g_cls_fw_env             = NULL;
 static Il2CppClass *g_cls_s2_profile         = NULL;
@@ -154,6 +161,20 @@ static const MethodInfo *g_mi_get_locale_name  = NULL;
 static const MethodInfo *g_mi_app_sys_lang          = NULL;
 static const MethodInfo *g_mi_app_persist_path      = NULL;
 static const MethodInfo *g_mi_iprofile_mgr_get_act  = NULL;
+static const MethodInfo *g_mi_rt_get_apos           = NULL;
+static const MethodInfo *g_mi_rt_set_apos           = NULL;
+static const MethodInfo *g_mi_rt_get_size           = NULL;
+static const MethodInfo *g_mi_rt_set_size           = NULL;
+static const MethodInfo *g_mi_comp_get_transform    = NULL;
+static const MethodInfo *g_mi_comp_get_component    = NULL;
+static const MethodInfo *g_mi_hlg_get_spacing       = NULL;
+static const MethodInfo *g_mi_hlg_set_spacing       = NULL;
+static const MethodInfo *g_mi_layout_rebuild        = NULL;
+
+typedef const Il2CppType *(*fn_il2cpp_class_get_type_t)(Il2CppClass *klass);
+typedef Il2CppObject *(*fn_il2cpp_type_get_object_t)(const Il2CppType *type);
+static fn_il2cpp_class_get_type_t  g_fn_class_get_type  = NULL;
+static fn_il2cpp_type_get_object_t g_fn_type_get_object = NULL;
 
 static int32_t g_off_ent_id             = -1;
 static int32_t g_off_ent_stats          = -1;
@@ -183,6 +204,9 @@ static int32_t g_off_sysmsg_desc           = -1;
 static int32_t g_off_comp_entry_resid      = -1;
 static int32_t g_off_comp_entry_occ        = -1;
 static int32_t g_off_comp_stat_occ_entry   = -1;
+static int32_t g_off_comp_tab_options      = -1;
+static int32_t g_off_comp_tab_content_owner = -1;
+static int32_t g_off_comp_ui_entries       = -1;
 static int32_t g_off_s2const_slots         = -1;
 static int32_t g_off_profile_active_mods   = -1;
 
@@ -198,6 +222,8 @@ typedef void (*fn_loca_update_str_t)(Il2CppObject *self, Il2CppString *value, co
 typedef void (*fn_terror_init_t)(Il2CppObject *self, float amount_needed, float mult_inc, const MethodInfo *mi);
 typedef void (*fn_terror_prog_t)(Il2CppObject *self, float progress, uint8_t network_trigger, const MethodInfo *mi);
 typedef void (*fn_compendium_set_t)(Il2CppObject *self, Il2CppObject *compendiums_list, Il2CppObject *kv_store, const MethodInfo *mi);
+typedef void (*fn_compendium_options_tab_init_t)(Il2CppObject *self, Il2CppObject *owner, const MethodInfo *mi);
+typedef void (*fn_compendium_ui_show_t)(Il2CppObject *self, Il2CppObject *compendium, Il2CppObject *compendium_collection_ui, const MethodInfo *mi);
 typedef void (*fn_compendium_entry_show_t)(Il2CppObject *self, Il2CppObject *entry, const MethodInfo *mi);
 typedef double (*fn_compendium_stat_get_val_t)(Il2CppObject *self, const MethodInfo *mi);
 typedef Il2CppObject *(*fn_obj0_t)(Il2CppObject *self, const MethodInfo *mi);
@@ -216,6 +242,8 @@ static s2cp_hook_t g_hk_loca_update_str;
 static s2cp_hook_t g_hk_terror_init;
 static s2cp_hook_t g_hk_terror_prog;
 static s2cp_hook_t g_hk_compendium_set;
+static s2cp_hook_t g_hk_comp_options_tab_init;
+static s2cp_hook_t g_hk_compendium_ui_show;
 static s2cp_hook_t g_hk_comp_entry_show;
 static s2cp_hook_t g_hk_comp_stat_occ_get;
 static s2cp_hook_t g_hk_s2const_ctor;
@@ -237,6 +265,8 @@ static fn_loca_update_str_t         orig_loca_update_str      = NULL;
 static fn_terror_init_t             orig_terror_init          = NULL;
 static fn_terror_prog_t             orig_terror_prog          = NULL;
 static fn_compendium_set_t          orig_compendium_set       = NULL;
+static fn_compendium_options_tab_init_t orig_comp_options_tab_init = NULL;
+static fn_compendium_ui_show_t      orig_compendium_ui_show   = NULL;
 static fn_compendium_entry_show_t   orig_comp_entry_show      = NULL;
 static fn_compendium_stat_get_val_t orig_comp_stat_occ_get    = NULL;
 static fn_void0_t                   orig_s2const_ctor         = NULL;
@@ -1247,10 +1277,15 @@ static void hk_set_seed(Il2CppObject *self, int32_t seed, const MethodInfo *mi) 
     g_active_mod_mask           = 0ULL;
     g_active_mod_mask_hi        = 0ULL;
     s2cp_event_director_init(&g_director, g_level_seed, g_cfg.enable_event_director);
+    s2cp_event_director_set_intervals(&g_director, g_cfg.event_interval_sec, g_cfg.chaos_event_interval_sec);
     LeaveCriticalSection(&g_gp_cs);
 
-    s2cp_log(1, "EventDirector initialized for level seed=%u (enabled=%d, chaosScale=%.2f)",
-             (unsigned)g_level_seed, g_cfg.enable_event_director ? 1 : 0, g_cfg.chaos_scale);
+    s2cp_log(1, "EventDirector initialized for level seed=%u (enabled=%d, eventInterval=%.1fs, chaosInterval=%.1fs, chaosScale=%.2f)",
+             (unsigned)g_level_seed,
+             g_cfg.enable_event_director ? 1 : 0,
+             g_cfg.event_interval_sec,
+             g_cfg.chaos_event_interval_sec,
+             g_cfg.chaos_scale);
     (void)use_russian_ui();
 }
 
@@ -1500,6 +1535,315 @@ static void hk_compendium_set(Il2CppObject *self,
     }
     if (orig_compendium_set) {
         orig_compendium_set(self, compendiums_list, kv_store, mi);
+    }
+}
+
+static const MethodInfo *find_method_hierarchy(Il2CppClass *cls,
+                                               const char *name,
+                                               int param_count);
+
+typedef struct s2cp_vec2 {
+    float x, y;
+} s2cp_vec2_t;
+
+static bool invoke_get_vec2(const MethodInfo *mi, Il2CppObject *obj, s2cp_vec2_t *out) {
+    if (!mi || !obj || !out || !g_il2cpp.object_unbox ||
+        !s2cp_is_readable_ptr(obj, 16u)) {
+        return false;
+    }
+    bool ok = false;
+    Il2CppObject *res = s2cp_il2cpp_invoke_safe(mi, obj, NULL, &ok);
+    if (!ok || !res) {
+        return false;
+    }
+    const s2cp_vec2_t *v = (const s2cp_vec2_t *)g_il2cpp.object_unbox(res);
+    if (!v || !s2cp_is_readable_ptr(v, sizeof(s2cp_vec2_t))) {
+        return false;
+    }
+    if (!isfinite(v->x) || !isfinite(v->y)) {
+        return false;
+    }
+    *out = *v;
+    return true;
+}
+
+static bool invoke_set_vec2(const MethodInfo *mi, Il2CppObject *obj, s2cp_vec2_t v) {
+    if (!mi || !obj || !isfinite(v.x) || !isfinite(v.y) ||
+        !s2cp_is_readable_ptr(obj, 16u)) {
+        return false;
+    }
+    void *args[1] = { &v };
+    bool ok = false;
+    (void)s2cp_il2cpp_invoke_safe(mi, obj, args, &ok);
+    return ok;
+}
+
+static Il2CppObject *read_prop_or_field_obj(Il2CppObject *obj,
+                                            const char *getter_name,
+                                            const char *f1,
+                                            const char *f2,
+                                            const char *f3) {
+    if (!obj || !s2cp_is_readable_ptr(obj, 16u)) {
+        return NULL;
+    }
+    Il2CppClass *cls = g_il2cpp.object_get_class ? g_il2cpp.object_get_class(obj) : NULL;
+    if (cls && getter_name) {
+        const MethodInfo *mi = find_method_hierarchy(cls, getter_name, 0);
+        if (mi) {
+            bool ok = false;
+            Il2CppObject *ret = s2cp_il2cpp_invoke_safe(mi, obj, NULL, &ok);
+            if (ok && ret && s2cp_is_readable_ptr(ret, 16u)) {
+                return ret;
+            }
+        }
+    }
+    if (cls) {
+        const char *fields[3] = { f1, f2, f3 };
+        for (int i = 0; i < 3; ++i) {
+            if (!fields[i]) continue;
+            int32_t off = s2cp_il2cpp_get_field_offset(cls, fields[i]);
+            if (off >= 0) {
+                Il2CppObject *val = read_ptr_at(obj, off);
+                if (val && s2cp_is_readable_ptr(val, 16u)) {
+                    return val;
+                }
+            }
+        }
+    }
+    return NULL;
+}
+
+static void hk_compendium_options_tab_init(Il2CppObject *self,
+                                           Il2CppObject *owner,
+                                           const MethodInfo *mi) {
+    if (orig_comp_options_tab_init) {
+        orig_comp_options_tab_init(self, owner, mi);
+    }
+    if (!self || !s2cp_is_readable_ptr(self, 64u)) {
+        return;
+    }
+
+    int32_t off_opts = (g_off_comp_tab_options >= 0) ? g_off_comp_tab_options : 0x30;
+    Il2CppObject *opts = read_ptr_at(self, off_opts);
+    int32_t count = 0;
+    if (opts && s2cp_is_readable_ptr(opts, 32u)) {
+        ensure_list_offsets(opts);
+        if (g_off_list_size >= 0) {
+            count = read_i32_at(opts, g_off_list_size);
+        }
+    }
+
+    int32_t off_co = (g_off_comp_tab_content_owner >= 0) ? g_off_comp_tab_content_owner : 0x38;
+    Il2CppObject *co = read_ptr_at(self, off_co);
+    if (!co || !s2cp_is_readable_ptr(co, 16u)) {
+        co = self;
+    }
+
+    Il2CppObject *rect = NULL;
+    Il2CppClass *co_cls = g_il2cpp.object_get_class ? g_il2cpp.object_get_class(co) : NULL;
+    if (g_cls_rect_transform && co_cls && is_class_or_subclass(co_cls, g_cls_rect_transform)) {
+        rect = co;
+    } else {
+        const MethodInfo *mi_gt = co_cls ? find_method_hierarchy(co_cls, "get_transform", 0) : NULL;
+        if (!mi_gt) {
+            mi_gt = g_mi_comp_get_transform;
+        }
+        if (mi_gt) {
+            bool ok = false;
+            Il2CppObject *tr = s2cp_il2cpp_invoke_safe(mi_gt, co, NULL, &ok);
+            if (ok && tr && s2cp_is_readable_ptr(tr, 16u)) {
+                Il2CppClass *tr_cls = g_il2cpp.object_get_class ? g_il2cpp.object_get_class(tr) : NULL;
+                if (!g_cls_rect_transform || !tr_cls || is_class_or_subclass(tr_cls, g_cls_rect_transform)) {
+                    rect = tr;
+                }
+            }
+        }
+    }
+
+    if (!rect) {
+        s2cp_log(1, "CompendiumCollectionAvailableOptionsTab.Initialize: options=%d (RectTransform unavailable)",
+                 (int)count);
+        return;
+    }
+
+    s2cp_vec2_t orig_pos  = { 0.0f, 0.0f };
+    s2cp_vec2_t orig_size = { 0.0f, 0.0f };
+    bool have_pos  = invoke_get_vec2(g_mi_rt_get_apos, rect, &orig_pos);
+    bool have_size = invoke_get_vec2(g_mi_rt_get_size, rect, &orig_size);
+    if (!have_pos || !have_size) {
+        s2cp_log(1, "CompendiumCollectionAvailableOptionsTab.Initialize: options=%d (RectTransform read failed)",
+                 (int)count);
+        return;
+    }
+
+    float new_x = orig_pos.x;
+    float new_w = orig_size.x;
+
+    if (count > 6) {
+        Il2CppObject *hlg = NULL;
+        if (g_cls_hlg && g_mi_comp_get_component && g_fn_class_get_type && g_fn_type_get_object) {
+            const Il2CppType *htype = g_fn_class_get_type(g_cls_hlg);
+            Il2CppObject *sys_type = htype ? g_fn_type_get_object(htype) : NULL;
+            if (sys_type) {
+                void *gc_args[1] = { sys_type };
+                bool ok = false;
+                Il2CppObject *comp = s2cp_il2cpp_invoke_safe(g_mi_comp_get_component, rect, gc_args, &ok);
+                if (ok && comp && s2cp_is_readable_ptr(comp, 16u)) {
+                    hlg = comp;
+                }
+            }
+        }
+
+        const float x_right = 1387.0f;
+        const float pad_lr  = 16.0f;
+        float tab_w   = 76.0f;
+        float spacing = 8.0f;
+        if (hlg && g_mi_hlg_get_spacing) {
+            bool ok = false;
+            Il2CppObject *sres = s2cp_il2cpp_invoke_safe(g_mi_hlg_get_spacing, hlg, NULL, &ok);
+            if (ok && sres && g_il2cpp.object_unbox) {
+                float sp = *(const float *)g_il2cpp.object_unbox(sres);
+                if (isfinite(sp) && sp >= 0.0f && sp <= 32.0f) {
+                    spacing = sp;
+                }
+            }
+        }
+
+        float total_w = pad_lr + (float)count * tab_w + (float)(count - 1) * spacing;
+        if (x_right - total_w < 460.0f) {
+            if (spacing > 4.0f) {
+                spacing = 4.0f;
+                if (hlg && g_mi_hlg_set_spacing) {
+                    void *sp_args[1] = { &spacing };
+                    bool ok = false;
+                    (void)s2cp_il2cpp_invoke_safe(g_mi_hlg_set_spacing, hlg, sp_args, &ok);
+                }
+                total_w = pad_lr + (float)count * tab_w + (float)(count - 1) * spacing;
+            }
+            if (x_right - total_w < 460.0f && count > 0) {
+                float avail = (x_right - 460.0f) - pad_lr - (float)(count - 1) * spacing;
+                float scaled_w = avail / (float)count;
+                if (scaled_w < 32.0f) {
+                    scaled_w = 32.0f;
+                }
+                if (scaled_w < tab_w) {
+                    tab_w = scaled_w;
+                    if (opts && g_off_list_items >= 0) {
+                        Il2CppArray *arr = (Il2CppArray *)read_ptr_at(opts, g_off_list_items);
+                        if (arr) {
+                            uint32_t cap = 0u;
+                            Il2CppObject **elems = (Il2CppObject **)s2cp_il2cpp_get_array_data(arr, &cap);
+                            uint32_t limit = ((uint32_t)count < cap) ? (uint32_t)count : cap;
+                            for (uint32_t i = 0u; i < limit; ++i) {
+                                Il2CppObject *opt = elems ? elems[i] : NULL;
+                                if (!opt || !s2cp_is_readable_ptr(opt, 16u)) continue;
+                                Il2CppClass *ocls = g_il2cpp.object_get_class ? g_il2cpp.object_get_class(opt) : NULL;
+                                const MethodInfo *mi_ogt = ocls ? find_method_hierarchy(ocls, "get_transform", 0) : NULL;
+                                if (!mi_ogt) mi_ogt = g_mi_comp_get_transform;
+                                if (mi_ogt) {
+                                    bool ok = false;
+                                    Il2CppObject *otr = s2cp_il2cpp_invoke_safe(mi_ogt, opt, NULL, &ok);
+                                    if (ok && otr && s2cp_is_readable_ptr(otr, 16u)) {
+                                        s2cp_vec2_t osz = { tab_w, tab_w };
+                                        (void)invoke_set_vec2(g_mi_rt_set_size, otr, osz);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    total_w = pad_lr + (float)count * tab_w + (float)(count - 1) * spacing;
+                }
+            }
+        }
+
+        new_x = x_right - total_w;
+        if (new_x < 460.0f) {
+            new_x = 460.0f;
+        }
+        new_w = total_w;
+
+        s2cp_vec2_t next_pos = { new_x, orig_pos.y };
+        s2cp_vec2_t next_sz  = { new_w, orig_size.y };
+        (void)invoke_set_vec2(g_mi_rt_set_apos, rect, next_pos);
+        (void)invoke_set_vec2(g_mi_rt_set_size, rect, next_sz);
+        if (g_mi_layout_rebuild) {
+            void *rb_args[1] = { rect };
+            bool ok = false;
+            (void)s2cp_il2cpp_invoke_safe(g_mi_layout_rebuild, NULL, rb_args, &ok);
+        }
+    }
+
+    s2cp_log(1, "CompendiumCollectionAvailableOptionsTab.Initialize: options=%d pos_x=%.1f->%.1f width=%.1f",
+             (int)count, orig_pos.x, new_x, new_w);
+}
+
+static void hk_compendium_ui_show(Il2CppObject *self,
+                                  Il2CppObject *compendium,
+                                  Il2CppObject *compendium_collection_ui,
+                                  const MethodInfo *mi) {
+    if (orig_compendium_ui_show) {
+        orig_compendium_ui_show(self, compendium, compendium_collection_ui, mi);
+    }
+    if (!self || !compendium || !s2cp_is_readable_ptr(compendium, 48u)) {
+        return;
+    }
+
+    Il2CppObject *cfg = read_prop_or_field_obj(
+        compendium, "get_Source",
+        "Source", "<Source>k__BackingField", "_source");
+    if (!cfg) {
+        cfg = read_ptr_at(compendium, 0x10);
+    }
+    if (!cfg) {
+        cfg = read_prop_or_field_obj(
+            compendium, "get_Configuration",
+            "Configuration", "<Configuration>k__BackingField", "_configuration");
+    }
+    Il2CppObject *res_id_obj = cfg ? read_prop_or_field_obj(
+        cfg, "get_ResourceID",
+        "ResourceID", "<ResourceID>k__BackingField", "_resourceID") : NULL;
+    if (!res_id_obj) {
+        res_id_obj = read_prop_or_field_obj(
+            compendium, "get_ResourceID",
+            "compendiumResourceID", "ResourceID", "<ResourceID>k__BackingField");
+    }
+
+    int32_t sub_id = 0;
+    if (res_id_obj &&
+        read_depot_resource_subid(res_id_obj, 777001LL, 1001, &sub_id) &&
+        (sub_id == S2CP_COMPENDIUM_EVENTS_SUBID || sub_id == S2CP_COMPENDIUM_MODIFIERS_SUBID)) {
+        Il2CppObject *entries_list = read_prop_or_field_obj(
+            compendium, "get_Entries",
+            "Entries", "<Entries>k__BackingField", "_entries");
+        if (!entries_list) {
+            entries_list = read_ptr_at(compendium, 0x28);
+        }
+        int32_t entries_cnt = -1;
+        if (entries_list && s2cp_is_readable_ptr(entries_list, 32u)) {
+            ensure_list_offsets(entries_list);
+            if (g_off_list_size >= 0) {
+                entries_cnt = read_i32_at(entries_list, g_off_list_size);
+            }
+        }
+
+        int32_t off_ui_entries = (g_off_comp_ui_entries >= 0) ? g_off_comp_ui_entries : 0x60;
+        Il2CppObject *ui_list = read_ptr_at(self, off_ui_entries);
+        if (!ui_list || !s2cp_is_readable_ptr(ui_list, 32u)) {
+            ui_list = read_prop_or_field_obj(self, NULL, "_widgets", NULL, NULL);
+        }
+        if (!ui_list || !s2cp_is_readable_ptr(ui_list, 32u)) {
+            ui_list = read_ptr_at(self, 0x48);
+        }
+        int32_t widgets_cnt = -1;
+        if (ui_list && s2cp_is_readable_ptr(ui_list, 32u)) {
+            ensure_list_offsets(ui_list);
+            if (g_off_list_size >= 0) {
+                widgets_cnt = read_i32_at(ui_list, g_off_list_size);
+            }
+        }
+
+        s2cp_log(1, "CompendiumUI.ShowCompendium: shown 777001_1001_%d (entries=%d, ui_widgets=%d)",
+                 (int)sub_id, (int)entries_cnt, (int)widgets_cnt);
     }
 }
 
@@ -1990,6 +2334,7 @@ bool s2cp_gameplay_hooks_install(void) {
         g_gp_cs_init = true;
     }
     s2cp_event_director_init(&g_director, 1u, g_cfg.enable_event_director);
+    s2cp_event_director_set_intervals(&g_director, g_cfg.event_interval_sec, g_cfg.chaos_event_interval_sec);
 
     Il2CppClass *cls_rand   = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Gameplay.GameplayManagers", "RandomizationManager");
     Il2CppClass *cls_sim    = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Gameplay.GameplayManagers", "GameplaySimulationManager");
@@ -2016,9 +2361,22 @@ bool s2cp_gameplay_hooks_install(void) {
     g_cls_diff_mod_cfg   = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.AssetManagement", "DifficultyModifierConfig");
     g_cls_s2_team_mgr        = s2cp_il2cpp_find_class("Synthetik2.dll", "FlowFire.Synthetik2.CustomFramework", "S2TeamManager");
     g_cls_compendium_col     = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Meta.Compendium", "CompendiumCollection");
+    g_cls_comp_options_tab   = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Meta.Compendium.UI.Widgets.CompendiumCollection", "CompendiumCollectionAvailableOptionsTab");
+    g_cls_comp_ui            = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Meta.Compendium.UI", "CompendiumUI");
+    g_cls_compendium         = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Meta.Compendium", "Compendium");
     g_cls_comp_entry_ui_base = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Meta.Compendium.UI.Entries", "CompendiumEntryUIBase");
     g_cls_comp_stat_occ      = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Meta.Compendium.UI.StatsWrapper", "CompendiumEntryStatOccurence");
     g_cls_comp_entry_base    = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Meta.Compendium.Entries", "CompendiumEntryBase");
+    g_cls_rect_transform     = s2cp_il2cpp_find_class("UnityEngine.CoreModule.dll", "UnityEngine", "RectTransform");
+    if (!g_cls_rect_transform) {
+        g_cls_rect_transform = s2cp_il2cpp_find_class("UnityEngine.dll", "UnityEngine", "RectTransform");
+    }
+    g_cls_component          = s2cp_il2cpp_find_class("UnityEngine.CoreModule.dll", "UnityEngine", "Component");
+    if (!g_cls_component) {
+        g_cls_component = s2cp_il2cpp_find_class("UnityEngine.dll", "UnityEngine", "Component");
+    }
+    g_cls_hlg                = s2cp_il2cpp_find_class("UnityEngine.UI.dll", "UnityEngine.UI", "HorizontalLayoutGroup");
+    g_cls_layout_rebuilder   = s2cp_il2cpp_find_class("UnityEngine.UI.dll", "UnityEngine.UI", "LayoutRebuilder");
     g_cls_s2_constants       = s2cp_il2cpp_find_class("Synthetik2.dll", "FlowFire.Synthetik2.CustomFramework.Meta", "Synthetik2Constants");
     g_cls_fw_env             = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Meta", "FrameworkEnvironment");
     g_cls_s2_profile         = s2cp_il2cpp_find_class("Synthetik2.dll", "FlowFire.Synthetik2", "S2PlayerProfile");
@@ -2057,6 +2415,19 @@ bool s2cp_gameplay_hooks_install(void) {
     g_mi_app_sys_lang     = s2cp_il2cpp_find_method(cls_app, "get_systemLanguage", 0);
     g_mi_app_persist_path = s2cp_il2cpp_find_method(cls_app, "get_persistentDataPath", 0);
     g_mi_iprofile_mgr_get_act = s2cp_il2cpp_find_method(g_cls_iprofile_mgr, "get_ActiveProfile", 0);
+    g_mi_rt_get_apos          = find_method_hierarchy(g_cls_rect_transform, "get_anchoredPosition", 0);
+    g_mi_rt_set_apos          = find_method_hierarchy(g_cls_rect_transform, "set_anchoredPosition", 1);
+    g_mi_rt_get_size          = find_method_hierarchy(g_cls_rect_transform, "get_sizeDelta", 0);
+    g_mi_rt_set_size          = find_method_hierarchy(g_cls_rect_transform, "set_sizeDelta", 1);
+    g_mi_comp_get_transform   = find_method_hierarchy(g_cls_component, "get_transform", 0);
+    g_mi_comp_get_component   = s2cp_il2cpp_find_method_by_param_type(g_cls_component, "GetComponent", 1, 0, "Type");
+    g_mi_hlg_get_spacing      = find_method_hierarchy(g_cls_hlg, "get_spacing", 0);
+    g_mi_hlg_set_spacing      = find_method_hierarchy(g_cls_hlg, "set_spacing", 1);
+    g_mi_layout_rebuild       = s2cp_il2cpp_find_method(g_cls_layout_rebuilder, "ForceRebuildLayoutImmediate", 1);
+    if (g_il2cpp.game_assembly) {
+        g_fn_class_get_type  = (fn_il2cpp_class_get_type_t)(void *)GetProcAddress(g_il2cpp.game_assembly, "il2cpp_class_get_type");
+        g_fn_type_get_object = (fn_il2cpp_type_get_object_t)(void *)GetProcAddress(g_il2cpp.game_assembly, "il2cpp_type_get_object");
+    }
 
     /* Fallback: if USERPROFILE did not resolve Depots/777001_1001, retry via Application.persistentDataPath. */
     if (!s2cp_event_registry_is_external() && g_mi_app_persist_path &&
@@ -2077,6 +2448,7 @@ bool s2cp_gameplay_hooks_install(void) {
                     snprintf(depot_cand, sizeof(depot_cand), "%s/Depots/777001_1001", persist_utf8);
                     if (s2cp_depot_load_runtime_assets(depot_cand)) {
                         s2cp_event_director_init(&g_director, 1u, g_cfg.enable_event_director);
+                        s2cp_event_director_set_intervals(&g_director, g_cfg.event_interval_sec, g_cfg.chaos_event_interval_sec);
                     }
                 }
             }
@@ -2106,10 +2478,13 @@ bool s2cp_gameplay_hooks_install(void) {
     g_off_depotid_id       = s2cp_il2cpp_get_field_offset(g_cls_depot_id, "ID");
     g_off_sysmsg_headline     = s2cp_il2cpp_get_field_offset(g_cls_sys_msg_mgr, "HeadlineLoca");
     g_off_sysmsg_desc         = s2cp_il2cpp_get_field_offset(g_cls_sys_msg_mgr, "DescriptionLoca");
-    g_off_comp_entry_resid    = s2cp_il2cpp_get_field_offset(g_cls_comp_entry_base, "TrackedObjectResourceID");
-    g_off_comp_entry_occ      = s2cp_il2cpp_get_field_offset(g_cls_comp_entry_base, "Occurrences");
-    g_off_comp_stat_occ_entry = s2cp_il2cpp_get_field_offset(g_cls_comp_stat_occ, "_entry");
-    g_off_s2const_slots       = s2cp_il2cpp_get_field_offset(g_cls_s2_constants, "DifficultyModifiersSwitchableSlots");
+    g_off_comp_entry_resid      = s2cp_il2cpp_get_field_offset(g_cls_comp_entry_base, "TrackedObjectResourceID");
+    g_off_comp_entry_occ        = s2cp_il2cpp_get_field_offset(g_cls_comp_entry_base, "Occurrences");
+    g_off_comp_stat_occ_entry   = s2cp_il2cpp_get_field_offset(g_cls_comp_stat_occ, "_entry");
+    g_off_comp_tab_options      = s2cp_il2cpp_get_field_offset(g_cls_comp_options_tab, "_compendiumOptions");
+    g_off_comp_tab_content_owner = s2cp_il2cpp_get_field_offset(g_cls_comp_options_tab, "ContentOwner");
+    g_off_comp_ui_entries       = s2cp_il2cpp_get_field_offset(g_cls_comp_ui, "_entries");
+    g_off_s2const_slots         = s2cp_il2cpp_get_field_offset(g_cls_s2_constants, "DifficultyModifiersSwitchableSlots");
     g_off_profile_active_mods = s2cp_il2cpp_get_field_offset(g_cls_player_profile, "ActiveDifficultyModifiers");
 
     int installed = 0;
@@ -2159,6 +2534,22 @@ bool s2cp_gameplay_hooks_install(void) {
         if (mi_c_set) {
             installed += install_gp_hook(&g_hk_compendium_set, "CompendiumCollection.Set",
                 mi_c_set, hk_compendium_set, (void **)&orig_compendium_set) ? 1 : 0;
+        }
+    }
+
+    if (g_cls_comp_options_tab) {
+        const MethodInfo *mi_tab_init = s2cp_il2cpp_find_method(g_cls_comp_options_tab, "Initialize", 1);
+        if (mi_tab_init) {
+            installed += install_gp_hook(&g_hk_comp_options_tab_init, "CompendiumCollectionAvailableOptionsTab.Initialize",
+                mi_tab_init, hk_compendium_options_tab_init, (void **)&orig_comp_options_tab_init) ? 1 : 0;
+        }
+    }
+
+    if (g_cls_comp_ui) {
+        const MethodInfo *mi_ui_show = s2cp_il2cpp_find_method(g_cls_comp_ui, "ShowCompendium", 2);
+        if (mi_ui_show) {
+            installed += install_gp_hook(&g_hk_compendium_ui_show, "CompendiumUI.ShowCompendium",
+                mi_ui_show, hk_compendium_ui_show, (void **)&orig_compendium_ui_show) ? 1 : 0;
         }
     }
 
@@ -2357,6 +2748,7 @@ bool s2cp_gameplay_apply_resync_state(const s2cp_resync_snapshot_t *snap) {
     if (g_director.level_seed != snap->level_seed || g_director.rng_state == 0ULL) {
         s2cp_event_director_init(&g_director, snap->level_seed, g_cfg.enable_event_director);
     }
+    s2cp_event_director_set_intervals(&g_director, g_cfg.event_interval_sec, g_cfg.chaos_event_interval_sec);
 
     g_sim_tick              = snap->server_tick;
     g_level_seed            = snap->level_seed;

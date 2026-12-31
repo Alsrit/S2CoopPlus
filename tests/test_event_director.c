@@ -1,6 +1,7 @@
 #include "event_director.h"
 #include "protocol.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -75,12 +76,14 @@ static void test_all_twelve_events_trigger_and_cooldowns(void) {
 
     /* 1. EVT_CHAMBER_OVERPRESSURE (kills_in_last_10s >= 5, CD 42s) */
     s2cp_event_director_init(&dir, 1001u, true);
+    /* Isolate 42s per-event CD under 48s Magazine Lock CD before t=30s timed events */
+    s2cp_event_director_set_intervals(&dir, 14.0f, 10.0f);
     snap = make_neutral_snap(100u);
     snap.kills_in_last_10s = 4u;
     CHECK(!(s2cp_event_director_step(&dir, 0.5f, &snap, &evt) &&
             evt.event_id == EVT_CHAMBER_OVERPRESSURE),
           "EVT_CHAMBER_OVERPRESSURE does not trigger below 5 kills");
-    /* Wait past 14s global CD while EVT_MAGAZINE_LOCK is on 48s CD; now 5 kills triggers Overpressure */
+    /* Wait past 14s custom global CD while EVT_MAGAZINE_LOCK is on 48s CD; now 5 kills triggers Overpressure */
     snap.kills_in_last_10s = 5u;
     CHECK(s2cp_event_director_step(&dir, 15.0f, &snap, &evt) &&
           evt.event_id == EVT_CHAMBER_OVERPRESSURE,
@@ -90,7 +93,7 @@ static void test_all_twelve_events_trigger_and_cooldowns(void) {
     snap.any_player_overheating = true;
     CHECK(s2cp_event_director_step(&dir, 15.0f, &snap, &evt) &&
           evt.event_id == EVT_THERMAL_RUPTURE,
-          "intervening EVT_THERMAL_RUPTURE after 14s global CD");
+          "intervening EVT_THERMAL_RUPTURE after custom global CD");
     snap.any_player_overheating = false;
     snap.kills_in_last_10s = 5u;
     CHECK(!(s2cp_event_director_step(&dir, 26.0f, &snap, &evt) &&
@@ -107,9 +110,10 @@ static void test_all_twelve_events_trigger_and_cooldowns(void) {
     CHECK(overpressure_retriggered,
           "EVT_CHAMBER_OVERPRESSURE re-triggers after 42s CD and intervening event");
 
-    /* Strict anti-repeat: EVT_THERMAL_RUPTURE at t=0.1s, then step 29.0s (t=29.1s < 30s timed events,
-       > 28s per-event CD and > 14s global CD) with ONLY overheat eligible -> holds off */
+    /* Strict anti-repeat: isolate Rule A with custom 28.5s global CD and dt=29.0s
+       (t=29.1s < 30s timed events, > 28s per-event CD and > 28.5s global CD) */
     s2cp_event_director_init(&dir, 1001u, true);
+    s2cp_event_director_set_intervals(&dir, 28.5f, 15.0f);
     snap = make_neutral_snap(105u);
     snap.any_player_overheating = true;
     CHECK(s2cp_event_director_step(&dir, 0.1f, &snap, &evt) &&
@@ -126,7 +130,7 @@ static void test_all_twelve_events_trigger_and_cooldowns(void) {
             evt.event_id == EVT_HUNTER_SQUAD),
           "EVT_HUNTER_SQUAD waits until >= 40s");
     bool hunter_seen = false;
-    for (int step = 0; step < 120; ++step) {
+    for (int step = 0; step < 600; ++step) {
         if (s2cp_event_director_step(&dir, 1.0f, &snap, &evt) &&
             evt.event_id == EVT_HUNTER_SQUAD) {
             hunter_seen = true;
@@ -141,7 +145,7 @@ static void test_all_twelve_events_trigger_and_cooldowns(void) {
     snap.player_count = 1u;
     snap.terror_level = 0u;
     bool hunter_fallback_seen = false;
-    for (int step = 0; step < 180; ++step) {
+    for (int step = 0; step < 720; ++step) {
         if (s2cp_event_director_step(&dir, 1.0f, &snap, &evt) &&
             evt.event_id == EVT_HUNTER_SQUAD) {
             hunter_fallback_seen = true;
@@ -154,7 +158,7 @@ static void test_all_twelve_events_trigger_and_cooldowns(void) {
     s2cp_event_director_init(&dir, 1003u, true);
     snap = make_neutral_snap(300u);
     bool orbital_seen = false;
-    for (int step = 0; step < 160; ++step) {
+    for (int step = 0; step < 600; ++step) {
         if (s2cp_event_director_step(&dir, 1.0f, &snap, &evt) &&
             evt.event_id == EVT_ORBITAL_LOCK) {
             orbital_seen = true;
@@ -168,6 +172,8 @@ static void test_all_twelve_events_trigger_and_cooldowns(void) {
 
     /* 4. EVT_THERMAL_RUPTURE (any_player_overheating, CD 28s, overheat_target_entity_id) */
     s2cp_event_director_init(&dir, 1004u, true);
+    /* Isolate 28s per-event cooldown before 120s global cooldown dominates */
+    s2cp_event_director_set_intervals(&dir, 14.0f, 10.0f);
     snap = make_neutral_snap(400u);
     snap.primary_target_entity_id = 42u;
     snap.overheat_target_entity_id = 777u;
@@ -177,12 +183,12 @@ static void test_all_twelve_events_trigger_and_cooldowns(void) {
     CHECK(evt.event_id == EVT_THERMAL_RUPTURE, "event_id == EVT_THERMAL_RUPTURE");
     CHECK(evt.target_entity_id == 777u,
           "EVT_THERMAL_RUPTURE attributes overheat_target_entity_id to overheating player");
-    /* Fire an intervening event after 14s global CD so last_event_id clears */
+    /* Fire an intervening event after 14s custom global CD so last_event_id clears */
     snap.any_player_overheating = false;
     snap.kills_in_last_10s = 5u;
     CHECK(s2cp_event_director_step(&dir, 15.0f, &snap, &evt) &&
           evt.event_id == EVT_CHAMBER_OVERPRESSURE,
-          "intervening event fires after 14s global CD");
+          "intervening event fires after custom global CD");
     snap.kills_in_last_10s = 0u;
     snap.any_player_overheating = true;
     snap.overheat_target_entity_id = 0u; /* fallback to primary_target_entity_id */
@@ -247,7 +253,7 @@ static void test_all_twelve_events_trigger_and_cooldowns(void) {
     s2cp_event_director_init(&dir, 1008u, true);
     snap = make_neutral_snap(800u);
     bool blackout_seen = false;
-    for (int step = 0; step < 140; ++step) {
+    for (int step = 0; step < 600; ++step) {
         if (s2cp_event_director_step(&dir, 1.0f, &snap, &evt) &&
             evt.event_id == EVT_GRID_BLACKOUT) {
             blackout_seen = true;
@@ -275,7 +281,7 @@ static void test_all_twelve_events_trigger_and_cooldowns(void) {
     CHECK(!s2cp_event_director_step(&dir, 29.0f, &snap, &evt),
           "EVT_ACIDIC_FALLOUT total-kill fallback waits until 30s");
     bool acidic_fallback_seen = false;
-    for (int step = 0; step < 30; ++step) {
+    for (int step = 0; step < 300; ++step) {
         if (s2cp_event_director_step(&dir, 1.0f, &snap, &evt) &&
             evt.event_id == EVT_ACIDIC_FALLOUT) {
             acidic_fallback_seen = true;
@@ -288,7 +294,7 @@ static void test_all_twelve_events_trigger_and_cooldowns(void) {
     s2cp_event_director_init(&dir, 1010u, true);
     snap = make_neutral_snap(820u);
     bool sniper_seen = false;
-    for (int step = 0; step < 120; ++step) {
+    for (int step = 0; step < 600; ++step) {
         if (s2cp_event_director_step(&dir, 1.0f, &snap, &evt) &&
             evt.event_id == EVT_SNIPER_OVERWATCH) {
             sniper_seen = true;
@@ -317,7 +323,7 @@ static void test_all_twelve_events_trigger_and_cooldowns(void) {
     snap = make_neutral_snap(840u);
     snap.kill_count_total = 10u;
     bool shock_seen = false;
-    for (int step = 0; step < 180; ++step) {
+    for (int step = 0; step < 600; ++step) {
         if (s2cp_event_director_step(&dir, 1.0f, &snap, &evt) &&
             evt.event_id == EVT_SHOCK_ASSAULT) {
             shock_seen = true;
@@ -326,7 +332,7 @@ static void test_all_twelve_events_trigger_and_cooldowns(void) {
     }
     CHECK(shock_seen, "EVT_SHOCK_ASSAULT triggers deterministically in 35..60s window");
 
-    /* Global anti-overlap cooldown: >= 14.0s normal, >= 10.0s under Chaos Protocol 2.0x */
+    /* Global anti-overlap cooldown: >= 120.0s normal, >= 60.0s under Chaos Protocol (203) at scale 1.0x */
     s2cp_event_director_init(&dir, 1099u, true);
     snap = make_neutral_snap(850u);
     snap.any_player_overheating = true;
@@ -335,27 +341,27 @@ static void test_all_twelve_events_trigger_and_cooldowns(void) {
           "global CD normal: initial trigger");
     snap.any_player_overheating = false;
     snap.min_player_health_pct = 0.10f;
-    CHECK(!s2cp_event_director_step(&dir, 13.5f, &snap, &evt),
-          "global CD normal: blocks second event at 13.5s (<14.0s)");
+    CHECK(!s2cp_event_director_step(&dir, 119.5f, &snap, &evt),
+          "global CD normal: blocks second event at 119.5s (<120.0s)");
     CHECK(s2cp_event_director_step(&dir, 0.6f, &snap, &evt) &&
           evt.event_id == EVT_CHASSIS_BREACH,
-          "global CD normal: allows different event after 14.1s");
+          "global CD normal: allows different event after 120.1s");
 
     s2cp_event_director_init(&dir, 1098u, true);
     snap = make_neutral_snap(860u);
     snap.chaos_protocol_active = true;
-    snap.event_cadence_scale = 2.0f;
+    snap.event_cadence_scale = 1.0f;
     snap.any_player_overheating = true;
     CHECK(s2cp_event_director_step(&dir, 0.1f, &snap, &evt) &&
           evt.event_id == EVT_THERMAL_RUPTURE,
-          "global CD Chaos 2.0x: initial trigger");
+          "global CD Chaos 203 (scale=1.0x): initial trigger");
     snap.any_player_overheating = false;
     snap.min_player_health_pct = 0.10f;
-    CHECK(!s2cp_event_director_step(&dir, 9.5f, &snap, &evt),
-          "global CD Chaos 2.0x: blocks second event at 9.5s (<10.0s)");
+    CHECK(!s2cp_event_director_step(&dir, 59.5f, &snap, &evt),
+          "global CD Chaos 203 (scale=1.0x): blocks second event at 59.5s (<60.0s)");
     CHECK(s2cp_event_director_step(&dir, 0.6f, &snap, &evt) &&
           evt.event_id == EVT_CHASSIS_BREACH,
-          "global CD Chaos 2.0x: allows different event after 10.1s");
+          "global CD Chaos 203 (scale=1.0x): allows different event after 60.1s");
 }
 
 static void test_solo_vs_coop_event_coverage(void) {
@@ -385,7 +391,7 @@ static void test_solo_vs_coop_event_coverage(void) {
     snap = make_neutral_snap(1010u);
     snap.player_count = 1u;
     snap.kills_in_last_10s = 5u;
-    for (int i = 0; i < 20; ++i) {
+    for (int i = 0; i < 900; ++i) {
         if (s2cp_event_director_step(&dir, 1.0f, &snap, &evt)) seen_solo[evt.event_id] = true;
     }
 
@@ -393,14 +399,14 @@ static void test_solo_vs_coop_event_coverage(void) {
     snap = make_neutral_snap(1020u);
     snap.player_count = 1u;
     snap.terror_level = 1u;
-    for (int i = 0; i < 120; ++i) {
+    for (int i = 0; i < 900; ++i) {
         if (s2cp_event_director_step(&dir, 1.0f, &snap, &evt)) seen_solo[evt.event_id] = true;
     }
 
     s2cp_event_director_init(&dir, 2004u, true);
     snap = make_neutral_snap(1030u);
     snap.player_count = 1u;
-    for (int i = 0; i < 180; ++i) {
+    for (int i = 0; i < 900; ++i) {
         if (s2cp_event_director_step(&dir, 1.0f, &snap, &evt)) seen_solo[evt.event_id] = true;
     }
 
@@ -438,7 +444,7 @@ static void test_solo_vs_coop_event_coverage(void) {
     snap = make_neutral_snap(1066u);
     snap.player_count = 1u;
     snap.kill_count_total = 10u;
-    for (int i = 0; i < 180; ++i) {
+    for (int i = 0; i < 900; ++i) {
         if (s2cp_event_director_step(&dir, 1.0f, &snap, &evt)) seen_solo[evt.event_id] = true;
     }
 
@@ -507,18 +513,18 @@ static void test_chaos_protocol_and_wire_roundtrip(void) {
     s2cp_event_director_init(&host, 0xCAFE777u, true);
     s2cp_event_director_init(&client, 0xCAFE777u, true);
 
-    /* Chaos Protocol 2.0x halves 40s Hunter Squad timer -> triggers at >= 20s */
+    /* Chaos Protocol 203 (scale=1.0x) gives 2.0x wave/timer intensity (60s global CD) */
     s2cp_game_snapshot_t snap = make_neutral_snap(900u);
     snap.terror_level = 1u;
     snap.chaos_protocol_active = true;
-    snap.event_cadence_scale = 2.0f;
+    snap.event_cadence_scale = 1.0f;
 
     s2cp_triggered_event_t host_evt;
     CHECK(!(s2cp_event_director_step(&host, 19.0f, &snap, &host_evt) &&
             host_evt.event_id == EVT_HUNTER_SQUAD),
           "Chaos Protocol Hunter Squad does not fire at 19s (<20s)");
     bool chaos_hunter_ok = false;
-    for (int i = 0; i < 60; ++i) {
+    for (int i = 0; i < 400; ++i) {
         if (s2cp_event_director_step(&host, 1.0f, &snap, &host_evt) &&
             host_evt.event_id == EVT_HUNTER_SQUAD) {
             chaos_hunter_ok = true;
@@ -528,12 +534,12 @@ static void test_chaos_protocol_and_wire_roundtrip(void) {
     CHECK(chaos_hunter_ok, "Chaos Protocol triggers EVT_HUNTER_SQUAD");
     CHECK(host_evt.intensity_bps == 20000u, "Chaos intensity_bps == 20000 (2.0x)");
 
-    /* Chaos Protocol 2.0x halves 28s Thermal Rupture cooldown -> 14s real time */
+    /* Chaos Protocol 203 (scale=1.0x) enforces 60.0s global CD without double-halving */
     s2cp_event_director_t chaos_cd_dir;
     s2cp_event_director_init(&chaos_cd_dir, 0xCAFE888u, true);
     s2cp_game_snapshot_t cd_snap = make_neutral_snap(910u);
     cd_snap.chaos_protocol_active = true;
-    cd_snap.event_cadence_scale = 2.0f;
+    cd_snap.event_cadence_scale = 1.0f;
     cd_snap.any_player_overheating = true;
     cd_snap.overheat_target_entity_id = 55u;
     CHECK(s2cp_event_director_step(&chaos_cd_dir, 0.1f, &cd_snap, &host_evt) &&
@@ -541,16 +547,18 @@ static void test_chaos_protocol_and_wire_roundtrip(void) {
           "Chaos thermal initial trigger");
     cd_snap.any_player_overheating = false;
     cd_snap.min_player_health_pct = 0.10f; /* EVT_CHASSIS_BREACH prio 7 clears last_event_id cleanly */
-    CHECK(s2cp_event_director_step(&chaos_cd_dir, 10.1f, &cd_snap, &host_evt) &&
+    CHECK(!s2cp_event_director_step(&chaos_cd_dir, 59.5f, &cd_snap, &host_evt),
+          "Chaos 203 (scale=1.0x) blocks Chassis Breach at 59.5s (<60.0s)");
+    CHECK(s2cp_event_director_step(&chaos_cd_dir, 0.6f, &cd_snap, &host_evt) &&
           host_evt.event_id == EVT_CHASSIS_BREACH,
-          "Chaos intervening EVT_CHASSIS_BREACH after 10.0s global CD");
+          "Chaos intervening EVT_CHASSIS_BREACH after 60.0s global CD");
     cd_snap.min_player_health_pct = 1.0f;
     cd_snap.any_player_overheating = true;
     CHECK(!(s2cp_event_director_step(&chaos_cd_dir, 3.5f, &cd_snap, &host_evt) &&
             host_evt.event_id == EVT_THERMAL_RUPTURE),
-          "Chaos halved 28s cooldown blocks Thermal Rupture at 13.6s (<14s)");
+          "Chaos 60.0s global CD blocks Thermal Rupture at 3.5s");
     bool chaos_thermal_retriggered = false;
-    for (int step = 0; step < 30; ++step) {
+    for (int step = 0; step < 400; ++step) {
         if (s2cp_event_director_step(&chaos_cd_dir, 1.0f, &cd_snap, &host_evt) &&
             host_evt.event_id == EVT_THERMAL_RUPTURE) {
             chaos_thermal_retriggered = true;
@@ -558,7 +566,27 @@ static void test_chaos_protocol_and_wire_roundtrip(void) {
         }
     }
     CHECK(chaos_thermal_retriggered,
-          "Chaos halved 28s cooldown allows Thermal Rupture after >=14s + 10s global CD");
+          "Chaos Thermal Rupture re-triggers cleanly after 60.0s global CD");
+
+    /* Chaos Protocol + ChaosScale=2.0x halves 60.0s Chaos interval to 30.0s global CD */
+    {
+        s2cp_event_director_t c2x;
+        s2cp_event_director_init(&c2x, 0xCAFE889u, true);
+        s2cp_game_snapshot_t s2x = make_neutral_snap(920u);
+        s2x.chaos_protocol_active = true;
+        s2x.event_cadence_scale = 2.0f;
+        s2x.any_player_overheating = true;
+        CHECK(s2cp_event_director_step(&c2x, 0.1f, &s2x, &host_evt) &&
+              host_evt.event_id == EVT_THERMAL_RUPTURE,
+              "Chaos + ChaosScale=2.0x initial trigger");
+        s2x.any_player_overheating = false;
+        s2x.min_player_health_pct = 0.10f;
+        CHECK(!s2cp_event_director_step(&c2x, 29.5f, &s2x, &host_evt),
+              "Chaos + ChaosScale=2.0x blocks at 29.5s (<30.0s)");
+        CHECK(s2cp_event_director_step(&c2x, 0.6f, &s2x, &host_evt) &&
+              host_evt.event_id == EVT_CHASSIS_BREACH,
+              "Chaos + ChaosScale=2.0x allows at 30.1s (>=30.0s)");
+    }
 
     verify_wire_roundtrip_for_event(&host_evt, &client);
 
@@ -592,7 +620,7 @@ static void test_chaos_protocol_and_wire_roundtrip(void) {
     s2cp_event_director_init(&c10, 0xCAFE910u, true);
     s2cp_game_snapshot_t s10 = make_neutral_snap(1220u);
     bool got10 = false;
-    for (int step = 0; step < 120; ++step) {
+    for (int step = 0; step < 600; ++step) {
         if (s2cp_event_director_step(&h10, 1.0f, &s10, &host_evt)) {
             if (host_evt.event_id == EVT_SNIPER_OVERWATCH) {
                 verify_wire_roundtrip_for_event(&host_evt, &c10);
@@ -614,7 +642,7 @@ static void test_chaos_protocol_and_wire_roundtrip(void) {
     s2cp_game_snapshot_t s12 = make_neutral_snap(1230u);
     s12.kill_count_total = 10u;
     bool got12 = false;
-    for (int step = 0; step < 180; ++step) {
+    for (int step = 0; step < 800; ++step) {
         if (s2cp_event_director_step(&h12, 1.0f, &s12, &host_evt)) {
             if (host_evt.event_id == EVT_SHOCK_ASSAULT) {
                 verify_wire_roundtrip_for_event(&host_evt, &c12);
@@ -682,10 +710,10 @@ static void test_antispam_rotation_long_run(void) {
         float       min_global_cd;
     };
     static const struct regime kRegimes[4] = {
-        { "solo-normal", 1u, false, 1.0f, 14.0f },
-        { "solo-chaos",  1u, true,  2.0f, 10.0f },
-        { "coop-normal", 2u, false, 1.0f, 14.0f },
-        { "coop-chaos",  2u, true,  2.0f, 10.0f }
+        { "solo-normal", 1u, false, 1.0f, 120.0f },
+        { "solo-chaos",  1u, true,  1.0f,  60.0f },
+        { "coop-normal", 2u, false, 1.0f, 120.0f },
+        { "coop-chaos",  2u, true,  1.0f,  60.0f }
     };
 
     bool global_seen_solo[EVT_MAX_COUNT];
@@ -708,7 +736,7 @@ static void test_antispam_rotation_long_run(void) {
             float last_fire_t = -1000.0f;
             const float dt = 0.5f;
 
-            for (uint32_t step = 0u; step < 3600u && total_fired < 24u; ++step) {
+            for (uint32_t step = 0u; step < 14400u && total_fired < 24u; ++step) {
                 sim_t += dt;
                 s2cp_game_snapshot_t snap = make_neutral_snap(2000u + step);
                 snap.player_count = reg->player_count;
@@ -716,17 +744,17 @@ static void test_antispam_rotation_long_run(void) {
                 snap.event_cadence_scale = reg->scale;
                 snap.kill_count_total = step / 4u;
                 snap.terror_level = step / 180u;
-                /* Periodic combat bursts (3..6 kills in last 10s) */
-                snap.kills_in_last_10s = ((step % 40u) < 12u) ? 5u : (((step % 28u) < 10u) ? 3u : 1u);
+                /* Periodic combat bursts (3..6 kills in last 10s; coprime periods avoid 120s/60s phase lock) */
+                snap.kills_in_last_10s = ((step % 41u) < 12u) ? 5u : (((step % 29u) < 10u) ? 3u : 1u);
                 /* Periodic weapon overheat pulses */
-                snap.any_player_overheating = ((step % 70u) >= 10u && (step % 70u) <= 13u);
+                snap.any_player_overheating = ((step % 73u) >= 10u && (step % 73u) <= 23u);
                 snap.overheat_target_entity_id = snap.any_player_overheating ? 77u : 0u;
                 /* Periodic low-HP crisis */
-                snap.min_player_health_pct = ((step % 220u) >= 150u && (step % 220u) <= 156u) ? 0.20f : 0.85f;
+                snap.min_player_health_pct = ((step % 223u) >= 150u && (step % 223u) <= 169u) ? 0.20f : 0.85f;
                 /* Periodic boss kill */
                 snap.boss_just_killed = (step == 600u || step == 1400u);
-                /* Periodic co-op close proximity */
-                snap.coop_min_ally_distance_m = (reg->player_count >= 2u && (step % 90u) < 16u) ? 5.0f : 22.0f;
+                /* Periodic co-op close proximity (28 ticks = 14s allows 5s accum + wide eligibility) */
+                snap.coop_min_ally_distance_m = (reg->player_count >= 2u && (step % 89u) < 28u) ? 5.0f : 22.0f;
 
                 s2cp_triggered_event_t evt;
                 if (s2cp_event_director_step(&dir, dt, &snap, &evt)) {
@@ -801,8 +829,8 @@ static void test_sparse_zero_kill_solo_stress(void) {
         float       min_global_cd;
     };
     static const struct sparse_regime kSparse[2] = {
-        { "sparse-solo-normal", false, 1.0f, 14.0f },
-        { "sparse-solo-chaos",  true,  2.0f, 10.0f }
+        { "sparse-solo-normal", false, 1.0f, 120.0f },
+        { "sparse-solo-chaos",  true,  1.0f,  60.0f }
     };
 
     for (size_t s = 0u; s < 4u; ++s) {
@@ -820,7 +848,7 @@ static void test_sparse_zero_kill_solo_stress(void) {
             float last_fire_t = -1000.0f;
             const float dt = 0.5f;
 
-            for (uint32_t step = 0u; step < 12000u && total_fired < 24u; ++step) {
+            for (uint32_t step = 0u; step < 36000u && total_fired < 24u; ++step) {
                 sim_t += dt;
                 s2cp_game_snapshot_t snap = make_neutral_snap(5000u + step);
                 snap.player_count = 1u;
@@ -930,8 +958,8 @@ static void test_apply_remote_validation_and_state(void) {
           "apply_remote increments trigger_counts and total_triggers");
     CHECK(client.cooldown_remaining[EVT_ORBITAL_LOCK] > 0.0f,
           "apply_remote sets per-event cooldown_remaining");
-    CHECK(client.global_cooldown_remaining >= 14.0f - 1e-4f,
-          "apply_remote sets global_cooldown_remaining >= 14.0f for normal intensity");
+    CHECK(client.global_cooldown_remaining >= 120.0f - 1e-4f,
+          "apply_remote sets global_cooldown_remaining >= 120.0f for normal intensity");
 
     /* Valid wire ID #2 rotates prev_event_id <- last_event_id and respects Chaos intensity */
     s2cp_event_trigger_t w2 = w1;
@@ -945,8 +973,8 @@ static void test_apply_remote_validation_and_state(void) {
     CHECK(client.prev_event_id == EVT_ORBITAL_LOCK, "apply_remote shifts prev_event_id");
     CHECK(client.trigger_counts[EVT_SNIPER_OVERWATCH] == 1u && client.total_triggers == 2u,
           "apply_remote tracks second trigger count");
-    CHECK(client.global_cooldown_remaining >= 10.0f - 1e-4f,
-          "apply_remote sets global_cooldown_remaining >= 10.0f under 2.0x intensity");
+    CHECK(client.global_cooldown_remaining >= 60.0f - 1e-4f,
+          "apply_remote sets global_cooldown_remaining >= 60.0f under 2.0x intensity");
 }
 
 static void test_floor_cleared_and_suspend_triggers(void) {
@@ -1353,10 +1381,10 @@ static void test_json_registry_30_events_and_fallback(void) {
         float       min_global_cd;
     };
     static const struct regime30 kRegimes[4] = {
-        { "v12-solo-normal", 1u, false, 1.0f, 14.0f },
-        { "v12-solo-chaos",  1u, true,  2.0f, 10.0f },
-        { "v12-coop-normal", 2u, false, 1.0f, 14.0f },
-        { "v12-coop-chaos",  2u, true,  2.0f, 10.0f }
+        { "v12-solo-normal", 1u, false, 1.0f, 120.0f },
+        { "v12-solo-chaos",  1u, true,  1.0f,  60.0f },
+        { "v12-coop-normal", 2u, false, 1.0f, 120.0f },
+        { "v12-coop-chaos",  2u, true,  1.0f,  60.0f }
     };
 
     bool seen_solo[S2CP_EVENT_CAPACITY];
@@ -1379,7 +1407,7 @@ static void test_json_registry_30_events_and_fallback(void) {
             float last_fire_t = -1000.0f;
             const float dt = 0.5f;
 
-            for (uint32_t step = 0u; step < 9000u && total_fired < 60u; ++step) {
+            for (uint32_t step = 0u; step < 36000u && total_fired < 60u; ++step) {
                 sim_t += dt;
                 s2cp_game_snapshot_t snap = make_neutral_snap(8000u + step);
                 snap.player_count = reg->player_count;
@@ -1387,12 +1415,12 @@ static void test_json_registry_30_events_and_fallback(void) {
                 snap.event_cadence_scale = reg->scale;
                 snap.kill_count_total = step / 4u;
                 snap.terror_level = step / 150u;
-                snap.kills_in_last_10s = ((step % 40u) < 12u) ? 5u : (((step % 28u) < 10u) ? 3u : 1u);
-                snap.any_player_overheating = ((step % 70u) >= 10u && (step % 70u) <= 13u);
+                snap.kills_in_last_10s = ((step % 41u) < 12u) ? 5u : (((step % 29u) < 10u) ? 3u : 1u);
+                snap.any_player_overheating = ((step % 73u) >= 10u && (step % 73u) <= 23u);
                 snap.overheat_target_entity_id = snap.any_player_overheating ? 77u : 0u;
-                snap.min_player_health_pct = ((step % 220u) >= 150u && (step % 220u) <= 156u) ? 0.20f : 0.85f;
+                snap.min_player_health_pct = ((step % 223u) >= 150u && (step % 223u) <= 169u) ? 0.20f : 0.85f;
                 snap.boss_just_killed = (step == 600u || step == 1400u || step == 2200u);
-                snap.coop_min_ally_distance_m = (reg->player_count >= 2u && (step % 90u) < 16u) ? 5.0f : 22.0f;
+                snap.coop_min_ally_distance_m = (reg->player_count >= 2u && (step % 89u) < 28u) ? 5.0f : 22.0f;
                 snap.living_player_count = (uint8_t)reg->player_count;
                 snap.living_player_entity_ids[0] = 42u;
                 snap.living_player_entity_ids[1] = 84u;
@@ -1536,6 +1564,168 @@ static void test_disable_event_director_and_quiet_sector(void) {
           "apply_remote works when enabled=true");
 }
 
+static void test_custom_intervals_and_chaos_scale(void) {
+    s2cp_event_director_t dir;
+    s2cp_triggered_event_t evt;
+    s2cp_game_snapshot_t snap;
+
+    /* 1. Default intervals after init: 120.0f normal / 60.0f Chaos */
+    s2cp_event_director_init(&dir, 0x314159u, true);
+    CHECK(fabsf(dir.event_interval_sec - 120.0f) < 1e-4f,
+          "default event_interval_sec == 120.0f");
+    CHECK(fabsf(dir.chaos_event_interval_sec - 60.0f) < 1e-4f,
+          "default chaos_event_interval_sec == 60.0f");
+
+    /* 2. Custom INI intervals (90.0f normal / 45.0f Chaos) at ChaosScale = 1.0f */
+    s2cp_event_director_set_intervals(&dir, 90.0f, 45.0f);
+    CHECK(fabsf(dir.event_interval_sec - 90.0f) < 1e-4f,
+          "custom event_interval_sec == 90.0f");
+    CHECK(fabsf(dir.chaos_event_interval_sec - 45.0f) < 1e-4f,
+          "custom chaos_event_interval_sec == 45.0f");
+
+    snap = make_neutral_snap(7000u);
+    snap.any_player_overheating = true;
+    CHECK(s2cp_event_director_step(&dir, 0.1f, &snap, &evt) &&
+          evt.event_id == EVT_THERMAL_RUPTURE,
+          "custom 90s normal: initial trigger");
+    snap.any_player_overheating = false;
+    snap.min_player_health_pct = 0.10f;
+    CHECK(!s2cp_event_director_step(&dir, 89.5f, &snap, &evt),
+          "custom 90s normal: blocks at 89.5s (<90.0s)");
+    CHECK(s2cp_event_director_step(&dir, 0.6f, &snap, &evt) &&
+          evt.event_id == EVT_CHASSIS_BREACH,
+          "custom 90s normal: allows at 90.1s (>=90.0s)");
+
+    s2cp_event_director_init(&dir, 0x31415Au, true);
+    s2cp_event_director_set_intervals(&dir, 90.0f, 45.0f);
+    snap = make_neutral_snap(7100u);
+    snap.chaos_protocol_active = true;
+    snap.event_cadence_scale = 1.0f;
+    snap.any_player_overheating = true;
+    CHECK(s2cp_event_director_step(&dir, 0.1f, &snap, &evt) &&
+          evt.event_id == EVT_THERMAL_RUPTURE,
+          "custom 45s Chaos: initial trigger");
+    CHECK(evt.intensity_bps == 20000u,
+          "custom 45s Chaos keeps intensity_bps == 20000");
+    snap.any_player_overheating = false;
+    snap.min_player_health_pct = 0.10f;
+    CHECK(!s2cp_event_director_step(&dir, 44.5f, &snap, &evt),
+          "custom 45s Chaos: blocks at 44.5s (<45.0s, no double-halving)");
+    CHECK(s2cp_event_director_step(&dir, 0.6f, &snap, &evt) &&
+          evt.event_id == EVT_CHASSIS_BREACH,
+          "custom 45s Chaos: allows at 45.1s (>=45.0s)");
+
+    /* 3. ChaosScale table on default 120.0f / 60.0f intervals */
+    struct scale_case {
+        const char *label;
+        bool        chaos;
+        float       scale;
+        float       expected_gcd;
+    };
+    static const struct scale_case kScaleCases[6] = {
+        { "normal scale=1.0", false, 1.0f, 120.0f },
+        { "chaos  scale=1.0", true,  1.0f,  60.0f },
+        { "normal scale=2.0", false, 2.0f,  60.0f },
+        { "chaos  scale=2.0", true,  2.0f,  30.0f },
+        { "normal scale=0.5", false, 0.5f, 240.0f },
+        { "chaos  scale=0.5", true,  0.5f, 120.0f }
+    };
+    for (size_t i = 0u; i < 6u; ++i) {
+        const struct scale_case *sc = &kScaleCases[i];
+        s2cp_event_director_init(&dir, 0x314160u + (uint32_t)i, true);
+        snap = make_neutral_snap(7200u + (uint32_t)i * 10u);
+        snap.chaos_protocol_active = sc->chaos;
+        snap.event_cadence_scale = sc->scale;
+        snap.any_player_overheating = true;
+        CHECK(s2cp_event_director_step(&dir, 0.1f, &snap, &evt) &&
+              evt.event_id == EVT_THERMAL_RUPTURE,
+              "ChaosScale table: initial trigger");
+        snap.any_player_overheating = false;
+        snap.min_player_health_pct = 0.10f;
+        CHECK(!s2cp_event_director_step(&dir, sc->expected_gcd - 0.5f, &snap, &evt),
+              "ChaosScale table: blocks 0.5s before expected cooldown");
+        CHECK(s2cp_event_director_step(&dir, 0.6f, &snap, &evt) &&
+              evt.event_id == EVT_CHASSIS_BREACH,
+              "ChaosScale table: allows after expected cooldown");
+    }
+
+    /* 4. Clamping [10.0, 600.0] / [5.0, 600.0] and non-finite fallback */
+    s2cp_event_director_init(&dir, 0x314170u, true);
+    s2cp_event_director_set_intervals(&dir, 1.0f, 1.0f);
+    CHECK(fabsf(dir.event_interval_sec - 10.0f) < 1e-4f,
+          "set_intervals clamps low normal interval to 10.0f");
+    CHECK(fabsf(dir.chaos_event_interval_sec - 5.0f) < 1e-4f,
+          "set_intervals clamps low chaos interval to 5.0f");
+
+    s2cp_event_director_set_intervals(&dir, 9999.0f, 9999.0f);
+    CHECK(fabsf(dir.event_interval_sec - 600.0f) < 1e-4f,
+          "set_intervals clamps high normal interval to 600.0f");
+    CHECK(fabsf(dir.chaos_event_interval_sec - 600.0f) < 1e-4f,
+          "set_intervals clamps high chaos interval to 600.0f");
+
+    s2cp_event_director_set_intervals(&dir, NAN, INFINITY);
+    CHECK(fabsf(dir.event_interval_sec - 120.0f) < 1e-4f,
+          "set_intervals non-finite normal interval falls back to 120.0f");
+    CHECK(fabsf(dir.chaos_event_interval_sec - 60.0f) < 1e-4f,
+          "set_intervals non-finite chaos interval falls back to 60.0f");
+
+    /* 5. Anti-spam rotation preserved under custom intervals (90.0f / 45.0f) */
+    for (int chaos_mode = 0; chaos_mode <= 1; ++chaos_mode) {
+        bool chaos = (chaos_mode != 0);
+        float min_gap = chaos ? 45.0f : 90.0f;
+        s2cp_event_director_init(&dir, 0x314180u + (uint32_t)chaos_mode, true);
+        s2cp_event_director_set_intervals(&dir, 90.0f, 45.0f);
+
+        s2cp_event_id_t history[24];
+        uint32_t counts[EVT_MAX_COUNT];
+        memset(counts, 0, sizeof(counts));
+        uint32_t total_fired = 0u;
+        float sim_t = 0.0f;
+        float last_fire_t = -1000.0f;
+        const float dt = 0.5f;
+
+        for (uint32_t step = 0u; step < 12000u && total_fired < 20u; ++step) {
+            sim_t += dt;
+            s2cp_game_snapshot_t rs = make_neutral_snap(7500u + step);
+            rs.player_count = 2u;
+            rs.chaos_protocol_active = chaos;
+            rs.event_cadence_scale = 1.0f;
+            rs.kill_count_total = step / 4u;
+            rs.terror_level = step / 180u;
+            rs.kills_in_last_10s = ((step % 40u) < 12u) ? 5u : 1u;
+            rs.any_player_overheating = ((step % 70u) >= 10u && (step % 70u) <= 13u);
+            rs.overheat_target_entity_id = rs.any_player_overheating ? 77u : 0u;
+            rs.min_player_health_pct = ((step % 220u) >= 150u && (step % 220u) <= 156u) ? 0.20f : 0.85f;
+            rs.coop_min_ally_distance_m = ((step % 90u) < 16u) ? 5.0f : 22.0f;
+
+            if (s2cp_event_director_step(&dir, dt, &rs, &evt)) {
+                if (total_fired > 0u) {
+                    float gap = sim_t - last_fire_t;
+                    CHECK(gap + 1e-3f >= min_gap,
+                          "custom interval rotation enforces minimum global cooldown");
+                    CHECK(evt.event_id != history[total_fired - 1u],
+                          "custom interval rotation blocks back-to-back repeat");
+                }
+                if (total_fired >= 3u) {
+                    CHECK(!(evt.event_id == history[total_fired - 2u] &&
+                            history[total_fired - 1u] == history[total_fired - 3u]),
+                          "custom interval rotation blocks A-B-A-B ping-pong");
+                }
+                last_fire_t = sim_t;
+                history[total_fired++] = evt.event_id;
+                counts[evt.event_id]++;
+            }
+        }
+        CHECK(total_fired == 20u, "custom interval rotation fired 20 events");
+        uint32_t max_cnt = 0u;
+        for (int id = 1; id < EVT_MAX_COUNT; ++id) {
+            if (counts[id] > max_cnt) max_cnt = counts[id];
+        }
+        CHECK(max_cnt * 100u <= total_fired * 30u,
+              "custom interval rotation respects <=30% max share cap");
+    }
+}
+
 int main(void) {
     test_splitmix64_reference_vectors();
     test_event_metadata_table();
@@ -1549,6 +1739,7 @@ int main(void) {
     test_floor_cleared_and_suspend_triggers();
     test_json_registry_30_events_and_fallback();
     test_disable_event_director_and_quiet_sector();
+    test_custom_intervals_and_chaos_scale();
 
     if (g_failures == 0) {
         printf("[PASS] test_event_director: all assertions passed.\n");

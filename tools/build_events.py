@@ -560,6 +560,7 @@ EVENTS_REGISTRY = {
             "id": 1,
             "code_name": "EVT_CHAMBER_OVERPRESSURE",
             "depot_action_subid": 101,
+            "icon_0_0_id": 1889056255,
             "client_local_action_subid": 0,
             "client_local_on_host": True,
             "exec_scope": "LOCAL_ALL_PEERS",
@@ -583,6 +584,7 @@ EVENTS_REGISTRY = {
             "id": 2,
             "code_name": "EVT_HUNTER_SQUAD",
             "depot_action_subid": 102,
+            "icon_0_0_id": 1819671176,
             "client_local_action_subid": 0,
             "client_local_on_host": True,
             "exec_scope": "HOST_ONLY_WORLD_SPAWN",
@@ -613,6 +615,7 @@ EVENTS_REGISTRY = {
             "id": 3,
             "code_name": "EVT_ORBITAL_LOCK",
             "depot_action_subid": 103,
+            "icon_0_0_id": 1931284260,
             "client_local_action_subid": 0,
             "client_local_on_host": True,
             "exec_scope": "HOST_ONLY_WORLD_SPAWN",
@@ -639,6 +642,7 @@ EVENTS_REGISTRY = {
             "id": 4,
             "code_name": "EVT_THERMAL_RUPTURE",
             "depot_action_subid": 104,
+            "icon_0_0_id": 1291934022,
             "client_local_action_subid": 0,
             "client_local_on_host": True,
             "exec_scope": "LOCAL_ALL_PEERS",
@@ -662,6 +666,7 @@ EVENTS_REGISTRY = {
             "id": 5,
             "code_name": "EVT_SHIELD_INTERFERENCE",
             "depot_action_subid": 105,
+            "icon_0_0_id": 1265989659,
             "client_local_action_subid": 0,
             "client_local_on_host": True,
             "exec_scope": "LOCAL_ALL_PEERS",
@@ -686,6 +691,7 @@ EVENTS_REGISTRY = {
             "id": 6,
             "code_name": "EVT_CHASSIS_BREACH",
             "depot_action_subid": 106,
+            "icon_0_0_id": 718474524,
             "client_local_action_subid": 134,
             "client_local_on_host": True,
             "exec_scope": "HOST_ONLY_WORLD_SPAWN",
@@ -709,6 +715,7 @@ EVENTS_REGISTRY = {
             "id": 7,
             "code_name": "EVT_RIGGED_DROP",
             "depot_action_subid": 107,
+            "icon_0_0_id": 173965660,
             "client_local_action_subid": 0,
             "client_local_on_host": True,
             "exec_scope": "HOST_ONLY_WORLD_SPAWN",
@@ -733,6 +740,7 @@ EVENTS_REGISTRY = {
             "id": 8,
             "code_name": "EVT_GRID_BLACKOUT",
             "depot_action_subid": 108,
+            "icon_0_0_id": 1985299700,
             "client_local_action_subid": 135,
             "client_local_on_host": True,
             "exec_scope": "HOST_ONLY_WORLD_SPAWN",
@@ -759,6 +767,7 @@ EVENTS_REGISTRY = {
             "id": 9,
             "code_name": "EVT_ACIDIC_FALLOUT",
             "depot_action_subid": 109,
+            "icon_0_0_id": 1035313327,
             "client_local_action_subid": 0,
             "client_local_on_host": True,
             "exec_scope": "LOCAL_ALL_PEERS",
@@ -785,6 +794,7 @@ EVENTS_REGISTRY = {
             "id": 10,
             "code_name": "EVT_SNIPER_OVERWATCH",
             "depot_action_subid": 110,
+            "icon_0_0_id": 1862217066,
             "client_local_action_subid": 0,
             "client_local_on_host": True,
             "exec_scope": "HOST_ONLY_WORLD_SPAWN",
@@ -811,6 +821,7 @@ EVENTS_REGISTRY = {
             "id": 11,
             "code_name": "EVT_MAGAZINE_LOCK",
             "depot_action_subid": 111,
+            "icon_0_0_id": 1570312248,
             "client_local_action_subid": 0,
             "client_local_on_host": True,
             "exec_scope": "LOCAL_ALL_PEERS",
@@ -837,6 +848,7 @@ EVENTS_REGISTRY = {
             "id": 12,
             "code_name": "EVT_SHOCK_ASSAULT",
             "depot_action_subid": 112,
+            "icon_0_0_id": 229263114,
             "client_local_action_subid": 0,
             "client_local_on_host": True,
             "exec_scope": "HOST_ONLY_WORLD_SPAWN",
@@ -868,6 +880,7 @@ EVENTS_REGISTRY = {
             "id": 13,
             "code_name": "EVT_PRIORITY_TARGET",
             "depot_action_subid": 113,
+            "icon_0_0_id": 145030544,
             "client_local_action_subid": 131,
             "client_local_on_host": True,
             "exec_scope": "HOST_ONLY_WORLD_SPAWN",
@@ -893,6 +906,7 @@ EVENTS_REGISTRY = {
             "id": 14,
             "code_name": "EVT_SUPPRESSION_PYLONS",
             "depot_action_subid": 114,
+            "icon_0_0_id": 1509923517,
             "client_local_action_subid": 0,
             "client_local_on_host": True,
             "exec_scope": "HOST_ONLY_WORLD_SPAWN",
@@ -919,6 +933,7 @@ EVENTS_REGISTRY = {
             "id": 15,
             "code_name": "EVT_EXECUTION_WARRANT",
             "depot_action_subid": 115,
+            "icon_0_0_id": 785443300,
             "client_local_action_subid": 0,
             "client_local_on_host": True,
             "exec_scope": "HOST_ONLY_WORLD_SPAWN",
@@ -946,6 +961,7 @@ EVENTS_REGISTRY = {
             "id": 16,
             "code_name": "EVT_DOUBLE_FEED_SURGE",
             "depot_action_subid": 116,
+            "icon_0_0_id": 1699826483,
             "client_local_action_subid": 0,
             "client_local_on_host": True,
             "exec_scope": "LOCAL_ALL_PEERS",
@@ -972,6 +988,7 @@ EVENTS_REGISTRY = {
             "id": 17,
             "code_name": "EVT_MORTAR_BARRAGE",
             "depot_action_subid": 117,
+            "icon_0_0_id": 2097874443,
             "client_local_action_subid": 132,
             "client_local_on_host": True,
             "exec_scope": "HOST_ONLY_WORLD_SPAWN",
@@ -995,6 +1012,7 @@ EVENTS_REGISTRY = {
             "id": 18,
             "code_name": "EVT_CHRONO_RIFT",
             "depot_action_subid": 118,
+            "icon_0_0_id": 20120556,
             "client_local_action_subid": 133,
             "client_local_on_host": True,
             "exec_scope": "HOST_ONLY_WORLD_SPAWN",
@@ -1021,6 +1039,7 @@ EVENTS_REGISTRY = {
             "id": 19,
             "code_name": "EVT_TOXIC_CONTAINMENT",
             "depot_action_subid": 119,
+            "icon_0_0_id": 1162006000,
             "client_local_action_subid": 0,
             "client_local_on_host": True,
             "exec_scope": "HOST_ONLY_WORLD_SPAWN",
@@ -1045,6 +1064,7 @@ EVENTS_REGISTRY = {
             "id": 20,
             "code_name": "EVT_FIREBOX_AIRDROP",
             "depot_action_subid": 120,
+            "icon_0_0_id": 713932005,
             "client_local_action_subid": 0,
             "client_local_on_host": True,
             "exec_scope": "HOST_ONLY_WORLD_SPAWN",
@@ -1069,6 +1089,7 @@ EVENTS_REGISTRY = {
             "id": 21,
             "code_name": "EVT_OPTICS_JAMMING",
             "depot_action_subid": 121,
+            "icon_0_0_id": 991851514,
             "client_local_action_subid": 0,
             "client_local_on_host": True,
             "exec_scope": "LOCAL_ALL_PEERS",
@@ -1094,6 +1115,7 @@ EVENTS_REGISTRY = {
             "id": 22,
             "code_name": "EVT_RIOT_PHALANX",
             "depot_action_subid": 122,
+            "icon_0_0_id": 740011288,
             "client_local_action_subid": 0,
             "client_local_on_host": True,
             "exec_scope": "HOST_ONLY_WORLD_SPAWN",
@@ -1124,6 +1146,7 @@ EVENTS_REGISTRY = {
             "id": 23,
             "code_name": "EVT_ION_LANCE_SWEEP",
             "depot_action_subid": 123,
+            "icon_0_0_id": 1985682317,
             "client_local_action_subid": 136,
             "client_local_on_host": True,
             "exec_scope": "HOST_ONLY_WORLD_SPAWN",
@@ -1150,6 +1173,7 @@ EVENTS_REGISTRY = {
             "id": 24,
             "code_name": "EVT_ARC_STORM_FRONT",
             "depot_action_subid": 124,
+            "icon_0_0_id": 288160468,
             "client_local_action_subid": 137,
             "client_local_on_host": True,
             "exec_scope": "HOST_ONLY_WORLD_SPAWN",
@@ -1176,6 +1200,7 @@ EVENTS_REGISTRY = {
             "id": 25,
             "code_name": "EVT_RECOIL_FEEDBACK",
             "depot_action_subid": 125,
+            "icon_0_0_id": 1542466378,
             "client_local_action_subid": 0,
             "client_local_on_host": True,
             "exec_scope": "LOCAL_ALL_PEERS",
@@ -1202,6 +1227,7 @@ EVENTS_REGISTRY = {
             "id": 26,
             "code_name": "EVT_THERMAL_THROTTLE",
             "depot_action_subid": 126,
+            "icon_0_0_id": 1424082880,
             "client_local_action_subid": 0,
             "client_local_on_host": True,
             "exec_scope": "LOCAL_ALL_PEERS",
@@ -1228,6 +1254,7 @@ EVENTS_REGISTRY = {
             "id": 27,
             "code_name": "EVT_SIEGE_SPIDER_NEST",
             "depot_action_subid": 127,
+            "icon_0_0_id": 1148977167,
             "client_local_action_subid": 0,
             "client_local_on_host": True,
             "exec_scope": "HOST_ONLY_WORLD_SPAWN",
@@ -1252,6 +1279,7 @@ EVENTS_REGISTRY = {
             "id": 28,
             "code_name": "EVT_BREACHER_SPEARHEAD",
             "depot_action_subid": 128,
+            "icon_0_0_id": 498897811,
             "client_local_action_subid": 0,
             "client_local_on_host": True,
             "exec_scope": "HOST_ONLY_WORLD_SPAWN",
@@ -1279,6 +1307,7 @@ EVENTS_REGISTRY = {
             "id": 29,
             "code_name": "EVT_SIGNAL_DISRUPTOR",
             "depot_action_subid": 129,
+            "icon_0_0_id": 85304937,
             "client_local_action_subid": 138,
             "client_local_on_host": True,
             "exec_scope": "HOST_ONLY_WORLD_SPAWN",
@@ -1305,6 +1334,7 @@ EVENTS_REGISTRY = {
             "id": 30,
             "code_name": "EVT_CROSSFIRE_PROTOCOL",
             "depot_action_subid": 130,
+            "icon_0_0_id": 471747790,
             "client_local_action_subid": 139,
             "client_local_on_host": True,
             "exec_scope": "HOST_ONLY_WORLD_SPAWN",
@@ -1740,7 +1770,7 @@ def build_all() -> None:
             is_debuff=True,
             use_lifetime=True,
             lifetime=3.0,
-            icon_id=1425367719,
+            icon_id=718474524,
             compendium_category_ids=[841],
         ),
         108: make_action(
@@ -1761,7 +1791,7 @@ def build_all() -> None:
             is_debuff=True,
             use_lifetime=True,
             lifetime=3.0,
-            icon_id=1715793369,
+            icon_id=1985299700,
             compendium_category_ids=[841],
         ),
         134: make_action(
@@ -1796,7 +1826,7 @@ def build_all() -> None:
             is_debuff=True,
             use_lifetime=True,
             lifetime=14.0,
-            icon_id=1425367719,
+            icon_id=718474524,
         ),
         135: make_action(
             sub_id=135,
@@ -1832,7 +1862,7 @@ def build_all() -> None:
             is_debuff=True,
             use_lifetime=True,
             lifetime=8.0,
-            icon_id=1715793369,
+            icon_id=1985299700,
         ),
         # --- 9 New Event World/Main Actions (113..121) + 3 Client-Local Actions (131..133) ---
         # 13. PRIORITY TARGET (113 host wave + 131 targeted local mark debuff)
@@ -1854,7 +1884,7 @@ def build_all() -> None:
             is_debuff=True,
             use_lifetime=True,
             lifetime=3.0,
-            icon_id=991851514,
+            icon_id=145030544,
             compendium_category_ids=[841],
         ),
         131: make_action(
@@ -1889,7 +1919,7 @@ def build_all() -> None:
             is_debuff=True,
             use_lifetime=True,
             lifetime=15.0,
-            icon_id=991851514,
+            icon_id=145030544,
         ),
         # 14. SUPPRESSION PYLONS (114)
         114: make_action(
@@ -1924,7 +1954,7 @@ def build_all() -> None:
             use_lifetime=True,
             lifetime=6.0,
             charges_consumed=1,
-            icon_id=85304937,
+            icon_id=1509923517,
             compendium_category_ids=[841],
         ),
         # 15. EXECUTION WARRANT (115)
@@ -1947,7 +1977,7 @@ def build_all() -> None:
             is_debuff=True,
             use_lifetime=True,
             lifetime=4.0,
-            icon_id=1819671176,
+            icon_id=785443300,
             compendium_category_ids=[841],
         ),
         # 16. DOUBLE-FEED SURGE (116 - LOCAL_ALL_PEERS)
@@ -1990,7 +2020,7 @@ def build_all() -> None:
             is_debuff=True,
             use_lifetime=True,
             lifetime=14.0,
-            icon_id=2124198068,
+            icon_id=1699826483,
             compendium_category_ids=[841],
         ),
         # 17. MORTAR BARRAGE (117 host wave+mortar + 132 local blast vulnerability)
@@ -2025,7 +2055,7 @@ def build_all() -> None:
             use_lifetime=True,
             lifetime=6.0,
             charges_consumed=1,
-            icon_id=1818575501,
+            icon_id=2097874443,
             compendium_category_ids=[841],
         ),
         132: make_action(
@@ -2056,7 +2086,7 @@ def build_all() -> None:
             is_debuff=True,
             use_lifetime=True,
             lifetime=12.0,
-            icon_id=1818575501,
+            icon_id=2097874443,
         ),
         # 18. CHRONO RIFT (118 host wave+Time Rift w/ 12s Despawn + 133 local range/speed debuff)
         118: make_action(
@@ -2097,7 +2127,7 @@ def build_all() -> None:
             use_lifetime=True,
             lifetime=6.0,
             charges_consumed=1,
-            icon_id=1715793369,
+            icon_id=20120556,
             compendium_category_ids=[841],
         ),
         133: make_action(
@@ -2132,7 +2162,7 @@ def build_all() -> None:
             is_debuff=True,
             use_lifetime=True,
             lifetime=12.0,
-            icon_id=1715793369,
+            icon_id=20120556,
         ),
         # 19. TOXIC CONTAINMENT (119)
         119: make_action(
@@ -2167,7 +2197,7 @@ def build_all() -> None:
             use_lifetime=True,
             lifetime=6.0,
             charges_consumed=1,
-            icon_id=184152513,
+            icon_id=1162006000,
             compendium_category_ids=[841],
         ),
         # 20. FIREBOX AIRDROP (120)
@@ -2202,7 +2232,7 @@ def build_all() -> None:
             use_lifetime=True,
             lifetime=6.0,
             charges_consumed=1,
-            icon_id=753290377,
+            icon_id=713932005,
             compendium_category_ids=[841],
         ),
         # 21. OPTICS JAMMING (121 - LOCAL_ALL_PEERS)
@@ -2269,7 +2299,7 @@ def build_all() -> None:
             is_debuff=True,
             use_lifetime=True,
             lifetime=3.0,
-            icon_id=1819671176,
+            icon_id=740011288,
             compendium_category_ids=[841],
         ),
         # 23. ION LANCE SWEEP (123 + local 136)
@@ -2304,7 +2334,7 @@ def build_all() -> None:
             use_lifetime=True,
             lifetime=6.0,
             charges_consumed=1,
-            icon_id=991851514,
+            icon_id=1985682317,
             compendium_category_ids=[841],
         ),
         136: make_action(
@@ -2338,7 +2368,7 @@ def build_all() -> None:
             is_debuff=True,
             use_lifetime=True,
             lifetime=12.0,
-            icon_id=991851514,
+            icon_id=1985682317,
         ),
         # 24. ARC STORM FRONT (124 + local 137)
         124: make_action(
@@ -2372,7 +2402,7 @@ def build_all() -> None:
             use_lifetime=True,
             lifetime=6.0,
             charges_consumed=1,
-            icon_id=1715793369,
+            icon_id=288160468,
             compendium_category_ids=[841],
         ),
         137: make_action(
@@ -2406,7 +2436,7 @@ def build_all() -> None:
             is_debuff=True,
             use_lifetime=True,
             lifetime=10.0,
-            icon_id=1715793369,
+            icon_id=288160468,
         ),
         # 25. RECOIL FEEDBACK (125 - LOCAL_ALL_PEERS)
         125: make_action(
@@ -2442,7 +2472,7 @@ def build_all() -> None:
             is_debuff=True,
             use_lifetime=True,
             lifetime=12.0,
-            icon_id=1425367719,
+            icon_id=1542466378,
             compendium_category_ids=[841],
         ),
         # 26. THERMAL THROTTLE (126 - LOCAL_ALL_PEERS)
@@ -2479,7 +2509,7 @@ def build_all() -> None:
             is_debuff=True,
             use_lifetime=True,
             lifetime=12.0,
-            icon_id=184152513,
+            icon_id=1424082880,
             compendium_category_ids=[841],
         ),
         # 27. SIEGE SPIDER NEST (127)
@@ -2514,7 +2544,7 @@ def build_all() -> None:
             use_lifetime=True,
             lifetime=6.0,
             charges_consumed=1,
-            icon_id=1818575501,
+            icon_id=1148977167,
             compendium_category_ids=[841],
         ),
         # 28. BREACHER SPEARHEAD (128)
@@ -2549,7 +2579,7 @@ def build_all() -> None:
             use_lifetime=True,
             lifetime=6.0,
             charges_consumed=1,
-            icon_id=748538250,
+            icon_id=498897811,
             compendium_category_ids=[841],
         ),
         # 29. SIGNAL DISRUPTOR (129 + local 138)
@@ -2653,7 +2683,7 @@ def build_all() -> None:
             use_lifetime=True,
             lifetime=6.0,
             charges_consumed=1,
-            icon_id=1715793369,
+            icon_id=471747790,
             compendium_category_ids=[841],
         ),
         139: make_action(
@@ -2688,20 +2718,26 @@ def build_all() -> None:
             is_debuff=True,
             use_lifetime=True,
             lifetime=12.0,
-            icon_id=1715793369,
+            icon_id=471747790,
         ),
     }
 
     for aid, data in event_actions.items():
         write_json(ACTION_DIR / f"{CREATOR_ID}_{DEPOT_ID}_{aid}.json", data)
 
-    # 6. Idempotently tag static baseline event Actions (101..105, 107, 109..112) with Sector Events category (841)
+    # 6. Idempotently tag static baseline event Actions (101..105, 107, 109..112) with Sector Events category (841) and unique Icon
+    icon_by_subid = {ev["depot_action_subid"]: ev["icon_0_0_id"] for ev in EVENTS_REGISTRY["events"]}
     baseline_event_ids = (101, 102, 103, 104, 105, 107, 109, 110, 111, 112)
     patched_baseline = 0
     for aid in baseline_event_ids:
         ap = ACTION_DIR / f"{CREATOR_ID}_{DEPOT_ID}_{aid}.json"
         data = json.loads(ap.read_text(encoding="utf-8"))
-        if ensure_category_tag(data, 841):
+        changed = ensure_category_tag(data, 841)
+        target_icon = icon_by_subid[aid]
+        if (data.get("Icon") or {}).get("_idInDepot") != target_icon:
+            data["Icon"] = depot_ref(target_icon)
+            changed = True
+        if changed:
             write_json(ap, data)
             patched_baseline += 1
 

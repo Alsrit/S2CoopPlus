@@ -53,6 +53,10 @@ BANNED_RESULT_TYPES = (
 )
 
 VALID_EXEC_SCOPES = {"LOCAL_ALL_PEERS", "HOST_ONLY_WORLD_SPAWN"}
+SPRITE_RESOURCE_TYPES = {
+    55, 57, 61, 66, 67, 68, 69, 70, 71, 72, 73,
+    74, 75, 76, 79, 80, 81, 82, 83, 84, 85,
+}
 VALID_TARGET_POLICIES = {
     "ALL_PLAYERS",
     "LIVING_PLAYERS",
@@ -210,6 +214,7 @@ class TestDepotValidation(unittest.TestCase):
         cls.official_ids = set()
         cls.official_config_states = {}
         cls.official_entities = {}
+        cls.official_assets = {}
         for p in glob.glob(str(OFFICIAL_0_0_DIR / "**" / "*.json"), recursive=True):
             data = json.loads(Path(p).read_text(encoding="utf-8"))
             rid = (data.get("ResourceID") or {}).get("_idInDepot")
@@ -218,6 +223,8 @@ class TestDepotValidation(unittest.TestCase):
                 cls.official_config_states[rid] = data.get("ConfigState")
                 if Path(p).parent.name == "GameEntity":
                     cls.official_entities[rid] = data
+                elif Path(p).parent.name == "Asset":
+                    cls.official_assets[rid] = data
         assert len(cls.official_ids) > 1000, "Failed to index Official Depots 0_0 configurations"
 
         cls.custom_configs = {}
@@ -852,6 +859,7 @@ class TestDepotValidation(unittest.TestCase):
             "DifficultyModifierConfig files on disk must match modifiers_spec.json 1-to-1",
         )
 
+        mod_icon_ids = []
         for mid, spec in sorted(spec_by_id.items()):
             m = self.modifiers_by_id[mid]
             mult = float(spec["multiplier"])
@@ -864,6 +872,34 @@ class TestDepotValidation(unittest.TestCase):
             self.assertEqual(m["Description"]["_idInDepot"], spec["desc_loc_id"])
             self.assertIsNotNone(m["SecondayDescription"], f"Modifier {mid} missing SecondayDescription")
             self.assertEqual(m["SecondayDescription"]["_idInDepot"], spec["secdesc_loc_id"])
+
+            mod_icon = m.get("Icon") or {}
+            self.assertEqual((mod_icon.get("_depotID") or {}).get("CreatorID"), 0)
+            self.assertEqual((mod_icon.get("_depotID") or {}).get("ID"), 0)
+            mod_icon_id = mod_icon.get("_idInDepot")
+            self.assertEqual(
+                mod_icon_id,
+                spec["icon_0_0_id"],
+                f"Modifier {mid} DifficultyModifierConfig Icon {mod_icon_id} != modifiers_spec icon_0_0_id {spec['icon_0_0_id']}",
+            )
+            self.assertNotIn(mod_icon_id, BANNED_0_0_IDS)
+            self.assertIn(
+                mod_icon_id,
+                self.official_assets,
+                f"Modifier {mid} Icon 0_0_{mod_icon_id} must resolve to an official 0_0 AssetConfiguration",
+            )
+            mod_asset = self.official_assets[mod_icon_id]
+            self.assertEqual(
+                mod_asset.get("Type"),
+                43,
+                f"Modifier {mid} Icon 0_0_{mod_icon_id} must have Type == 43",
+            )
+            self.assertEqual(
+                mod_asset.get("SourceType"),
+                2,
+                f"Modifier {mid} Icon 0_0_{mod_icon_id} must have SourceType == 2",
+            )
+            mod_icon_ids.append(mod_icon_id)
 
             player_ids = [a["_idInDepot"] for a in (m.get("ActionsOnlyPlayers") or [])]
             hostile_ids = [a["_idInDepot"] for a in (m.get("ActionsPlayerHostileTeams") or [])]
@@ -901,6 +937,13 @@ class TestDepotValidation(unittest.TestCase):
                     f"Modifier {mid} {lang} SecondayDescription exceeds 3 sentences: {txt!r}",
                 )
 
+        self.assertEqual(len(mod_icon_ids), 25)
+        self.assertEqual(
+            len(set(mod_icon_ids)),
+            25,
+            f"All 25 difficulty modifiers must have unique icons, got {len(set(mod_icon_ids))}/25 unique",
+        )
+
         # Validate Quiet Sector (269): +0%, icon 0_0_1426312791, empty actions, locs 817..819
         m269 = self.modifiers_by_id[269]
         spec269 = spec_by_id[269]
@@ -934,6 +977,7 @@ class TestDepotValidation(unittest.TestCase):
 
         # 2. Compendium 861 (Sector Events) & 862 (Sector Modifiers)
         self.assertEqual(set(self.compendiums_by_id.keys()), {861, 862})
+        comp_icon_ids = []
         for comp_id, cat_id, name_loc, desc_loc in (
             (861, 841, 821, 825),
             (862, 842, 822, 826),
@@ -945,8 +989,31 @@ class TestDepotValidation(unittest.TestCase):
             icon = comp.get("Icon") or {}
             self.assertEqual((icon.get("_depotID") or {}).get("CreatorID"), 0)
             self.assertEqual((icon.get("_depotID") or {}).get("ID"), 0)
-            self.assertIn(icon.get("_idInDepot"), self.official_ids, f"Compendium {comp_id} Icon must be valid 0_0 asset")
-            self.assertNotIn(icon.get("_idInDepot"), BANNED_0_0_IDS)
+            icon_id = icon.get("_idInDepot")
+            self.assertIn(icon_id, self.official_ids, f"Compendium {comp_id} Icon must be valid 0_0 asset")
+            self.assertNotIn(icon_id, BANNED_0_0_IDS)
+            self.assertIn(
+                icon_id,
+                self.official_assets,
+                f"Compendium {comp_id} Icon 0_0_{icon_id} must resolve to an official 0_0 AssetConfiguration",
+            )
+            asset_type = self.official_assets[icon_id].get("Type")
+            self.assertNotEqual(
+                asset_type,
+                43,
+                f"Compendium {comp_id} Icon 0_0_{icon_id} uses Type 43 which is rejected by AssetManager.SpriteResourceTypes",
+            )
+            self.assertIn(
+                asset_type,
+                SPRITE_RESOURCE_TYPES,
+                f"Compendium {comp_id} Icon 0_0_{icon_id} has Type={asset_type!r}, expected one of {sorted(SPRITE_RESOURCE_TYPES)}",
+            )
+            self.assertEqual(
+                asset_type,
+                85,
+                f"Compendium {comp_id} Icon 0_0_{icon_id} must use Type == 85",
+            )
+            comp_icon_ids.append(icon_id)
             self.assertEqual((comp.get("Name") or {}).get("_idInDepot"), name_loc)
             self.assertEqual((comp.get("Description") or {}).get("_idInDepot"), desc_loc)
             self.assertIn(name_loc, self.locs_by_id)
@@ -956,6 +1023,7 @@ class TestDepotValidation(unittest.TestCase):
             self.assertEqual((fc[0].get("_depotID") or {}).get("CreatorID"), 777001)
             self.assertEqual((fc[0].get("_depotID") or {}).get("ID"), 1001)
             self.assertEqual(fc[0].get("_idInDepot"), cat_id)
+        self.assertEqual(len(set(comp_icon_ids)), 2, "Compendium tabs 861 and 862 must have distinct icons")
 
         def cat_ids(action_cfg: dict) -> list:
             out = []
@@ -965,10 +1033,47 @@ class TestDepotValidation(unittest.TestCase):
                     out.append(c.get("_idInDepot"))
             return out
 
-        # 3. All 30 event Actions (101..130) tagged with 841; local/helper actions (131..139, 431..447) NOT tagged
+        # 3. All 30 event Actions (101..130) tagged with 841, unique Type 43 icons matching S2CoopPlus_events.json;
+        #    local/helper actions (131..139, 431..447) NOT tagged with 841
+        events_by_subid = {ev["depot_action_subid"]: ev for ev in self.events_spec["events"]}
+        event_icon_ids = []
         for eid_act in range(101, 131):
             self.assertIn(eid_act, self.actions_by_id, f"Missing event Action {eid_act}")
-            self.assertIn(841, cat_ids(self.actions_by_id[eid_act]), f"Event Action {eid_act} missing Category 841")
+            act = self.actions_by_id[eid_act]
+            self.assertIn(841, cat_ids(act), f"Event Action {eid_act} missing Category 841")
+            ev_paths = act.get("Paths")
+            self.assertIsInstance(ev_paths, list, f"Event Action {eid_act} Paths must be a list")
+            self.assertGreaterEqual(
+                len(ev_paths),
+                1,
+                f"Event Action {eid_act} must have non-empty Paths for CreateTooltipInfo",
+            )
+            ev_spec = events_by_subid[eid_act]
+            self.assertIn("icon_0_0_id", ev_spec, f"S2CoopPlus_events.json event {eid_act} missing icon_0_0_id")
+            ev_icon = act.get("Icon") or {}
+            self.assertEqual((ev_icon.get("_depotID") or {}).get("CreatorID"), 0)
+            self.assertEqual((ev_icon.get("_depotID") or {}).get("ID"), 0)
+            ev_icon_id = ev_icon.get("_idInDepot")
+            self.assertEqual(
+                ev_icon_id,
+                ev_spec["icon_0_0_id"],
+                f"Event Action {eid_act} Icon {ev_icon_id} != S2CoopPlus_events.json icon_0_0_id {ev_spec['icon_0_0_id']}",
+            )
+            self.assertNotIn(ev_icon_id, BANNED_0_0_IDS)
+            self.assertIn(
+                ev_icon_id,
+                self.official_assets,
+                f"Event Action {eid_act} Icon 0_0_{ev_icon_id} must resolve to an official 0_0 AssetConfiguration",
+            )
+            ev_asset = self.official_assets[ev_icon_id]
+            self.assertEqual(ev_asset.get("Type"), 43, f"Event Action {eid_act} Icon 0_0_{ev_icon_id} must have Type == 43")
+            self.assertEqual(ev_asset.get("SourceType"), 2, f"Event Action {eid_act} Icon 0_0_{ev_icon_id} must have SourceType == 2")
+            event_icon_ids.append(ev_icon_id)
+        self.assertEqual(
+            len(set(event_icon_ids)),
+            30,
+            f"All 30 Sector Events (101..130) must have unique icons, got {len(set(event_icon_ids))}/30 unique",
+        )
         for helper_act in list(range(131, 140)) + list(range(431, 448)):
             if helper_act in self.actions_by_id:
                 self.assertNotIn(
@@ -980,6 +1085,7 @@ class TestDepotValidation(unittest.TestCase):
         # 4. All 25 modifier demo Actions (871..895) match modifiers 201..206, 251..269 in order
         ordered_mods = sorted(self.modifiers_spec["modifiers"], key=lambda m: m["id"])
         self.assertEqual(len(ordered_mods), 25)
+        demo_icon_ids = []
         for idx, mod in enumerate(ordered_mods):
             demo_aid = 871 + idx
             self.assertIn(demo_aid, self.actions_by_id, f"Missing modifier demo Action {demo_aid}")
@@ -987,14 +1093,38 @@ class TestDepotValidation(unittest.TestCase):
             self.assertIn(842, cat_ids(act), f"Demo Action {demo_aid} missing Category 842")
             self.assertIs(act.get("HideInMainMenu"), True, f"Demo Action {demo_aid} HideInMainMenu must be True")
             self.assertEqual(act.get("ActionType"), 11, f"Demo Action {demo_aid} ActionType must be 11")
-            self.assertEqual(act.get("Paths"), [], f"Demo Action {demo_aid} Paths must be []")
+            demo_paths = act.get("Paths")
+            self.assertIsInstance(demo_paths, list, f"Demo Action {demo_aid} Paths must be a list")
+            self.assertGreaterEqual(
+                len(demo_paths),
+                1,
+                f"Demo Action {demo_aid} must have >= 1 passive ActionPath so CreateTooltipInfo initializes",
+            )
+            for p_idx, path_obj in enumerate(demo_paths):
+                self.assertIsInstance(path_obj, dict, f"Demo Action {demo_aid} Paths[{p_idx}] must be an object")
+                self.assertEqual(
+                    path_obj.get("Results"),
+                    [],
+                    f"Demo Action {demo_aid} Paths[{p_idx}].Results must be [] (zero gameplay side effects)",
+                )
             icon = act.get("Icon") or {}
             self.assertEqual((icon.get("_depotID") or {}).get("CreatorID"), 0)
             self.assertEqual((icon.get("_depotID") or {}).get("ID"), 0)
-            self.assertEqual(icon.get("_idInDepot"), mod["icon_0_0_id"], f"Demo Action {demo_aid} Icon mismatch")
+            demo_icon_id = icon.get("_idInDepot")
+            self.assertEqual(demo_icon_id, mod["icon_0_0_id"], f"Demo Action {demo_aid} Icon mismatch")
+            self.assertIn(demo_icon_id, self.official_assets, f"Demo Action {demo_aid} Icon missing in 0_0 Asset")
+            demo_asset = self.official_assets[demo_icon_id]
+            self.assertEqual(demo_asset.get("Type"), 43, f"Demo Action {demo_aid} Icon must have Type == 43")
+            self.assertEqual(demo_asset.get("SourceType"), 2, f"Demo Action {demo_aid} Icon must have SourceType == 2")
+            demo_icon_ids.append(demo_icon_id)
             self.assertEqual((act.get("Name") or {}).get("_idInDepot"), mod["name_loc_id"])
             self.assertEqual((act.get("Description") or {}).get("_idInDepot"), mod["desc_loc_id"])
             self.assertEqual((act.get("SecondayDescription") or {}).get("_idInDepot"), mod["secdesc_loc_id"])
+        self.assertEqual(
+            len(set(demo_icon_ids)),
+            25,
+            f"All 25 modifier demo Actions (871..895) must have unique icons, got {len(set(demo_icon_ids))}/25 unique",
+        )
 
     def test_credits_economy_and_bounty_rewards(self):
         # 217 (Credits Economy [Squad])

@@ -1407,7 +1407,13 @@ def make_compendium_modifier_action(sub_id: int, mod: dict) -> dict:
         "DebugName": f"S2CP Compendium Mod - {mod['title_en']}",
         "ResourceID": mod_ref(sub_id),
         "ConfigState": 1,
-        "Paths": [],
+        "Paths": [
+            make_path(
+                1,
+                [],
+                lh_cond=cond(const_bool(False), "EqualsOperator", const_bool(True)),
+            )
+        ],
         "ActionType": 11,
         "Rarity": 2,
         "IsDebuff": False,
@@ -1511,7 +1517,7 @@ def generate_compendium_assets(spec: dict) -> tuple:
         write_json(CAT_DIR / f"{CREATOR_ID}_{DEPOT_ID}_{cid}.json", make_category_config(cid, dname, nloc))
 
     compendiums = [
-        (861, "S2CP Compendium - Sector Events", 1715793369, [841], 821, 825),
+        (861, "S2CP Compendium - Sector Events", 68107479, [841], 821, 825),
         (862, "S2CP Compendium - Sector Modifiers", 514639071, [842], 822, 826),
     ]
     for comp_id, dname, icon_id, fcats, nloc, dloc in compendiums:
@@ -1542,6 +1548,12 @@ def generate() -> None:
 
     for m in spec["modifiers"]:
         if not m.get("generated", False):
+            mod_path = MOD_DIR / f"{CREATOR_ID}_{DEPOT_ID}_{m['id']}.json"
+            if mod_path.is_file():
+                mod_data = json.loads(mod_path.read_text(encoding="utf-8"))
+                if (mod_data.get("Icon") or {}).get("_idInDepot") != m["icon_0_0_id"]:
+                    mod_data["Icon"] = depot_ref(m["icon_0_0_id"])
+                    write_json(mod_path, mod_data)
             continue
 
         # DifficultyModifierConfig

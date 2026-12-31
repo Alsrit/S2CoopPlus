@@ -22,7 +22,7 @@
       "slug": "hyper_lethal_ballistics",
       "generated": false,
       "multiplier": 0.35,
-      "icon_0_0_id": 1818575501,
+      "icon_0_0_id": 326672692,
       "name_loc_id": 304,
       "desc_loc_id": 305,
       "secdesc_loc_id": 306,
@@ -50,7 +50,7 @@
       "slug": "credits_economy",
       "generated": false,
       "multiplier": 0.15,
-      "icon_0_0_id": 1977336495,
+      "icon_0_0_id": 204191694,
       "name_loc_id": 310,
       "desc_loc_id": 311,
       "secdesc_loc_id": 312,
@@ -64,7 +64,7 @@
       "slug": "coop_buddy_shield",
       "generated": false,
       "multiplier": 0.20,
-      "icon_0_0_id": 748538250,
+      "icon_0_0_id": 1226415881,
       "name_loc_id": 313,
       "desc_loc_id": 314,
       "secdesc_loc_id": 315,
@@ -78,7 +78,7 @@
       "slug": "armored_vanguard",
       "generated": false,
       "multiplier": 0.30,
-      "icon_0_0_id": 1819671176,
+      "icon_0_0_id": 1725778923,
       "name_loc_id": 316,
       "desc_loc_id": 317,
       "secdesc_loc_id": 318,
@@ -92,7 +92,7 @@
       "slug": "hair_trigger_bolt",
       "generated": true,
       "multiplier": 0.30,
-      "icon_0_0_id": 2124198068,
+      "icon_0_0_id": 2053696341,
       "name_loc_id": 651,
       "desc_loc_id": 652,
       "secdesc_loc_id": 653,
@@ -114,7 +114,7 @@
           "desc_en": "Failed active reload locks firing for 2s and drains shield. Perfect reload boosts damage and vents heat.",
           "name_ru": "Капризный затвор [Отряд]",
           "desc_ru": "Провал активной перезарядки блокирует огонь на 2 с и снимает щит. Идеальная перезарядка усиливает урон и охлаждает ствол.",
-          "icon_0_0_id": 2124198068,
+          "icon_0_0_id": 2053696341,
           "kind": "hair_trigger_bolt_players"
         }
       ]
@@ -294,7 +294,7 @@
       "slug": "squad_tether",
       "generated": true,
       "multiplier": 0.30,
-      "icon_0_0_id": 85304937,
+      "icon_0_0_id": 878998807,
       "name_loc_id": 666,
       "desc_loc_id": 667,
       "secdesc_loc_id": 668,
@@ -316,7 +316,7 @@
           "desc_en": "Staying within tether range boosts reload, shield regen, and damage. Breaking range raises damage taken.",
           "name_ru": "Тактическая связка [Отряд]",
           "desc_ru": "В зоне связки растут перезарядка, регенерация щита и урон. Разрыв дистанции повышает получаемый урон.",
-          "icon_0_0_id": 85304937,
+          "icon_0_0_id": 878998807,
           "kind": "squad_tether_players"
         }
       ],
@@ -330,7 +330,7 @@
           "desc_en": "Hostile units deploy with increased health and weapon damage.",
           "name_ru": "Тактическая связка [Враги]",
           "desc_ru": "Враги выходят в бой с повышенным запасом здоровья и уроном.",
-          "icon_0_0_id": 85304937,
+          "icon_0_0_id": 878998807,
           "kind": "squad_tether_hostiles"
         }
       ]
@@ -340,7 +340,7 @@
       "slug": "blood_tax",
       "generated": true,
       "multiplier": 0.35,
-      "icon_0_0_id": 991851514,
+      "icon_0_0_id": 1936555337,
       "name_loc_id": 669,
       "desc_loc_id": 670,
       "secdesc_loc_id": 671,
@@ -362,7 +362,7 @@
           "desc_en": "Weakpoint kills pay flat Credits while unshielded health hits deduct Credits. Healing and base drops reduced.",
           "name_ru": "Плата за ошибку [Отряд]",
           "desc_ru": "Убийства в уязвимую точку дают премию кредитами, а ранения без щита списывают штраф. Лечение и добыча снижены.",
-          "icon_0_0_id": 991851514,
+          "icon_0_0_id": 1936555337,
           "kind": "blood_tax_players"
         }
       ],
@@ -376,7 +376,7 @@
           "desc_en": "Hostiles deal higher weapon damage and gain extra armor.",
           "name_ru": "Плата за ошибку [Враги]",
           "desc_ru": "Враги наносят повышенный урон оружием и защищены дополнительной бронёй.",
-          "icon_0_0_id": 991851514,
+          "icon_0_0_id": 1936555337,
           "kind": "blood_tax_hostiles"
         }
       ]
@@ -510,7 +510,7 @@
       "slug": "plating_protocol",
       "generated": true,
       "multiplier": 0.30,
-      "icon_0_0_id": 748538250,
+      "icon_0_0_id": 964929349,
       "name_loc_id": 761,
       "desc_loc_id": 762,
       "secdesc_loc_id": 763,
@@ -532,7 +532,7 @@
           "desc_en": "Max shield and shield regen reduced while max plating and armor rise. Kills restore 1 plating.",
           "name_ru": "Протокол пластин [Отряд]",
           "desc_ru": "Меньше макс. щит и его регенерация, но больше брони и пластин. Убийства восстанавливают 1 пластину.",
-          "icon_0_0_id": 748538250,
+          "icon_0_0_id": 964929349,
           "kind": "plating_protocol_players"
         }
       ],
@@ -546,7 +546,7 @@
           "desc_en": "Hostiles deploy with extra armor and higher damage against shields.",
           "name_ru": "Протокол пластин [Враги]",
           "desc_ru": "Враги выходят в бой с дополнительной бронёй и повышенным уроном по щитам.",
-          "icon_0_0_id": 748538250,
+          "icon_0_0_id": 964929349,
           "kind": "plating_protocol_hostiles"
         }
       ]
@@ -556,7 +556,7 @@
       "slug": "glass_capacitor",
       "generated": true,
       "multiplier": 0.35,
-      "icon_0_0_id": 1936555337,
+      "icon_0_0_id": 1593539365,
       "name_loc_id": 764,
       "desc_loc_id": 765,
       "secdesc_loc_id": 766,
@@ -578,7 +578,7 @@
           "desc_en": "Max health drops and shield regen starts later, while ability power, item power, and cooldown speed rise. Class abilities vent heat and restore shield.",
           "name_ru": "Хрупкий конденсатор [Отряд]",
           "desc_ru": "Ниже макс. здоровье и позже запускается регенерация щита, но выше мощь умений, предметов и откат. Классовые умения охлаждают ствол и восстанавливают щит.",
-          "icon_0_0_id": 1936555337,
+          "icon_0_0_id": 1593539365,
           "kind": "glass_capacitor_players"
         }
       ],
@@ -592,7 +592,7 @@
           "desc_en": "Hostiles fire faster and deal higher weapon damage.",
           "name_ru": "Хрупкий конденсатор [Враги]",
           "desc_ru": "Враги стреляют быстрее и наносят повышенный урон оружием.",
-          "icon_0_0_id": 1936555337,
+          "icon_0_0_id": 1593539365,
           "kind": "glass_capacitor_hostiles"
         }
       ]
@@ -602,7 +602,7 @@
       "slug": "flank_doctrine",
       "generated": true,
       "multiplier": 0.30,
-      "icon_0_0_id": 360241053,
+      "icon_0_0_id": 748538250,
       "name_loc_id": 767,
       "desc_loc_id": 768,
       "secdesc_loc_id": 769,
@@ -624,7 +624,7 @@
           "desc_en": "Lower max health and higher damage taken, offset by faster movement and bonus backstab and weakpoint damage.",
           "name_ru": "Фланговая доктрина [Отряд]",
           "desc_ru": "Меньше макс. здоровья и выше получаемый урон, но выше скорость шага, урон в спину и по уязвимым точкам.",
-          "icon_0_0_id": 360241053,
+          "icon_0_0_id": 748538250,
           "kind": "flank_doctrine_players"
         }
       ],
@@ -638,7 +638,7 @@
           "desc_en": "Hostiles move faster and detect targets from farther away.",
           "name_ru": "Фланговая доктрина [Враги]",
           "desc_ru": "Враги двигаются быстрее и обнаруживают цели с большей дистанции.",
-          "icon_0_0_id": 360241053,
+          "icon_0_0_id": 748538250,
           "kind": "flank_doctrine_hostiles"
         }
       ]
@@ -694,7 +694,7 @@
       "slug": "berserk_calibration",
       "generated": true,
       "multiplier": 0.35,
-      "icon_0_0_id": 1715793369,
+      "icon_0_0_id": 912649181,
       "name_loc_id": 773,
       "desc_loc_id": 774,
       "secdesc_loc_id": 775,
@@ -716,7 +716,7 @@
           "desc_en": "Reduced healing gain and max shield. Dropping below half health boosts weapon damage, fire rate, and dodge chance.",
           "name_ru": "Яростная калибровка [Отряд]",
           "desc_ru": "Лечение и макс. щит снижены. При падении здоровья ниже половины растут урон оружия, темп стрельбы и уклонение.",
-          "icon_0_0_id": 1715793369,
+          "icon_0_0_id": 912649181,
           "kind": "berserk_calibration_players"
         }
       ],
@@ -730,7 +730,7 @@
           "desc_en": "Hostiles deal higher weapon damage and extra damage against health.",
           "name_ru": "Яростная калибровка [Враги]",
           "desc_ru": "Враги наносят повышенный урон оружием и сильнее пробивают здоровье.",
-          "icon_0_0_id": 1715793369,
+          "icon_0_0_id": 912649181,
           "kind": "berserk_calibration_hostiles"
         }
       ]
@@ -740,7 +740,7 @@
       "slug": "heavy_trigger",
       "generated": true,
       "multiplier": 0.25,
-      "icon_0_0_id": 2124198068,
+      "icon_0_0_id": 1392535507,
       "name_loc_id": 776,
       "desc_loc_id": 777,
       "secdesc_loc_id": 778,
@@ -762,7 +762,7 @@
           "desc_en": "Stronger firing slowdown, slower reloads, and longer burst delay, balanced by weapon, crit, and elite damage.",
           "name_ru": "Тяжёлый спуск [Отряд]",
           "desc_ru": "Сильнее замедление при огне, медленнее перезарядка и длиннее паузы очередей, но выше урон оружия, крит и урон по элитам.",
-          "icon_0_0_id": 2124198068,
+          "icon_0_0_id": 1392535507,
           "kind": "heavy_trigger_players"
         }
       ],
@@ -776,7 +776,7 @@
           "desc_en": "Hostiles deploy with higher max health and bonus armor.",
           "name_ru": "Тяжёлый спуск [Враги]",
           "desc_ru": "Враги выходят в бой с повышенным запасом здоровья и дополнительной бронёй.",
-          "icon_0_0_id": 2124198068,
+          "icon_0_0_id": 1392535507,
           "kind": "heavy_trigger_hostiles"
         }
       ]
@@ -832,7 +832,7 @@
       "slug": "shield_overload",
       "generated": true,
       "multiplier": 0.40,
-      "icon_0_0_id": 1818575501,
+      "icon_0_0_id": 1804192923,
       "name_loc_id": 782,
       "desc_loc_id": 783,
       "secdesc_loc_id": 784,
@@ -854,7 +854,7 @@
           "desc_en": "Higher max shield and regen with longer regen delay. At zero shield, damage taken rises and speed drops.",
           "name_ru": "Перегрузка щита [Отряд]",
           "desc_ru": "Выше макс. щит и скорость восстановления, но дольше пауза перед стартом. Без щита растёт урон по вам и падает скорость.",
-          "icon_0_0_id": 1818575501,
+          "icon_0_0_id": 1804192923,
           "kind": "shield_overload_players"
         }
       ],
@@ -868,7 +868,7 @@
           "desc_en": "Hostiles gain higher max shield and deal bonus damage against shields.",
           "name_ru": "Перегрузка щита [Враги]",
           "desc_ru": "Враги выходят с усиленным щитом и наносят повышенный урон по щитам.",
-          "icon_0_0_id": 1818575501,
+          "icon_0_0_id": 1804192923,
           "kind": "shield_overload_hostiles"
         }
       ]

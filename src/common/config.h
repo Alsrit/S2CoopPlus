@@ -21,6 +21,8 @@ typedef struct s2cp_config {
     uint32_t keepalive_window_ms;
     bool     lock_minimap_north;
     bool     enable_event_director;
+    float    event_interval_sec;
+    float    chaos_event_interval_sec;
     bool     unlock_all_modifiers_in_lobby;
     float    chaos_scale;
     int32_t  log_level;

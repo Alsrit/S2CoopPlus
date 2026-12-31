@@ -156,6 +156,8 @@ void s2cp_config_set_defaults(s2cp_config_t *cfg) {
     cfg->keepalive_window_ms          = 30000u;
     cfg->lock_minimap_north           = true;
     cfg->enable_event_director        = true;
+    cfg->event_interval_sec           = 120.0f;
+    cfg->chaos_event_interval_sec     = 60.0f;
     cfg->unlock_all_modifiers_in_lobby = true;
     cfg->chaos_scale                  = 1.0f;
     cfg->log_level                    = 1;
@@ -192,6 +194,14 @@ void s2cp_config_sanitize(s2cp_config_t *cfg) {
     } else if (cfg->keepalive_window_ms > 300000u) {
         cfg->keepalive_window_ms = 300000u;
     }
+    if (!isfinite(cfg->event_interval_sec)) {
+        cfg->event_interval_sec = 120.0f;
+    }
+    cfg->event_interval_sec = s2cp_clamp_f32(cfg->event_interval_sec, 10.0f, 600.0f);
+    if (!isfinite(cfg->chaos_event_interval_sec)) {
+        cfg->chaos_event_interval_sec = 60.0f;
+    }
+    cfg->chaos_event_interval_sec = s2cp_clamp_f32(cfg->chaos_event_interval_sec, 5.0f, 600.0f);
     cfg->chaos_scale = s2cp_clamp_f32(cfg->chaos_scale, 0.25f, 4.0f);
     if (cfg->log_level < 0) {
         cfg->log_level = 0;
@@ -240,6 +250,10 @@ static void s2cp_apply_kv(s2cp_config_t *cfg, const char *key, const char *val) 
         (void)s2cp_parse_bool(val, &cfg->lock_minimap_north);
     } else if (s2cp_ascii_strcasecmp(key, "EnableEventDirector") == 0) {
         (void)s2cp_parse_bool(val, &cfg->enable_event_director);
+    } else if (s2cp_ascii_strcasecmp(key, "EventIntervalSeconds") == 0) {
+        (void)s2cp_parse_float(val, &cfg->event_interval_sec);
+    } else if (s2cp_ascii_strcasecmp(key, "ChaosEventIntervalSeconds") == 0) {
+        (void)s2cp_parse_float(val, &cfg->chaos_event_interval_sec);
     } else if (s2cp_ascii_strcasecmp(key, "UnlockAllModifiersInLobby") == 0) {
         (void)s2cp_parse_bool(val, &cfg->unlock_all_modifiers_in_lobby);
     } else if (s2cp_ascii_strcasecmp(key, "ChaosScale") == 0) {

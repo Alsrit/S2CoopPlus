@@ -1084,15 +1084,10 @@ uint32_t s2cp_splitmix64_range_u32(uint64_t *state, uint32_t min_inc, uint32_t m
     return min_inc + (uint32_t)(r % span);
 }
 
-static float s2cp_effective_cadence_scale(const s2cp_game_snapshot_t *snap) {
+static float s2cp_user_cadence_scale(const s2cp_game_snapshot_t *snap) {
     float scale = 1.0f;
-    if (snap) {
-        if (isfinite(snap->event_cadence_scale) && snap->event_cadence_scale > 0.0f) {
-            scale = snap->event_cadence_scale;
-        }
-        if (snap->chaos_protocol_active && scale < 2.0f) {
-            scale = 2.0f;
-        }
+    if (snap && isfinite(snap->event_cadence_scale) && snap->event_cadence_scale > 0.0f) {
+        scale = snap->event_cadence_scale;
     }
     if (scale < 0.25f) {
         scale = 0.25f;
@@ -1102,15 +1097,46 @@ static float s2cp_effective_cadence_scale(const s2cp_game_snapshot_t *snap) {
     return scale;
 }
 
-static float s2cp_compute_global_cooldown(float scale, bool chaos_protocol_active) {
-    if (!chaos_protocol_active && scale <= 1.0f) {
-        return 14.0f;
+static float s2cp_effective_cadence_scale(const s2cp_game_snapshot_t *snap) {
+    float scale = s2cp_user_cadence_scale(snap);
+    if (snap && snap->chaos_protocol_active && scale < 2.0f) {
+        scale = 2.0f;
     }
-    float gcd = 14.0f / scale;
-    if (gcd < 10.0f) {
-        gcd = 10.0f;
-    } else if (gcd > 20.0f) {
-        gcd = 20.0f;
+    if (scale < 0.25f) {
+        scale = 0.25f;
+    } else if (scale > 4.0f) {
+        scale = 4.0f;
+    }
+    return scale;
+}
+
+static float s2cp_compute_global_cooldown(const s2cp_event_director_t *dir,
+                                          float user_scale,
+                                          bool chaos_protocol_active) {
+    float normal_iv = 120.0f;
+    float chaos_iv  = 60.0f;
+    if (dir) {
+        if (isfinite(dir->event_interval_sec) && dir->event_interval_sec >= 10.0f) {
+            normal_iv = dir->event_interval_sec;
+            if (normal_iv > 600.0f) normal_iv = 600.0f;
+        }
+        if (isfinite(dir->chaos_event_interval_sec) && dir->chaos_event_interval_sec >= 5.0f) {
+            chaos_iv = dir->chaos_event_interval_sec;
+            if (chaos_iv > 600.0f) chaos_iv = 600.0f;
+        }
+    }
+    float base = chaos_protocol_active ? chaos_iv : normal_iv;
+    float s = (isfinite(user_scale) && user_scale > 0.0f) ? user_scale : 1.0f;
+    if (s < 0.25f) {
+        s = 0.25f;
+    } else if (s > 4.0f) {
+        s = 4.0f;
+    }
+    float gcd = base / s;
+    if (gcd < 5.0f) {
+        gcd = 5.0f;
+    } else if (gcd > 600.0f) {
+        gcd = 600.0f;
     }
     return gcd;
 }
@@ -1205,10 +1231,12 @@ void s2cp_event_director_init(s2cp_event_director_t *dir,
     /* Warm up SplitMix64 state. */
     (void)s2cp_splitmix64_next(&dir->rng_state);
 
-    dir->enabled        = enabled;
-    dir->next_event_seq = 1u;
-    dir->last_event_id  = EVT_NONE;
-    dir->prev_event_id  = EVT_NONE;
+    dir->enabled                  = enabled;
+    dir->next_event_seq           = 1u;
+    dir->last_event_id            = EVT_NONE;
+    dir->prev_event_id            = EVT_NONE;
+    dir->event_interval_sec       = 120.0f;
+    dir->chaos_event_interval_sec = 60.0f;
 
     for (uint32_t id = 1u; id < S2CP_EVENT_CAPACITY; ++id) {
         if (!g_registry.slots[id].present) {
@@ -1221,6 +1249,32 @@ void s2cp_event_director_init(s2cp_event_director_t *dir,
             dir->next_timer_sec[id] = (float)t;
         }
     }
+}
+
+void s2cp_event_director_set_intervals(s2cp_event_director_t *dir,
+                                       float event_interval_sec,
+                                       float chaos_event_interval_sec) {
+    if (!dir) {
+        return;
+    }
+    if (!isfinite(event_interval_sec)) {
+        event_interval_sec = 120.0f;
+    } else if (event_interval_sec < 10.0f) {
+        event_interval_sec = 10.0f;
+    } else if (event_interval_sec > 600.0f) {
+        event_interval_sec = 600.0f;
+    }
+
+    if (!isfinite(chaos_event_interval_sec)) {
+        chaos_event_interval_sec = 60.0f;
+    } else if (chaos_event_interval_sec < 5.0f) {
+        chaos_event_interval_sec = 5.0f;
+    } else if (chaos_event_interval_sec > 600.0f) {
+        chaos_event_interval_sec = 600.0f;
+    }
+
+    dir->event_interval_sec       = event_interval_sec;
+    dir->chaos_event_interval_sec = chaos_event_interval_sec;
 }
 
 void s2cp_event_director_set_floor_cleared(s2cp_event_director_t *dir, bool cleared) {
@@ -1572,7 +1626,7 @@ bool s2cp_event_director_step(s2cp_event_director_t *dir,
     /* Update event-specific timers/milestones and unscaled global anti-overlap cooldown. */
     dir->cooldown_remaining[(uint32_t)chosen] = chosen_info->base_cooldown_sec;
     dir->global_cooldown_remaining =
-        s2cp_compute_global_cooldown(scale, snap->chaos_protocol_active);
+        s2cp_compute_global_cooldown(dir, s2cp_user_cadence_scale(snap), snap->chaos_protocol_active);
 
     if (chosen_info->trigger.timer_repeat_max > 0u) {
         dir->next_timer_sec[(uint32_t)chosen] =
@@ -1662,13 +1716,17 @@ bool s2cp_event_director_apply_remote(s2cp_event_director_t *dir,
     float remote_scale = (wire_evt->intensity_bps > 0u)
                              ? ((float)wire_evt->intensity_bps / 10000.0f)
                              : 1.0f;
-    if (remote_scale < 0.25f) {
+    if (!isfinite(remote_scale) || remote_scale <= 0.0f) {
+        remote_scale = 1.0f;
+    } else if (remote_scale < 0.25f) {
         remote_scale = 0.25f;
     } else if (remote_scale > 4.0f) {
         remote_scale = 4.0f;
     }
+    bool remote_chaos = (remote_scale >= 1.99f);
+    float remote_user_scale = remote_chaos ? (remote_scale * 0.5f) : remote_scale;
     dir->global_cooldown_remaining =
-        s2cp_compute_global_cooldown(remote_scale, remote_scale > 1.0f);
+        s2cp_compute_global_cooldown(dir, remote_user_scale, remote_chaos);
     dir->prev_event_id = dir->last_event_id;
     dir->last_event_id = id;
     dir->trigger_counts[(uint32_t)id]++;

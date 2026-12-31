@@ -234,6 +234,8 @@ grep -q "gameplay_hooks=OK" "${VERIFY_DIR}/S2CoopPlus.log" || {
 }
 for hook_pat in \
     "Hooked CompendiumCollection\.Set" \
+    "Hooked CompendiumCollectionAvailableOptionsTab\.Initialize" \
+    "Hooked CompendiumUI\.ShowCompendium" \
     "Hooked CompendiumEntryUIBase\.Show" \
     "Hooked CompendiumEntryStatOccurence\.GetValue" \
     "Hooked Synthetik2Constants\.\.ctor" \

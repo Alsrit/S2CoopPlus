@@ -157,6 +157,8 @@ typedef struct s2cp_event_director {
     uint32_t        total_triggers;
     bool            enabled;
     bool            floor_cleared; /* latched true until s2cp_event_director_init() on next floor */
+    float           event_interval_sec;       /* Base global cooldown in normal mode (default 120.0f) */
+    float           chaos_event_interval_sec; /* Base global cooldown under Chaos Protocol 203 (default 60.0f) */
 } s2cp_event_director_t;
 
 /* Pure local SplitMix64 PRNG helpers. */
@@ -180,6 +182,11 @@ bool s2cp_compute_depot_tree_hash(const char *depot_dir,
 void s2cp_event_director_init(s2cp_event_director_t *dir,
                               uint32_t level_seed,
                               bool enabled);
+
+/* Configure base global cooldown intervals (normal [10..600]s, Chaos Protocol [5..600]s). */
+void s2cp_event_director_set_intervals(s2cp_event_director_t *dir,
+                                       float event_interval_sec,
+                                       float chaos_event_interval_sec);
 
 /* Explicitly set or clear floor-cleared latch (cleared automatically by s2cp_event_director_init). */
 void s2cp_event_director_set_floor_cleared(s2cp_event_director_t *dir, bool cleared);

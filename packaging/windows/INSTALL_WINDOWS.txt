@@ -42,6 +42,8 @@ S2CoopPlus v1.3 — Установка для Windows Steam (кроссплей 
 
 Настройка S2CoopPlus.ini (рядом с Synthetik2.exe):
   - EnableEventDirector=0        — полностью отключить события сектора.
+  - EventIntervalSeconds=120.0   — интервал между событиями сектора (с).
+  - ChaosEventIntervalSeconds=60.0 — интервал при «Протоколе хаоса» (203).
   - ReconnectGraceSeconds=90.0   — время удержания слота на хосте (0 откл.).
   - AutoReconnectAttempts=3      — число попыток автопереподключения.
 
@@ -77,6 +79,8 @@ S2CoopPlus v1.3 — Windows Steam Installation (Crossplay with Linux Proton)
    - Lobby difficulty modifier limit raised from 3 to 6 slots (25 modifiers total).
    - Disable sector events anytime via the +0% "Quiet Sector" modifier or
      EnableEventDirector=0 in S2CoopPlus.ini.
+   - Configure event cadence via EventIntervalSeconds=120.0 (normal) and
+     ChaosEventIntervalSeconds=60.0 (Chaos Protocol 203) in S2CoopPlus.ini.
    - Hardened netcode and Reconnect/Rejoin support after disconnect
      (ReconnectGraceSeconds, AutoReconnectAttempts in S2CoopPlus.ini).
 6. All co-op players (Linux and Windows) should have the same S2CoopPlus v1.3
