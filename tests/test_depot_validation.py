@@ -200,6 +200,8 @@ class TestDepotValidation(unittest.TestCase):
             "ActionConfiguration.json",
             "LocalizationTermConfiguration.json",
             "HeadhuntWaveEventConfiguration.json",
+            "CompendiumConfiguration.json",
+            "CategoryConfig.json",
         ):
             p = SCHEMA_DIR / name
             assert p.is_file(), f"Missing game schema: {p}"
@@ -224,6 +226,8 @@ class TestDepotValidation(unittest.TestCase):
         cls.modifiers_by_id = {}
         cls.waves_by_id = {}
         cls.locs_by_id = {}
+        cls.compendiums_by_id = {}
+        cls.categories_by_id = {}
         for p in sorted(DEPOT_DIR.glob("*/*.json")):
             data = json.loads(p.read_text(encoding="utf-8"))
             cls.custom_configs[p] = data
@@ -239,6 +243,10 @@ class TestDepotValidation(unittest.TestCase):
                     cls.waves_by_id[rid] = data
                 elif folder == "LocalizationTerm":
                     cls.locs_by_id[rid] = data
+                elif folder == "Compendium":
+                    cls.compendiums_by_id[rid] = data
+                elif folder == "CategoryConfig":
+                    cls.categories_by_id[rid] = data
 
     def test_manifest_valid(self):
         manifest_path = DEPOT_DIR / "777001_1001.json"
@@ -398,13 +406,13 @@ class TestDepotValidation(unittest.TestCase):
                 f"v1.1 event {eid} parameters changed unexpectedly",
             )
 
-        # 2. modifiers_spec.json (24 modifiers)
+        # 2. modifiers_spec.json (25 modifiers)
         self.assertEqual(self.modifiers_spec.get("schema_version"), 1)
         self.assertEqual(self.modifiers_spec.get("depot_creator_id"), 777001)
         self.assertEqual(self.modifiers_spec.get("depot_id"), 1001)
         mods = self.modifiers_spec.get("modifiers")
         self.assertIsInstance(mods, list)
-        self.assertEqual(len(mods), 24, f"Expected 24 modifiers in modifiers_spec.json, got {len(mods)}")
+        self.assertEqual(len(mods), 25, f"Expected 25 modifiers in modifiers_spec.json, got {len(mods)}")
 
         seen_mids = set()
         seen_slugs = set()
@@ -422,7 +430,7 @@ class TestDepotValidation(unittest.TestCase):
             for aid in mod.get("player_action_ids", []) + mod.get("hostile_action_ids", []):
                 self.assertIn(aid, self.actions_by_id, f"Modifier {mid} missing Action {aid}")
 
-        expected_mids = set(range(201, 207)) | set(range(251, 269))
+        expected_mids = set(range(201, 207)) | set(range(251, 270))
         self.assertEqual(seen_mids, expected_mids, f"Modifier IDs must match {sorted(expected_mids)}")
 
         # Verify existing v1.1 16 modifiers remain intact
@@ -458,7 +466,11 @@ class TestDepotValidation(unittest.TestCase):
             "Action": "ActionConfiguration.json",
             "LocalizationTerm": "LocalizationTermConfiguration.json",
             "HeadhuntWaveEvent": "HeadhuntWaveEventConfiguration.json",
+            "Compendium": "CompendiumConfiguration.json",
+            "CategoryConfig": "CategoryConfig.json",
         }
+        all_config_files = sorted(DEPOT_DIR.glob("*/*.json"))
+        self.assertEqual(len(all_config_files), len(self.custom_configs))
         for path, data in self.custom_configs.items():
             folder = path.parent.name
             self.assertIn(folder, folder_schema, f"Unexpected config folder: {folder}")
@@ -481,6 +493,7 @@ class TestDepotValidation(unittest.TestCase):
             for t in collect_all_types(data):
                 for banned_t in BANNED_RESULT_TYPES:
                     self.assertNotIn(banned_t, t, f"{path.name} uses forbidden result type {banned_t}")
+        self.assertEqual(len(seen_ids), len(all_config_files), "Every config file must have a unique _idInDepot")
 
     def test_cross_references_resolve_and_no_excluded_0_0(self):
         custom_ids = {
@@ -887,6 +900,101 @@ class TestDepotValidation(unittest.TestCase):
                     3,
                     f"Modifier {mid} {lang} SecondayDescription exceeds 3 sentences: {txt!r}",
                 )
+
+        # Validate Quiet Sector (269): +0%, icon 0_0_1426312791, empty actions, locs 817..819
+        m269 = self.modifiers_by_id[269]
+        spec269 = spec_by_id[269]
+        self.assertEqual(spec269["slug"], "quiet_sector")
+        self.assertEqual(spec269["title_en"], "Quiet Sector")
+        self.assertAlmostEqual(float(spec269["multiplier"]), 0.0, places=6)
+        self.assertEqual((m269["Icon"].get("_depotID") or {}).get("CreatorID"), 0)
+        self.assertEqual((m269["Icon"].get("_depotID") or {}).get("ID"), 0)
+        self.assertEqual(m269["Icon"].get("_idInDepot"), 1426312791)
+        self.assertEqual(m269.get("ActionsOnlyPlayers"), [])
+        self.assertEqual(m269.get("ActionsPlayerFriendlyTeams"), [])
+        self.assertEqual(m269.get("ActionsPlayerHostileTeams"), [])
+        self.assertEqual(m269.get("ActionsAllTeams"), [])
+        self.assertEqual(m269["Name"]["_idInDepot"], 817)
+        self.assertEqual(m269["Description"]["_idInDepot"], 818)
+        self.assertEqual(m269["SecondayDescription"]["_idInDepot"], 819)
+
+    def test_compendium_and_categories(self):
+        # 1. CategoryConfig 841 (Sector Events) & 842 (Sector Modifiers)
+        self.assertEqual(set(self.categories_by_id.keys()), {841, 842})
+        for cat_id, loc_id in ((841, 823), (842, 824)):
+            cat = self.categories_by_id[cat_id]
+            self.assertEqual(cat.get("ConfigState"), 1)
+            self.assertIsNone(cat.get("Parent"), f"CategoryConfig {cat_id} Parent must be None")
+            self.assertEqual(cat.get("Values"), [], f"CategoryConfig {cat_id} Values must be []")
+            name_ref = cat.get("Name") or {}
+            self.assertEqual((name_ref.get("_depotID") or {}).get("CreatorID"), 777001)
+            self.assertEqual((name_ref.get("_depotID") or {}).get("ID"), 1001)
+            self.assertEqual(name_ref.get("_idInDepot"), loc_id)
+            self.assertIn(loc_id, self.locs_by_id)
+
+        # 2. Compendium 861 (Sector Events) & 862 (Sector Modifiers)
+        self.assertEqual(set(self.compendiums_by_id.keys()), {861, 862})
+        for comp_id, cat_id, name_loc, desc_loc in (
+            (861, 841, 821, 825),
+            (862, 842, 822, 826),
+        ):
+            comp = self.compendiums_by_id[comp_id]
+            self.assertEqual(comp.get("ConfigState"), 1)
+            self.assertIs(comp.get("UseTokens"), False, f"Compendium {comp_id} UseTokens must be False")
+            self.assertEqual(comp.get("Token"), [], f"Compendium {comp_id} Token must be []")
+            icon = comp.get("Icon") or {}
+            self.assertEqual((icon.get("_depotID") or {}).get("CreatorID"), 0)
+            self.assertEqual((icon.get("_depotID") or {}).get("ID"), 0)
+            self.assertIn(icon.get("_idInDepot"), self.official_ids, f"Compendium {comp_id} Icon must be valid 0_0 asset")
+            self.assertNotIn(icon.get("_idInDepot"), BANNED_0_0_IDS)
+            self.assertEqual((comp.get("Name") or {}).get("_idInDepot"), name_loc)
+            self.assertEqual((comp.get("Description") or {}).get("_idInDepot"), desc_loc)
+            self.assertIn(name_loc, self.locs_by_id)
+            self.assertIn(desc_loc, self.locs_by_id)
+            fc = comp.get("FilterCategories") or []
+            self.assertEqual(len(fc), 1, f"Compendium {comp_id} must filter on 1 CategoryConfig")
+            self.assertEqual((fc[0].get("_depotID") or {}).get("CreatorID"), 777001)
+            self.assertEqual((fc[0].get("_depotID") or {}).get("ID"), 1001)
+            self.assertEqual(fc[0].get("_idInDepot"), cat_id)
+
+        def cat_ids(action_cfg: dict) -> list:
+            out = []
+            for c in action_cfg.get("Categories") or []:
+                dep = c.get("_depotID") or {}
+                if dep.get("CreatorID") == 777001 and dep.get("ID") == 1001:
+                    out.append(c.get("_idInDepot"))
+            return out
+
+        # 3. All 30 event Actions (101..130) tagged with 841; local/helper actions (131..139, 431..447) NOT tagged
+        for eid_act in range(101, 131):
+            self.assertIn(eid_act, self.actions_by_id, f"Missing event Action {eid_act}")
+            self.assertIn(841, cat_ids(self.actions_by_id[eid_act]), f"Event Action {eid_act} missing Category 841")
+        for helper_act in list(range(131, 140)) + list(range(431, 448)):
+            if helper_act in self.actions_by_id:
+                self.assertNotIn(
+                    841,
+                    cat_ids(self.actions_by_id[helper_act]),
+                    f"Helper Action {helper_act} must NOT be tagged with Category 841",
+                )
+
+        # 4. All 25 modifier demo Actions (871..895) match modifiers 201..206, 251..269 in order
+        ordered_mods = sorted(self.modifiers_spec["modifiers"], key=lambda m: m["id"])
+        self.assertEqual(len(ordered_mods), 25)
+        for idx, mod in enumerate(ordered_mods):
+            demo_aid = 871 + idx
+            self.assertIn(demo_aid, self.actions_by_id, f"Missing modifier demo Action {demo_aid}")
+            act = self.actions_by_id[demo_aid]
+            self.assertIn(842, cat_ids(act), f"Demo Action {demo_aid} missing Category 842")
+            self.assertIs(act.get("HideInMainMenu"), True, f"Demo Action {demo_aid} HideInMainMenu must be True")
+            self.assertEqual(act.get("ActionType"), 11, f"Demo Action {demo_aid} ActionType must be 11")
+            self.assertEqual(act.get("Paths"), [], f"Demo Action {demo_aid} Paths must be []")
+            icon = act.get("Icon") or {}
+            self.assertEqual((icon.get("_depotID") or {}).get("CreatorID"), 0)
+            self.assertEqual((icon.get("_depotID") or {}).get("ID"), 0)
+            self.assertEqual(icon.get("_idInDepot"), mod["icon_0_0_id"], f"Demo Action {demo_aid} Icon mismatch")
+            self.assertEqual((act.get("Name") or {}).get("_idInDepot"), mod["name_loc_id"])
+            self.assertEqual((act.get("Description") or {}).get("_idInDepot"), mod["desc_loc_id"])
+            self.assertEqual((act.get("SecondayDescription") or {}).get("_idInDepot"), mod["secdesc_loc_id"])
 
     def test_credits_economy_and_bounty_rewards(self):
         # 217 (Credits Economy [Squad])

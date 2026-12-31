@@ -159,6 +159,13 @@ void s2cp_config_set_defaults(s2cp_config_t *cfg) {
     cfg->unlock_all_modifiers_in_lobby = true;
     cfg->chaos_scale                  = 1.0f;
     cfg->log_level                    = 1;
+    cfg->reliable_resend_min_ms             = 600u;
+    cfg->reliable_failure_timeout_sec       = 45.0f;
+    cfg->defer_timeout_ms                   = 10000u;
+    cfg->reconnect_grace_sec                = 90.0f;
+    cfg->auto_reconnect_attempts            = 3u;
+    cfg->auto_reconnect_delay_sec           = 2.5f;
+    cfg->loading_screen_safety_timeout_sec  = 25.0f;
 }
 
 void s2cp_config_sanitize(s2cp_config_t *cfg) {
@@ -191,6 +198,23 @@ void s2cp_config_sanitize(s2cp_config_t *cfg) {
     } else if (cfg->log_level > 3) {
         cfg->log_level = 3;
     }
+    if (cfg->reliable_resend_min_ms < 200u) {
+        cfg->reliable_resend_min_ms = 200u;
+    } else if (cfg->reliable_resend_min_ms > 5000u) {
+        cfg->reliable_resend_min_ms = 5000u;
+    }
+    cfg->reliable_failure_timeout_sec = s2cp_clamp_f32(cfg->reliable_failure_timeout_sec, 15.0f, 180.0f);
+    if (cfg->defer_timeout_ms < 2000u) {
+        cfg->defer_timeout_ms = 2000u;
+    } else if (cfg->defer_timeout_ms > 60000u) {
+        cfg->defer_timeout_ms = 60000u;
+    }
+    cfg->reconnect_grace_sec = s2cp_clamp_f32(cfg->reconnect_grace_sec, 0.0f, 600.0f);
+    if (cfg->auto_reconnect_attempts > 10u) {
+        cfg->auto_reconnect_attempts = 10u;
+    }
+    cfg->auto_reconnect_delay_sec = s2cp_clamp_f32(cfg->auto_reconnect_delay_sec, 0.5f, 15.0f);
+    cfg->loading_screen_safety_timeout_sec = s2cp_clamp_f32(cfg->loading_screen_safety_timeout_sec, 5.0f, 120.0f);
 }
 
 static void s2cp_apply_kv(s2cp_config_t *cfg, const char *key, const char *val) {
@@ -222,6 +246,20 @@ static void s2cp_apply_kv(s2cp_config_t *cfg, const char *key, const char *val) 
         (void)s2cp_parse_float(val, &cfg->chaos_scale);
     } else if (s2cp_ascii_strcasecmp(key, "LogLevel") == 0) {
         (void)s2cp_parse_i32(val, &cfg->log_level);
+    } else if (s2cp_ascii_strcasecmp(key, "ReliableResendMinMs") == 0) {
+        (void)s2cp_parse_u32(val, &cfg->reliable_resend_min_ms);
+    } else if (s2cp_ascii_strcasecmp(key, "ReliableFailureTimeoutSeconds") == 0) {
+        (void)s2cp_parse_float(val, &cfg->reliable_failure_timeout_sec);
+    } else if (s2cp_ascii_strcasecmp(key, "DeferTimeoutMs") == 0) {
+        (void)s2cp_parse_u32(val, &cfg->defer_timeout_ms);
+    } else if (s2cp_ascii_strcasecmp(key, "ReconnectGraceSeconds") == 0) {
+        (void)s2cp_parse_float(val, &cfg->reconnect_grace_sec);
+    } else if (s2cp_ascii_strcasecmp(key, "AutoReconnectAttempts") == 0) {
+        (void)s2cp_parse_u32(val, &cfg->auto_reconnect_attempts);
+    } else if (s2cp_ascii_strcasecmp(key, "AutoReconnectDelaySeconds") == 0) {
+        (void)s2cp_parse_float(val, &cfg->auto_reconnect_delay_sec);
+    } else if (s2cp_ascii_strcasecmp(key, "LoadingScreenSafetyTimeoutSeconds") == 0) {
+        (void)s2cp_parse_float(val, &cfg->loading_screen_safety_timeout_sec);
     }
 }
 

@@ -1,17 +1,28 @@
 ========================================================================
-S2CoopPlus v1.2 — Установка для Windows Steam (кроссплей с Linux Proton)
+S2CoopPlus v1.3 — Установка для Windows Steam (кроссплей с Linux Proton)
 ========================================================================
 
 Что это:
-  S2CoopPlus v1.2 — модификация для клиента Synthetik 2 в Steam:
-  - Исправляет проблемы сетевого кода (таймауты P2P 3с -> 15с, разрывы
-    keepalive, рассинхрон/ошибки очереди пикапов/магазинов/действий,
-    кручение миникарты, кроссплейный протокол S2CP 0xF9 Linux <-> Windows
-    с динамической сверкой целостности депо).
-  - Добавляет 24 модификатора сложности и 30 событий сектора
-    (внешний реестр Depots\777001_1001\S2CoopPlus_events.json, локальная
-    логика на условных триггерах, анти-спам ротации и SplitMix64,
-    нативный спавн волн и локализованные EN/RU баннеры в HUD).
+  S2CoopPlus v1.3 — модификация для клиента Synthetik 2 в Steam:
+  - Исправляет и усиливает сетевой код (адаптивные таймауты P2P 3с -> 15с,
+    фильтр сбоев keepalive, очередь отложенных пикапов/магазинов/действий,
+    стабилизация миникарты, кроссплейный протокол S2CP 0xF9 Linux <-> Windows
+    с измерением RTT, анти-реплей защитой, ресинком и сверкой хэша депо).
+  - Поддерживает переподключение (Reconnect / Rejoin) после дисконнекта:
+    хост резервирует слот (ReconnectGraceSeconds=90.0), клиент выполняет
+    автоповтор при транзиентном обрыве и получает снимок текущего состояния
+    уровня без зависания экрана загрузки.
+  - Добавляет 25 модификаторов сложности и увеличивает лимит выбираемых
+    модификаторов в лобби с 3 до 6 слотов (с автообновлением профиля).
+  - Добавляет 30 событий сектора (внешний реестр
+    Depots\777001_1001\S2CoopPlus_events.json, локальная условная логика,
+    анти-спам ротация, нативный спавн волн и EN/RU баннеры в HUD).
+  - Добавляет две вкладки во внутриигровую энциклопедию (Compendium):
+    "Sector Events / События сектора" и "Sector Modifiers / Модификаторы
+    сектора" — все записи открыты для чтения сразу.
+  - Позволяет отключать события сектора двумя способами: модификатором +0%
+    "Quiet Sector / Спокойный сектор" в лобби или параметром
+    EnableEventDirector=0 в файле S2CoopPlus.ini.
   - Автоматически приостанавливает запуск новых событий после зачистки
     этажа до перехода на следующий уровень, чтобы не мешать сбору добычи,
     покупкам в магазинах и переходу к телепорту.
@@ -29,9 +40,14 @@ S2CoopPlus v1.2 — Установка для Windows Steam (кроссплей 
        powershell -ExecutionPolicy Bypass -File .\install_windows.ps1 -GameDir "D:\Games\Steam\steamapps\common\SYNTHETIK 2"
   5. Запускайте Synthetik 2 как обычно через Steam.
 
+Настройка S2CoopPlus.ini (рядом с Synthetik2.exe):
+  - EnableEventDirector=0        — полностью отключить события сектора.
+  - ReconnectGraceSeconds=90.0   — время удержания слота на хосте (0 откл.).
+  - AutoReconnectAttempts=3      — число попыток автопереподключения.
+
 Совместная игра (кроссплей Linux + Windows):
   - У всех игроков (и на Linux Proton, и на Windows Steam) должен быть
-    установлен один и тот же архив S2CoopPlus v1.2 (включая Depot 777001_1001
+    установлен один и тот же архив S2CoopPlus v1.3 (включая Depot 777001_1001
     и файл S2CoopPlus_events.json).
   - При соединении хост и клиент автоматически обмениваются S2CP-рукопожатием,
     сверяют хэш депо и синхронно запускают события сектора по общему зерну уровня.
@@ -46,7 +62,7 @@ S2CoopPlus v1.2 — Установка для Windows Steam (кроссплей 
 
 
 ========================================================================
-S2CoopPlus v1.2 — Windows Steam Installation (Crossplay with Linux Proton)
+S2CoopPlus v1.3 — Windows Steam Installation (Crossplay with Linux Proton)
 ========================================================================
 
 1. Close Synthetik 2 if it is currently running.
@@ -56,9 +72,16 @@ S2CoopPlus v1.2 — Windows Steam Installation (Crossplay with Linux Proton)
    (If Steam is in a custom location, pass -GameDir "C:\Path\To\SYNTHETIK 2".)
 4. Launch Synthetik 2 normally via Steam.
    Check S2CoopPlus.log in the game folder for "S2CoopPlus READY" and "events=30".
-5. All co-op players (Linux and Windows) should have the same S2CoopPlus v1.2
+5. New in v1.3:
+   - Compendium tabs "Sector Events" and "Sector Modifiers" (unlocked right away).
+   - Lobby difficulty modifier limit raised from 3 to 6 slots (25 modifiers total).
+   - Disable sector events anytime via the +0% "Quiet Sector" modifier or
+     EnableEventDirector=0 in S2CoopPlus.ini.
+   - Hardened netcode and Reconnect/Rejoin support after disconnect
+     (ReconnectGraceSeconds, AutoReconnectAttempts in S2CoopPlus.ini).
+6. All co-op players (Linux and Windows) should have the same S2CoopPlus v1.3
    package installed so Depot 777001_1001 (including S2CoopPlus_events.json)
    and the S2CP (0xF9) protocol match seamlessly. Events automatically pause once
    a floor is cleared until the next level transition.
-6. To uninstall / roll back cleanly:
+7. To uninstall / roll back cleanly:
      powershell -ExecutionPolicy Bypass -File .\uninstall_windows.ps1

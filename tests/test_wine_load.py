@@ -189,7 +189,7 @@ int main(void) {
                     size_t rd = fread(buf, 1, sizeof(buf) - 1, f);
                     fclose(f);
                     buf[rd] = '\0';
-                    if (strstr(buf, "S2CoopPlus v1.2 initializing") != NULL &&
+                    if (strstr(buf, "S2CoopPlus v1.3 initializing") != NULL &&
                         strstr(buf, "events=30") != NULL) {
                         break;
                     }
@@ -272,7 +272,7 @@ class TestWineLoad(unittest.TestCase):
             log_path = stage_dir / "S2CoopPlus.log"
             self.assertTrue(log_path.is_file(), "S2CoopPlus.log was not created")
             log_text = log_path.read_text(encoding="utf-8", errors="replace")
-            self.assertIn("S2CoopPlus v1.2 initializing", log_text)
+            self.assertIn("S2CoopPlus v1.3 initializing", log_text)
             self.assertIn("events=30", log_text)
             self.assertIn("Loaded 30 data-driven events", log_text)
             self.assertIn("Loaded config from", log_text)

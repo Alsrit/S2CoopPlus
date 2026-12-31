@@ -1461,6 +1461,81 @@ static void test_json_registry_30_events_and_fallback(void) {
     s2cp_event_registry_reset_builtin();
 }
 
+static void test_disable_event_director_and_quiet_sector(void) {
+    s2cp_event_director_t dir;
+    s2cp_triggered_event_t evt;
+    s2cp_game_snapshot_t snap;
+
+    /* 1. EnableEventDirector=0 (enabled=false): suppresses step() AND apply_remote() */
+    s2cp_event_director_init(&dir, 0x269001u, false);
+    uint64_t rng0 = dir.rng_state;
+    uint32_t seq0 = dir.next_event_seq;
+    snap = make_neutral_snap(6000u);
+    snap.any_player_overheating = true;
+    snap.overheat_target_entity_id = 42u;
+    snap.kills_in_last_10s = 8u;
+    snap.kill_count_total = 30u;
+    snap.min_player_health_pct = 0.10f;
+    snap.any_player_downed = true;
+    snap.terror_level = 3u;
+    snap.boss_just_killed = true;
+
+    for (int i = 0; i < 60; ++i) {
+        snap.tick = 6000u + (uint32_t)i;
+        CHECK(!s2cp_event_director_step(&dir, 1.0f, &snap, &evt),
+              "enabled=false suppresses s2cp_event_director_step");
+    }
+    CHECK(dir.rng_state == rng0 && dir.next_event_seq == seq0 &&
+          dir.total_triggers == 0u && dir.level_time_sec == 0.0f,
+          "enabled=false leaves director state untouched during step()");
+
+    s2cp_event_trigger_t wire;
+    memset(&wire, 0, sizeof(wire));
+    wire.event_seq        = 1u;
+    wire.event_id         = (uint16_t)EVT_THERMAL_RUPTURE;
+    wire.intensity_bps    = 10000u;
+    wire.tick             = 6050u;
+    wire.target_entity_id = 42u;
+    wire.rng_seed         = 0xAABBCCDDEEFF0011ULL;
+    CHECK(!s2cp_event_director_apply_remote(&dir, &wire, &evt),
+          "enabled=false suppresses s2cp_event_director_apply_remote");
+    CHECK(dir.last_event_id == EVT_NONE && dir.prev_event_id == EVT_NONE &&
+          dir.total_triggers == 0u && dir.next_event_seq == seq0,
+          "enabled=false leaves director state untouched during apply_remote()");
+
+    /* 2. Quiet Sector (269) -> snap.suspend_triggers=true suppresses step() */
+    s2cp_event_director_init(&dir, 0x269002u, true);
+    rng0 = dir.rng_state;
+    seq0 = dir.next_event_seq;
+    snap.suspend_triggers = true;
+    for (int i = 0; i < 90; ++i) {
+        snap.tick = 6100u + (uint32_t)i;
+        CHECK(!s2cp_event_director_step(&dir, 1.0f, &snap, &evt),
+              "Quiet Sector suspend_triggers suppresses step()");
+    }
+    CHECK(!dir.floor_cleared && dir.rng_state == rng0 &&
+          dir.next_event_seq == seq0 && dir.total_triggers == 0u &&
+          dir.level_time_sec == 0.0f,
+          "Quiet Sector suspend_triggers preserves director state without latching floor_cleared");
+
+    /* 3. Both off (enabled=true, suspend_triggers=false): normal triggering + apply_remote */
+    snap = make_neutral_snap(6200u);
+    snap.suspend_triggers = false;
+    snap.any_player_overheating = true;
+    snap.overheat_target_entity_id = 42u;
+    CHECK(s2cp_event_director_step(&dir, 0.1f, &snap, &evt) &&
+          evt.event_id == EVT_THERMAL_RUPTURE,
+          "normal triggering works when enabled=true and suspend_triggers=false");
+
+    s2cp_event_director_t remote_cli;
+    s2cp_event_director_init(&remote_cli, 0x269002u, true);
+    s2cp_event_to_wire(&evt, &wire);
+    s2cp_triggered_event_t remote_evt;
+    CHECK(s2cp_event_director_apply_remote(&remote_cli, &wire, &remote_evt) &&
+          remote_evt.event_id == EVT_THERMAL_RUPTURE,
+          "apply_remote works when enabled=true");
+}
+
 int main(void) {
     test_splitmix64_reference_vectors();
     test_event_metadata_table();
@@ -1473,6 +1548,7 @@ int main(void) {
     test_apply_remote_validation_and_state();
     test_floor_cleared_and_suspend_triggers();
     test_json_registry_30_events_and_fallback();
+    test_disable_event_director_and_quiet_sector();
 
     if (g_failures == 0) {
         printf("[PASS] test_event_director: all assertions passed.\n");

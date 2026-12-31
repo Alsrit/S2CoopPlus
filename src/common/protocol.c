@@ -11,6 +11,7 @@
 #define S2CP_PAYLOAD_HEARTBEAT_LEN      20u
 #define S2CP_PAYLOAD_EVENT_TRIGGER_LEN  28u
 #define S2CP_PAYLOAD_STATE_CHECKSUM_LEN 24u
+#define S2CP_PAYLOAD_RESYNC_LEN         60u
 
 uint32_t s2cp_fnv1a_32_init(void) {
     return S2CP_FNV1A_32_OFFSET;
@@ -103,6 +104,7 @@ static uint16_t s2cp_expected_payload_len(uint8_t msg_type) {
         case S2CP_MSG_HEARTBEAT:      return S2CP_PAYLOAD_HEARTBEAT_LEN;
         case S2CP_MSG_EVENT_TRIGGER:  return S2CP_PAYLOAD_EVENT_TRIGGER_LEN;
         case S2CP_MSG_STATE_CHECKSUM: return S2CP_PAYLOAD_STATE_CHECKSUM_LEN;
+        case S2CP_MSG_RESYNC:         return S2CP_PAYLOAD_RESYNC_LEN;
         default:                      return 0u;
     }
 }
@@ -184,6 +186,30 @@ s2cp_status_t s2cp_encode_frame(const s2cp_frame_t *frame,
             s2cp_write_u16_le(p + 10, cs->flags);
             s2cp_write_u32_le(p + 12, cs->last_event_seq);
             s2cp_write_u64_le(p + 16, cs->state_hash64);
+            break;
+        }
+        case S2CP_MSG_RESYNC: {
+            const s2cp_resync_msg_t *rs = &frame->body.resync;
+            if (rs->op < (uint8_t)S2CP_RESYNC_OP_REQUEST ||
+                rs->op > (uint8_t)S2CP_RESYNC_OP_EVENT_REPLAY) {
+                return S2CP_ERR_INVALID_ARG;
+            }
+            p[0] = rs->op;
+            p[1] = rs->flags;
+            p[2] = rs->difficulty_slot_count;
+            p[3] = rs->reserved;
+            s2cp_write_u16_le(p + 4, rs->floor_index);
+            s2cp_write_u16_le(p + 6, rs->last_event_id);
+            s2cp_write_u32_le(p + 8, rs->req_seq);
+            s2cp_write_u32_le(p + 12, rs->server_tick);
+            s2cp_write_u32_le(p + 16, rs->level_seed);
+            s2cp_write_u32_le(p + 20, rs->director_elapsed_ms);
+            s2cp_write_u32_le(p + 24, rs->director_cooldown_ms);
+            s2cp_write_u32_le(p + 28, rs->last_event_seq);
+            s2cp_write_u64_le(p + 32, rs->active_mod_mask_lo);
+            s2cp_write_u64_le(p + 40, rs->active_mod_mask_hi);
+            s2cp_write_u64_le(p + 48, rs->director_rng_state);
+            s2cp_write_u32_le(p + 56, rs->kill_count_total);
             break;
         }
         default:
@@ -281,6 +307,30 @@ s2cp_status_t s2cp_decode_frame(const uint8_t *in_buf,
             cs->flags = s2cp_read_u16_le(p + 10);
             cs->last_event_seq = s2cp_read_u32_le(p + 12);
             cs->state_hash64 = s2cp_read_u64_le(p + 16);
+            break;
+        }
+        case S2CP_MSG_RESYNC: {
+            s2cp_resync_msg_t *rs = &out_frame->body.resync;
+            rs->op                    = p[0];
+            rs->flags                 = p[1];
+            rs->difficulty_slot_count = p[2];
+            rs->reserved              = p[3];
+            rs->floor_index           = s2cp_read_u16_le(p + 4);
+            rs->last_event_id         = s2cp_read_u16_le(p + 6);
+            rs->req_seq               = s2cp_read_u32_le(p + 8);
+            rs->server_tick           = s2cp_read_u32_le(p + 12);
+            rs->level_seed            = s2cp_read_u32_le(p + 16);
+            rs->director_elapsed_ms   = s2cp_read_u32_le(p + 20);
+            rs->director_cooldown_ms  = s2cp_read_u32_le(p + 24);
+            rs->last_event_seq        = s2cp_read_u32_le(p + 28);
+            rs->active_mod_mask_lo    = s2cp_read_u64_le(p + 32);
+            rs->active_mod_mask_hi    = s2cp_read_u64_le(p + 40);
+            rs->director_rng_state    = s2cp_read_u64_le(p + 48);
+            rs->kill_count_total      = s2cp_read_u32_le(p + 56);
+            if (rs->op < (uint8_t)S2CP_RESYNC_OP_REQUEST ||
+                rs->op > (uint8_t)S2CP_RESYNC_OP_EVENT_REPLAY) {
+                return S2CP_ERR_BAD_LENGTH;
+            }
             break;
         }
         default:

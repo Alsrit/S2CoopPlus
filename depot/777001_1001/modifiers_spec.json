@@ -872,6 +872,26 @@
           "kind": "shield_overload_hostiles"
         }
       ]
+    },
+    {
+      "id": 269,
+      "slug": "quiet_sector",
+      "generated": true,
+      "multiplier": 0.0,
+      "icon_0_0_id": 1426312791,
+      "name_loc_id": 817,
+      "desc_loc_id": 818,
+      "secdesc_loc_id": 819,
+      "player_action_ids": [],
+      "hostile_action_ids": [],
+      "title_en": "Quiet Sector",
+      "desc_en": "Disables all sector events for the entire run. Difficulty rewards remain unchanged.",
+      "secdesc_en": "Disables sector events for the run.",
+      "title_ru": "Спокойный сектор",
+      "desc_ru": "Отключает события сектора на весь забег. Награды за сложность не меняются.",
+      "secdesc_ru": "Отключает события сектора на весь забег.",
+      "player_actions": [],
+      "hostile_actions": []
     }
   ]
 }

@@ -11,6 +11,8 @@ CONF_DIR = DEPOT_ROOT / "Configurations"
 MOD_DIR = CONF_DIR / "DifficultyModifierConfig"
 ACTION_DIR = CONF_DIR / "Action"
 LOC_DIR = CONF_DIR / "LocalizationTerm"
+CAT_DIR = CONF_DIR / "CategoryConfig"
+COMPENDIUM_DIR = CONF_DIR / "Compendium"
 
 CREATOR_ID = 777001
 DEPOT_ID = 1001
@@ -1356,9 +1358,180 @@ def make_loc(sub_id: int, debug_name: str, context: str, en: str, ru: str) -> di
     }
 
 
+def make_category_config(sub_id: int, debug_name: str, name_loc_id: int) -> dict:
+    return {
+        "$type": "FlowFire.Framework.AssetManagement.CategoryConfig, Framework",
+        "DebugName": debug_name,
+        "ResourceID": mod_ref(sub_id),
+        "ConfigState": 1,
+        "Parent": None,
+        "Values": [],
+        "Name": mod_ref(name_loc_id),
+        "Description": None,
+        "SecondayDescription": None,
+        "Thumbnail": None,
+        "Categories": [],
+    }
+
+
+def make_compendium_config(
+    sub_id: int,
+    debug_name: str,
+    icon_0_0_id: int,
+    filter_cat_subids: list,
+    name_loc_id: int,
+    desc_loc_id: int,
+) -> dict:
+    return {
+        "$type": "FlowFire.Framework.AssetManagement.Depots.ConfigurationTypes.CompendiumConfiguration, Framework",
+        "DebugName": debug_name,
+        "ResourceID": mod_ref(sub_id),
+        "ConfigState": 1,
+        "Icon": depot_ref(icon_0_0_id),
+        "UseTokens": False,
+        "Token": [],
+        "FilterCategories": [mod_ref(cid) for cid in filter_cat_subids],
+        "SubFilterCategories": [],
+        "ExcludeFilterCategories": [],
+        "Name": mod_ref(name_loc_id),
+        "Description": mod_ref(desc_loc_id),
+        "SecondayDescription": None,
+        "Thumbnail": None,
+        "Categories": [],
+    }
+
+
+def make_compendium_modifier_action(sub_id: int, mod: dict) -> dict:
+    return {
+        "$type": "FlowFire.Framework.AssetManagement.ActionConfiguration, Framework",
+        "DebugName": f"S2CP Compendium Mod - {mod['title_en']}",
+        "ResourceID": mod_ref(sub_id),
+        "ConfigState": 1,
+        "Paths": [],
+        "ActionType": 11,
+        "Rarity": 2,
+        "IsDebuff": False,
+        "CooldownDuration": 0.0,
+        "MaxCharges": 1,
+        "Charges": 1,
+        "ChargesConsumedAmount": 0,
+        "ChargesRechargeTime": 0.0,
+        "ChargesRechargeTimeReduction": 0.0,
+        "ChargesGrantedPerRecharge": 1,
+        "ChargesFreeCostChance": 0.0,
+        "RechargeChargesWhileInCooldown": False,
+        "DestroyOnNoCharges": False,
+        "UseActionLifetime": False,
+        "ActionLifetime": 0.0,
+        "UseStacks": False,
+        "StartingStacks": 0,
+        "MaxStacks": 0,
+        "CanBeUsedWhileStunned": True,
+        "Icon": depot_ref(mod["icon_0_0_id"]),
+        "IconBackground": depot_ref(1034529390),
+        "ActionTechnology": None,
+        "NoteDescription": None,
+        "TypeDescription": depot_ref(637486302),
+        "FeedbackAction": None,
+        "IgnoreActionActivationUIEffects": False,
+        "IgnoreAnyPathActivationUIEffects": False,
+        "HideInActionBar": True,
+        "ShowPopupOnGranted": False,
+        "UniquePipeline": True,
+        "ShowTooltipOnGranted": False,
+        "HideInMainMenu": True,
+        "RemoveResultsOnEntityDeath": True,
+        "Placeable": False,
+        "PlaceablePrefabIndicator": None,
+        "IconUpgrade": None,
+        "Synergies": [],
+        "CustomResultDescription": None,
+        "AffectedActionsCategoriesText": None,
+        "AffectedActionsCategories": [],
+        "ActionStatScaling": [],
+        "HideBonusValues": False,
+        "MinicriticalChance": 0.0,
+        "CriticalChance": 0.0,
+        "DoubleOcurranceChance": 0.0,
+        "TripleOcurranceChance": 0.0,
+        "QuadrupleOcurranceChance": 0.0,
+        "MulticastChance": 0.0,
+        "NoCooldownChance": 0.0,
+        "CooldownReduction": 0.0,
+        "ActionResultDurationMultiplier": zero_pair(),
+        "BuffEffectPower": zero_pair(),
+        "DebuffEffectPower": zero_pair(),
+        "BuffAmplification": zero_pair(),
+        "BuffDuration": zero_pair(),
+        "DebuffResistance": zero_pair(),
+        "DebuffDuration": zero_pair(),
+        "AdditionalBuyingCostInShop": [],
+        "Name": mod_ref(mod["name_loc_id"]),
+        "Description": mod_ref(mod["desc_loc_id"]),
+        "SecondayDescription": mod_ref(mod["secdesc_loc_id"]),
+        "Thumbnail": None,
+        "Categories": [mod_ref(842)],
+    }
+
+
 def write_json(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def generate_compendium_assets(spec: dict) -> tuple:
+    compendium_locs = [
+        (821, "S2CP Compendium - Sector Events Name", "Compendium tab title", "Sector Events", "События сектора"),
+        (822, "S2CP Compendium - Sector Modifiers Name", "Compendium tab title", "Sector Modifiers", "Модификаторы сектора"),
+        (823, "S2CP Category - Sector Events Name", "Category title", "Sector Events", "События сектора"),
+        (824, "S2CP Category - Sector Modifiers Name", "Category title", "Sector Modifiers", "Модификаторы сектора"),
+        (
+            825,
+            "S2CP Compendium - Sector Events Desc",
+            "Compendium tab description",
+            "Dynamic sector threats and encounters triggered during a run.",
+            "Динамические угрозы и столкновения сектора во время забега.",
+        ),
+        (
+            826,
+            "S2CP Compendium - Sector Modifiers Desc",
+            "Compendium tab description",
+            "Optional lobby rules that alter combat risk, pacing, and rewards.",
+            "Дополнительные правила лобби, меняющие риск, темп боя и награды.",
+        ),
+    ]
+    for lid, dname, ctx, en, ru in compendium_locs:
+        write_json(LOC_DIR / f"{CREATOR_ID}_{DEPOT_ID}_{lid}.json", make_loc(lid, dname, ctx, en, ru))
+
+    categories = [
+        (841, "S2CP Category - Sector Events", 823),
+        (842, "S2CP Category - Sector Modifiers", 824),
+    ]
+    for cid, dname, nloc in categories:
+        write_json(CAT_DIR / f"{CREATOR_ID}_{DEPOT_ID}_{cid}.json", make_category_config(cid, dname, nloc))
+
+    compendiums = [
+        (861, "S2CP Compendium - Sector Events", 1715793369, [841], 821, 825),
+        (862, "S2CP Compendium - Sector Modifiers", 514639071, [842], 822, 826),
+    ]
+    for comp_id, dname, icon_id, fcats, nloc, dloc in compendiums:
+        write_json(
+            COMPENDIUM_DIR / f"{CREATOR_ID}_{DEPOT_ID}_{comp_id}.json",
+            make_compendium_config(comp_id, dname, icon_id, fcats, nloc, dloc),
+        )
+
+    mods = spec["modifiers"]
+    expected_ids = list(range(201, 207)) + list(range(251, 270))
+    actual_ids = [m["id"] for m in mods]
+    if actual_ids != expected_ids:
+        raise ValueError(f"Expected modifier IDs {expected_ids}, got {actual_ids}")
+
+    demo_count = 0
+    for idx, mod in enumerate(mods, start=871):
+        write_json(ACTION_DIR / f"{CREATOR_ID}_{DEPOT_ID}_{idx}.json", make_compendium_modifier_action(idx, mod))
+        demo_count += 1
+
+    return len(categories), len(compendiums), len(compendium_locs), demo_count
 
 
 def generate() -> None:
@@ -1404,9 +1577,12 @@ def generate() -> None:
             )
             loc_count += 2
 
+    cat_count, comp_count, comp_loc_count, demo_act_count = generate_compendium_assets(spec)
+
     print(
         f"Generated {mod_count} DifficultyModifierConfigs, {act_count} modifier Actions, "
-        f"and {loc_count} LocalizationTerms from {SPEC_PATH.name}."
+        f"{demo_act_count} Compendium demo Actions, {cat_count} CategoryConfigs, "
+        f"{comp_count} Compendiums, and {loc_count + comp_loc_count} LocalizationTerms from {SPEC_PATH.name}."
     )
 
 

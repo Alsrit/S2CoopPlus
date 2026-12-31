@@ -21,11 +21,34 @@ extern "C" {
 #define S2CP_MAX_FRAME_SIZE    (S2CP_HEADER_SIZE + S2CP_MAX_PAYLOAD_SIZE + S2CP_TRAILER_SIZE)
 
 typedef enum s2cp_msg_type {
-    S2CP_MSG_HANDSHAKE     = 1,
-    S2CP_MSG_HEARTBEAT     = 2,
-    S2CP_MSG_EVENT_TRIGGER = 3,
-    S2CP_MSG_STATE_CHECKSUM = 4
+    S2CP_MSG_HANDSHAKE      = 1,
+    S2CP_MSG_HEARTBEAT      = 2,
+    S2CP_MSG_EVENT_TRIGGER  = 3,
+    S2CP_MSG_STATE_CHECKSUM = 4,
+    S2CP_MSG_RESYNC         = 5
 } s2cp_msg_type_t;
+
+/* Capability bits stored in s2cp_handshake_t.flags (backward-compatible with v1.1/v1.2 flags == 0). */
+#define S2CP_CAP_HARDENED_N1_N6  (1u << 0)
+#define S2CP_CAP_PING_PONG       (1u << 1)
+#define S2CP_CAP_RECONNECT_V1    (1u << 2)
+#define S2CP_CAP_6_MOD_SLOTS     (1u << 3)
+
+/* Heartbeat flags stored in s2cp_heartbeat_t.flags. */
+#define S2CP_HB_FLAG_PING        0x01u
+#define S2CP_HB_FLAG_PONG        0x02u
+#define S2CP_HB_FLAG_REJOIN_OK   0x04u
+#define S2CP_HB_FLAG_HOST_GRACE  0x08u
+
+/* Resync operations & flags for S2CP_MSG_RESYNC. */
+typedef enum s2cp_resync_op {
+    S2CP_RESYNC_OP_REQUEST      = 1,
+    S2CP_RESYNC_OP_SNAPSHOT     = 2,
+    S2CP_RESYNC_OP_EVENT_REPLAY = 3
+} s2cp_resync_op_t;
+
+#define S2CP_RESYNC_FLAG_FLOOR_CLEARED    0x01u
+#define S2CP_RESYNC_FLAG_SUSPEND_TRIGGERS 0x02u
 
 typedef enum s2cp_platform {
     S2CP_PLATFORM_UNKNOWN      = 0,
@@ -94,6 +117,26 @@ typedef struct s2cp_state_checksum {
     uint64_t state_hash64;
 } s2cp_state_checksum_t;
 
+/* Fixed wire size: 60 bytes (total frame 76 bytes <= S2CP_MAX_FRAME_SIZE 80) */
+typedef struct s2cp_resync_msg {
+    uint8_t  op;
+    uint8_t  flags;
+    uint8_t  difficulty_slot_count;
+    uint8_t  reserved;
+    uint16_t floor_index;
+    uint16_t last_event_id;
+    uint32_t req_seq;
+    uint32_t server_tick;
+    uint32_t level_seed;
+    uint32_t director_elapsed_ms;
+    uint32_t director_cooldown_ms;
+    uint32_t last_event_seq;
+    uint64_t active_mod_mask_lo;
+    uint64_t active_mod_mask_hi;
+    uint64_t director_rng_state;
+    uint32_t kill_count_total;
+} s2cp_resync_msg_t;
+
 typedef struct s2cp_frame {
     uint8_t msg_type;
     uint8_t flags;
@@ -102,6 +145,7 @@ typedef struct s2cp_frame {
         s2cp_heartbeat_t      heartbeat;
         s2cp_event_trigger_t  event_trigger;
         s2cp_state_checksum_t state_checksum;
+        s2cp_resync_msg_t     resync;
     } body;
 } s2cp_frame_t;
 

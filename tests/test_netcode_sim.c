@@ -32,6 +32,13 @@ static void test_config_ini(void) {
     CHECK(cfg.unlock_all_modifiers_in_lobby == true, "default UnlockAllModifiersInLobby");
     CHECK(fabsf(cfg.chaos_scale - 1.0f) < 1e-5f, "default ChaosScale");
     CHECK(cfg.log_level == 1, "default LogLevel");
+    CHECK(cfg.reliable_resend_min_ms == 600u, "default ReliableResendMinMs");
+    CHECK(fabsf(cfg.reliable_failure_timeout_sec - 45.0f) < 1e-5f, "default ReliableFailureTimeoutSeconds");
+    CHECK(cfg.defer_timeout_ms == 10000u, "default DeferTimeoutMs");
+    CHECK(fabsf(cfg.reconnect_grace_sec - 90.0f) < 1e-5f, "default ReconnectGraceSeconds");
+    CHECK(cfg.auto_reconnect_attempts == 3u, "default AutoReconnectAttempts");
+    CHECK(fabsf(cfg.auto_reconnect_delay_sec - 2.5f) < 1e-5f, "default AutoReconnectDelaySeconds");
+    CHECK(fabsf(cfg.loading_screen_safety_timeout_sec - 25.0f) < 1e-5f, "default LoadingScreenSafetyTimeoutSeconds");
 
     const char *sample_ini =
         "\xEF\xBB\xBF"
@@ -42,8 +49,15 @@ static void test_config_ini(void) {
         "MaxConnectRetries = 12\r\n"
         "KeepaliveTransientThreshold = 4\r\n"
         "LockMinimapNorth = yes\r\n"
+        "ReliableResendMinMs = 850\r\n"
+        "ReliableFailureTimeoutSeconds = 60.0\r\n"
+        "DeferTimeoutMs = 15000\r\n"
+        "ReconnectGraceSeconds = 120.0\r\n"
+        "AutoReconnectAttempts = 5\r\n"
+        "AutoReconnectDelaySeconds = 4.0\r\n"
+        "LoadingScreenSafetyTimeoutSeconds = 40.0\r\n"
         "[Gameplay]\r\n"
-        "EnableEventDirector = 1\r\n"
+        "EnableEventDirector = 0\r\n"
         "UnlockAllModifiersInLobby = off\r\n"
         "ChaosScale = 2.0\r\n"
         "LogLevel = 2\r\n";
@@ -54,38 +68,84 @@ static void test_config_ini(void) {
     CHECK(cfg.max_connect_retries == 12u, "parsed MaxConnectRetries");
     CHECK(cfg.keepalive_transient_threshold == 4u, "parsed KeepaliveTransientThreshold");
     CHECK(cfg.lock_minimap_north == true, "parsed LockMinimapNorth");
+    CHECK(cfg.enable_event_director == false, "parsed EnableEventDirector=0");
     CHECK(cfg.unlock_all_modifiers_in_lobby == false, "parsed UnlockAllModifiersInLobby");
     CHECK(fabsf(cfg.chaos_scale - 2.0f) < 1e-5f, "parsed ChaosScale");
     CHECK(cfg.log_level == 2, "parsed LogLevel");
+    CHECK(cfg.reliable_resend_min_ms == 850u, "parsed ReliableResendMinMs");
+    CHECK(fabsf(cfg.reliable_failure_timeout_sec - 60.0f) < 1e-5f, "parsed ReliableFailureTimeoutSeconds");
+    CHECK(cfg.defer_timeout_ms == 15000u, "parsed DeferTimeoutMs");
+    CHECK(fabsf(cfg.reconnect_grace_sec - 120.0f) < 1e-5f, "parsed ReconnectGraceSeconds");
+    CHECK(cfg.auto_reconnect_attempts == 5u, "parsed AutoReconnectAttempts");
+    CHECK(fabsf(cfg.auto_reconnect_delay_sec - 4.0f) < 1e-5f, "parsed AutoReconnectDelaySeconds");
+    CHECK(fabsf(cfg.loading_screen_safety_timeout_sec - 40.0f) < 1e-5f, "parsed LoadingScreenSafetyTimeoutSeconds");
 
     const char *bad_ini =
         "NoMessageTimeoutSeconds = not_a_number\n"
         "ChaosScale = 999.0\n"
-        "MaxConnectRetries = 0\n";
-    CHECK(s2cp_config_parse_string(&cfg, bad_ini, strlen(bad_ini)), "parse bad INI safely");
+        "MaxConnectRetries = 0\n"
+        "ReliableResendMinMs = 50\n"
+        "ReliableFailureTimeoutSeconds = 1.0\n"
+        "DeferTimeoutMs = 500\n"
+        "ReconnectGraceSeconds = -5.0\n"
+        "AutoReconnectAttempts = 0\n"
+        "AutoReconnectDelaySeconds = 0.1\n"
+        "LoadingScreenSafetyTimeoutSeconds = 1.0\n";
+    CHECK(s2cp_config_parse_string(&cfg, bad_ini, strlen(bad_ini)), "parse low-clamped INI safely");
     CHECK(fabsf(cfg.no_message_timeout_sec - 15.0f) < 1e-5f, "invalid float keeps safe default");
     CHECK(fabsf(cfg.chaos_scale - 4.0f) < 1e-5f, "chaos_scale clamped to 4.0");
     CHECK(cfg.max_connect_retries == 1u, "max_connect_retries clamped to >= 1");
+    CHECK(cfg.reliable_resend_min_ms == 200u, "ReliableResendMinMs clamped >= 200");
+    CHECK(fabsf(cfg.reliable_failure_timeout_sec - 15.0f) < 1e-5f, "ReliableFailureTimeoutSeconds clamped >= 15");
+    CHECK(cfg.defer_timeout_ms == 2000u, "DeferTimeoutMs clamped >= 2000");
+    CHECK(fabsf(cfg.reconnect_grace_sec - 0.0f) < 1e-5f, "ReconnectGraceSeconds clamped >= 0");
+    CHECK(cfg.auto_reconnect_attempts == 0u, "AutoReconnectAttempts allows 0");
+    CHECK(fabsf(cfg.auto_reconnect_delay_sec - 0.5f) < 1e-5f, "AutoReconnectDelaySeconds clamped >= 0.5");
+    CHECK(fabsf(cfg.loading_screen_safety_timeout_sec - 5.0f) < 1e-5f, "LoadingScreenSafetyTimeoutSeconds clamped >= 5");
+
+    const char *high_ini =
+        "ReliableResendMinMs = 99999\n"
+        "ReliableFailureTimeoutSeconds = 999.0\n"
+        "DeferTimeoutMs = 999999\n"
+        "ReconnectGraceSeconds = 9999.0\n"
+        "AutoReconnectAttempts = 99\n"
+        "AutoReconnectDelaySeconds = 99.0\n"
+        "LoadingScreenSafetyTimeoutSeconds = 999.0\n";
+    CHECK(s2cp_config_parse_string(&cfg, high_ini, strlen(high_ini)), "parse high-clamped INI safely");
+    CHECK(cfg.reliable_resend_min_ms == 5000u, "ReliableResendMinMs clamped <= 5000");
+    CHECK(fabsf(cfg.reliable_failure_timeout_sec - 180.0f) < 1e-5f, "ReliableFailureTimeoutSeconds clamped <= 180");
+    CHECK(cfg.defer_timeout_ms == 60000u, "DeferTimeoutMs clamped <= 60000");
+    CHECK(fabsf(cfg.reconnect_grace_sec - 600.0f) < 1e-5f, "ReconnectGraceSeconds clamped <= 600");
+    CHECK(cfg.auto_reconnect_attempts == 10u, "AutoReconnectAttempts clamped <= 10");
+    CHECK(fabsf(cfg.auto_reconnect_delay_sec - 15.0f) < 1e-5f, "AutoReconnectDelaySeconds clamped <= 15");
+    CHECK(fabsf(cfg.loading_screen_safety_timeout_sec - 120.0f) < 1e-5f, "LoadingScreenSafetyTimeoutSeconds clamped <= 120");
+
+    CHECK(s2cp_config_load_file(&cfg, "assets/S2CoopPlus.ini"), "load repo assets/S2CoopPlus.ini");
+    CHECK(cfg.enable_event_director == true && cfg.reliable_resend_min_ms == 600u &&
+          cfg.defer_timeout_ms == 10000u && cfg.auto_reconnect_attempts == 3u,
+          "assets/S2CoopPlus.ini matches v1.3 defaults");
 }
 
 static void test_protocol_wire_and_handshake(void) {
     uint8_t buf[S2CP_MAX_FRAME_SIZE];
     size_t out_len = 0u;
 
-    /* 1. Handshake encode/decode + cross-platform Linux Proton <-> Windows Steam */
+    /* 1. Handshake encode/decode + cross-platform Linux Proton <-> Windows Steam + v1.1/v1.2 flags=0 compat */
     s2cp_frame_t hs_win;
     memset(&hs_win, 0, sizeof(hs_win));
     hs_win.msg_type = S2CP_MSG_HANDSHAKE;
     hs_win.flags    = 0x01u;
     hs_win.body.handshake.proto_ver     = S2CP_PROTOCOL_VERSION;
     hs_win.body.handshake.platform      = S2CP_PLATFORM_WINDOWS;
+    hs_win.body.handshake.flags         =
+        S2CP_CAP_HARDENED_N1_N6 | S2CP_CAP_PING_PONG | S2CP_CAP_RECONNECT_V1 | S2CP_CAP_6_MOD_SLOTS;
     hs_win.body.handshake.mod_hash      = 0xA1B2C3D4u;
     hs_win.body.handshake.depot_hash    = 0x11223344u;
     hs_win.body.handshake.game_build    = 23399302u;
     hs_win.body.handshake.session_nonce = 0xCAFEBABE12345678ULL;
 
     CHECK(s2cp_encode_frame(&hs_win, buf, sizeof(buf), &out_len) == S2CP_OK, "encode handshake");
-    CHECK(out_len == S2CP_HEADER_SIZE + 24u + S2CP_TRAILER_SIZE, "handshake exact wire length");
+    CHECK(out_len == S2CP_HEADER_SIZE + 24u + S2CP_TRAILER_SIZE && out_len == 40u, "handshake exact wire length 40B");
     CHECK(buf[0] == (uint8_t)S2CP_WIRE_TAG, "wire tag 0xF9");
     CHECK(buf[1] == 'S' && buf[2] == '2' && buf[3] == 'C' && buf[4] == 'P', "magic S2CP LE");
     CHECK(s2cp_is_control_frame(buf, out_len), "is_control_frame true");
@@ -94,16 +154,18 @@ static void test_protocol_wire_and_handshake(void) {
     CHECK(s2cp_decode_frame(buf, out_len, &decoded) == S2CP_OK, "decode handshake");
     CHECK(decoded.msg_type == S2CP_MSG_HANDSHAKE, "decoded type");
     CHECK(decoded.body.handshake.platform == S2CP_PLATFORM_WINDOWS, "decoded platform");
+    CHECK(decoded.body.handshake.flags == hs_win.body.handshake.flags, "decoded handshake capability flags");
     CHECK(decoded.body.handshake.mod_hash == 0xA1B2C3D4u, "decoded mod_hash");
     CHECK(decoded.body.handshake.depot_hash == 0x11223344u, "decoded depot_hash");
     CHECK(decoded.body.handshake.session_nonce == 0xCAFEBABE12345678ULL, "decoded nonce");
 
-    /* Linux Proton peer with identical mod/depot hashes */
+    /* Linux Proton v1.1/v1.2 peer (flags == 0) remains compatible */
     s2cp_handshake_t hs_linux = hs_win.body.handshake;
     hs_linux.platform      = S2CP_PLATFORM_LINUX_PROTON;
+    hs_linux.flags         = 0u;
     hs_linux.session_nonce = 0x9988776655443322ULL;
     CHECK(s2cp_validate_handshake(&hs_linux, &decoded.body.handshake) == S2CP_COMPAT_OK,
-          "Linux Proton <-> Windows Steam handshake compatible");
+          "Linux Proton (flags=0 v1.1/v1.2) <-> Windows Steam (v1.3) handshake compatible");
 
     /* Mismatch checks */
     s2cp_handshake_t bad_hs = hs_win.body.handshake;
@@ -119,16 +181,19 @@ static void test_protocol_wire_and_handshake(void) {
     CHECK(s2cp_validate_handshake(&hs_linux, &bad_hs) == S2CP_COMPAT_PROTO_MISMATCH,
           "detect proto_ver mismatch");
 
-    /* 2. Heartbeat, EventTrigger, StateChecksum roundtrips */
+    /* 2. Heartbeat (20B/36B), StateChecksum (24B/40B), and S2CP_MSG_RESYNC (60B/76B) roundtrips */
     s2cp_frame_t hb;
     memset(&hb, 0, sizeof(hb));
     hb.msg_type = S2CP_MSG_HEARTBEAT;
     hb.body.heartbeat.seq = 42u;
     hb.body.heartbeat.timestamp_ms = 123456789ULL;
     hb.body.heartbeat.rtt_ms = 38u;
+    hb.body.heartbeat.flags = S2CP_HB_FLAG_PING | S2CP_HB_FLAG_REJOIN_OK;
     CHECK(s2cp_encode_frame(&hb, buf, sizeof(buf), &out_len) == S2CP_OK, "encode heartbeat");
+    CHECK(out_len == S2CP_HEADER_SIZE + 20u + S2CP_TRAILER_SIZE && out_len == 36u, "heartbeat exact wire length 36B");
     CHECK(s2cp_decode_frame(buf, out_len, &decoded) == S2CP_OK, "decode heartbeat");
-    CHECK(decoded.body.heartbeat.seq == 42u && decoded.body.heartbeat.rtt_ms == 38u,
+    CHECK(decoded.body.heartbeat.seq == 42u && decoded.body.heartbeat.rtt_ms == 38u &&
+          decoded.body.heartbeat.flags == (S2CP_HB_FLAG_PING | S2CP_HB_FLAG_REJOIN_OK),
           "heartbeat fields match");
 
     s2cp_frame_t cs;
@@ -141,9 +206,77 @@ static void test_protocol_wire_and_handshake(void) {
     cs.body.state_checksum.state_hash64 =
         s2cp_compute_state_checksum(1800u, 0x777001u, 2u, 5u, 0xDEADBEEFULL);
     CHECK(s2cp_encode_frame(&cs, buf, sizeof(buf), &out_len) == S2CP_OK, "encode checksum");
+    CHECK(out_len == S2CP_HEADER_SIZE + 24u + S2CP_TRAILER_SIZE && out_len == 40u, "checksum exact wire length 40B");
     CHECK(s2cp_decode_frame(buf, out_len, &decoded) == S2CP_OK, "decode checksum");
     CHECK(decoded.body.state_checksum.state_hash64 == cs.body.state_checksum.state_hash64,
           "checksum payload exact");
+
+    static const uint8_t kResyncOps[3] = {
+        S2CP_RESYNC_OP_REQUEST, S2CP_RESYNC_OP_SNAPSHOT, S2CP_RESYNC_OP_EVENT_REPLAY
+    };
+    for (size_t i = 0u; i < 3u; ++i) {
+        s2cp_frame_t rs;
+        memset(&rs, 0, sizeof(rs));
+        rs.msg_type = S2CP_MSG_RESYNC;
+        rs.body.resync.op                    = kResyncOps[i];
+        rs.body.resync.flags                 = S2CP_RESYNC_FLAG_FLOOR_CLEARED | S2CP_RESYNC_FLAG_SUSPEND_TRIGGERS;
+        rs.body.resync.difficulty_slot_count = 6u;
+        rs.body.resync.reserved              = 0xAAu;
+        rs.body.resync.floor_index           = 4u;
+        rs.body.resync.last_event_id         = 29u;
+        rs.body.resync.req_seq               = 11u;
+        rs.body.resync.server_tick           = 98765u;
+        rs.body.resync.level_seed            = 0x55AA1234u;
+        rs.body.resync.director_elapsed_ms   = 42500u;
+        rs.body.resync.director_cooldown_ms  = 7200u;
+        rs.body.resync.last_event_seq        = 15u;
+        rs.body.resync.active_mod_mask_lo    = 0x0123456789ABCDEFULL;
+        rs.body.resync.active_mod_mask_hi    = 0xFEDCBA9876543210ULL | (1ULL << 4);
+        rs.body.resync.director_rng_state    = 0xCAFEBABE11223344ULL;
+        rs.body.resync.kill_count_total      = 1337u + (uint32_t)i;
+
+        CHECK(s2cp_encode_frame(&rs, buf, sizeof(buf), &out_len) == S2CP_OK, "encode S2CP_MSG_RESYNC");
+        CHECK(out_len == S2CP_HEADER_SIZE + 60u + S2CP_TRAILER_SIZE && out_len == 76u &&
+              out_len <= S2CP_MAX_FRAME_SIZE,
+              "S2CP_MSG_RESYNC exact wire length 76B <= S2CP_MAX_FRAME_SIZE");
+        CHECK(s2cp_decode_frame(buf, out_len, &decoded) == S2CP_OK, "decode S2CP_MSG_RESYNC");
+        CHECK(decoded.msg_type == S2CP_MSG_RESYNC &&
+              decoded.body.resync.op == kResyncOps[i] &&
+              decoded.body.resync.flags == rs.body.resync.flags &&
+              decoded.body.resync.difficulty_slot_count == 6u &&
+              decoded.body.resync.floor_index == 4u &&
+              decoded.body.resync.last_event_id == 29u &&
+              decoded.body.resync.req_seq == 11u &&
+              decoded.body.resync.server_tick == 98765u &&
+              decoded.body.resync.level_seed == 0x55AA1234u &&
+              decoded.body.resync.director_elapsed_ms == 42500u &&
+              decoded.body.resync.director_cooldown_ms == 7200u &&
+              decoded.body.resync.last_event_seq == 15u &&
+              decoded.body.resync.active_mod_mask_lo == rs.body.resync.active_mod_mask_lo &&
+              decoded.body.resync.active_mod_mask_hi == rs.body.resync.active_mod_mask_hi &&
+              decoded.body.resync.director_rng_state == rs.body.resync.director_rng_state &&
+              decoded.body.resync.kill_count_total == rs.body.resync.kill_count_total,
+              "S2CP_MSG_RESYNC fields roundtrip exactly");
+    }
+    /* Invalid resync op (0 or 4) rejected on both encode and wire decode */
+    for (uint8_t bad_op = 0u; bad_op <= 4u; bad_op += 4u) {
+        s2cp_frame_t bad_rs;
+        uint8_t bad_wire[S2CP_MAX_FRAME_SIZE];
+        size_t bad_len = 0u;
+        memset(&bad_rs, 0, sizeof(bad_rs));
+        bad_rs.msg_type = S2CP_MSG_RESYNC;
+        bad_rs.body.resync.op = bad_op;
+        s2cp_status_t enc_st = s2cp_encode_frame(&bad_rs, bad_wire, sizeof(bad_wire), &bad_len);
+        CHECK(enc_st != S2CP_OK && enc_st == S2CP_ERR_INVALID_ARG,
+              "encode rejects invalid resync op");
+
+        memcpy(bad_wire, buf, out_len);
+        bad_wire[S2CP_HEADER_SIZE] = bad_op;
+        s2cp_write_u32_le(bad_wire + out_len - S2CP_TRAILER_SIZE,
+                          s2cp_fnv1a_32(bad_wire, out_len - S2CP_TRAILER_SIZE));
+        CHECK(s2cp_decode_frame(bad_wire, out_len, &decoded) == S2CP_ERR_BAD_LENGTH,
+              "decode rejects invalid resync op");
+    }
 
     /* 3. Bounds & corruption checks */
     uint8_t corrupt[S2CP_MAX_FRAME_SIZE];
@@ -336,31 +469,66 @@ static void test_deferred_queue_out_of_order_and_overflow(void) {
     CHECK(world.expired_count == 1u && q.stats.active_count == 0u && q.stats.expired_total == 1u,
           "TTL expiration clean");
 
-    /* Overflow stress test: enqueue 300 entries into 256-slot queue */
+    /* Overflow stress test: enqueue 600 entries into 512-slot queue (88 evictions) */
     s2cp_defer_queue_init(&q, S2CP_DEFER_TTL_TICKS);
     size_t evicted_cb_calls = 0u;
     sim_world_state_t ov_ctx;
     memset(&ov_ctx, 0, sizeof(ov_ctx));
 
-    for (uint32_t i = 0u; i < 300u; ++i) {
+    for (uint32_t i = 0u; i < 600u; ++i) {
         s2cp_defer_enqueue_status_t st = s2cp_defer_enqueue(
             &q, S2CP_DEFER_ACTION_TRIGGER, 5000u + i, i, 1000u + (i / 10u),
             (uint64_t)i, i, sim_expire_cb, &ov_ctx);
         if (i < S2CP_DEFER_MAX) {
-            CHECK(st == S2CP_DEFER_ENQUEUED, "first 256 enqueue normally");
+            CHECK(st == S2CP_DEFER_ENQUEUED, "first 512 enqueue normally");
         } else {
-            CHECK(st == S2CP_DEFER_EVICTED_OLDEST, "entries >256 evict oldest cleanly");
+            CHECK(st == S2CP_DEFER_EVICTED_OLDEST, "entries >512 evict oldest cleanly");
             evicted_cb_calls++;
         }
     }
-    CHECK(q.stats.active_count == S2CP_DEFER_MAX, "queue bounded at 256");
-    CHECK(q.stats.evicted_oldest_total == 44u, "44 oldest evicted");
-    CHECK(ov_ctx.expired_count == 44u && evicted_cb_calls == 44u, "evict callback invoked 44 times");
+    CHECK(S2CP_DEFER_MAX == 512u && q.stats.active_count == S2CP_DEFER_MAX, "queue bounded at 512");
+    CHECK(q.stats.evicted_oldest_total == 88u, "88 oldest evicted");
+    CHECK(ov_ctx.expired_count == 88u && evicted_cb_calls == 88u, "evict callback invoked 88 times");
 
-    /* Drain all remaining 256 items cleanly */
-    size_t drained_all = s2cp_defer_drain_ready(&q, 1050u, always_ready_cb, NULL, NULL, 0u);
+    /* Drain all remaining 512 items cleanly */
+    size_t drained_all = s2cp_defer_drain_ready(&q, 1080u, always_ready_cb, NULL, NULL, 0u);
     CHECK(drained_all == S2CP_DEFER_MAX && q.stats.active_count == 0u,
-          "remaining 256 items drained cleanly");
+          "remaining 512 items drained cleanly");
+
+    /* R6: S2CP_DEFER_ACTION_CREATE = 5 bounds check, cross-tick dedup, wall-clock defer_ttl_ms (10s), batch pop/requeue */
+    s2cp_defer_queue_init(&q, S2CP_DEFER_TTL_TICKS);
+    s2cp_defer_queue_set_ttl_ms(&q, 10000u);
+    CHECK(s2cp_defer_enqueue_timed(&q, (s2cp_defer_kind_t)0, 1u, 1u, 10u, 5000ULL, 0ULL, 0u, NULL, NULL) == S2CP_DEFER_ERR_INVALID,
+          "defer kind 0 rejected");
+    CHECK(s2cp_defer_enqueue_timed(&q, (s2cp_defer_kind_t)6, 1u, 1u, 10u, 5000ULL, 0ULL, 0u, NULL, NULL) == S2CP_DEFER_ERR_INVALID,
+          "defer kind 6 rejected");
+    CHECK(s2cp_defer_enqueue_timed(&q, S2CP_DEFER_ACTION_CREATE, 777u, 10u, 10u, 5000ULL, 0xA1ULL, 11u, NULL, NULL) == S2CP_DEFER_ENQUEUED,
+          "S2CP_DEFER_ACTION_CREATE=5 enqueues cleanly");
+    CHECK(s2cp_defer_enqueue_timed(&q, S2CP_DEFER_ACTION_CREATE, 777u, 11u, 30u, 6000ULL, 0xA2ULL, 22u, NULL, NULL) == S2CP_DEFER_UPDATED_EXISTING,
+          "cross-tick dedup on (ACTION_CREATE, 777) updates in-place");
+    CHECK(q.stats.active_count == 1u && q.stats.dedup_updated_total == 1u, "cross-tick dedup keeps active_count == 1");
+    /* Survives past 120 ticks (tick=1000) while wall-clock < 10000ms (6000 + 9999 = 15999) */
+    CHECK(s2cp_defer_expire_stale_timed(&q, 1000u, 15999ULL, NULL, NULL) == 0u && q.stats.active_count == 1u,
+          "wall-clock defer_ttl_ms=10000 survives past 2s/120 ticks up to 9.999s");
+    CHECK(s2cp_defer_expire_stale_timed(&q, 1001u, 16000ULL, NULL, NULL) == 1u && q.stats.active_count == 0u,
+          "wall-clock defer_ttl_ms=10000 expires cleanly at 10.0s");
+
+    /* Batch pop + requeue preserving timestamps & FIFO order */
+    CHECK(s2cp_defer_enqueue_timed(&q, S2CP_DEFER_ACTION_CREATE, 801u, 201u, 100u, 20000ULL, 0xB1ULL, 1u, NULL, NULL) == S2CP_DEFER_ENQUEUED,
+          "batch item 1");
+    CHECK(s2cp_defer_enqueue_timed(&q, S2CP_DEFER_ACTION_CREATE, 802u, 202u, 101u, 20100ULL, 0xB2ULL, 2u, NULL, NULL) == S2CP_DEFER_ENQUEUED,
+          "batch item 2");
+    CHECK(s2cp_defer_enqueue_timed(&q, S2CP_DEFER_ACTION_CREATE, 803u, 203u, 102u, 20200ULL, 0xB3ULL, 3u, NULL, NULL) == S2CP_DEFER_ENQUEUED,
+          "batch item 3");
+    s2cp_defer_entry_t batch[2];
+    size_t popped = s2cp_defer_pop_ready_batch(&q, 105u, 20500ULL, batch, 2u, NULL, NULL);
+    CHECK(popped == 2u && batch[0].seq == 201u && batch[1].seq == 202u && q.stats.active_count == 1u,
+          "batch pop returns first 2 entries in FIFO order");
+    CHECK(s2cp_defer_requeue_entry(&q, &batch[1], NULL, NULL) == S2CP_DEFER_ENQUEUED && q.stats.active_count == 2u,
+          "requeue restores failed entry without losing timestamps");
+    CHECK(s2cp_defer_expire_stale_timed(&q, 105u, 30100ULL, NULL, NULL) == 1u && q.stats.active_count == 1u,
+          "requeued entry kept original enqueued_ms=20100 and expired at 30100");
+    s2cp_defer_clear(&q, NULL, NULL);
 
     /* Tick wraparound regression test: enqueue at 0xFFFFFFF0u (16 before wrap), TTL = 120 */
     s2cp_defer_queue_init(&q, S2CP_DEFER_TTL_TICKS);
@@ -533,6 +701,331 @@ static void test_dynamic_depot_tree_hash_and_wire_size(void) {
     rmdir(dir_crlf);
 }
 
+static void test_r6_rtt_peer_table_antireplay_and_n6_filter(void) {
+    /* 1. RTT/jitter EWMA & Ping-Pong correlation + adaptive resend floor */
+    s2cp_rtt_tracker_t rt;
+    s2cp_rtt_tracker_init(&rt);
+    CHECK(s2cp_rtt_tracker_adaptive_resend_ms(&rt, 600u) == 600u,
+          "adaptive resend defaults to ReliableResendMinMs=600 when empty");
+
+    static const uint64_t kLatencies[6] = { 40ULL, 120ULL, 450ULL, 80ULL, 300ULL, 150ULL };
+    for (uint32_t i = 0u; i < 6u; ++i) {
+        uint64_t send_t = 10000ULL + i * 1500ULL;
+        s2cp_rtt_tracker_record_ping(&rt, i + 1u, send_t);
+        CHECK(s2cp_rtt_tracker_on_pong(&rt, i + 1u, 0ULL, send_t + kLatencies[i]),
+              "ping-pong sample matched by seq");
+    }
+    CHECK(rt.samples == 6u && rt.min_rtt_ms == 40u && rt.max_rtt_ms == 450u,
+          "RTT tracker min/max/sample count accurate");
+    CHECK(rt.rtt_ms > 100u && rt.rtt_ms < 260u && rt.jitter_ms > 40u,
+          "RTT/jitter EWMA converges cleanly under noisy latencies");
+    uint32_t adapt = s2cp_rtt_tracker_adaptive_resend_ms(&rt, 600u);
+    CHECK(adapt >= 600u && adapt <= 2500u, "adaptive resend respects [600, 2500]ms floor/cap");
+
+    /* Low RTT still respects floor; extreme RTT capped at 2500ms */
+    s2cp_rtt_tracker_t low_rt, high_rt;
+    s2cp_rtt_tracker_init(&low_rt);
+    s2cp_rtt_tracker_record_ping(&low_rt, 1u, 1000ULL);
+    CHECK(s2cp_rtt_tracker_on_pong(&low_rt, 1u, 0ULL, 1040ULL), "low RTT pong");
+    CHECK(s2cp_rtt_tracker_adaptive_resend_ms(&low_rt, 600u) == 600u,
+          "40ms RTT clamps adaptive resend up to 600ms floor");
+    s2cp_rtt_tracker_init(&high_rt);
+    s2cp_rtt_tracker_record_ping(&high_rt, 1u, 1000ULL);
+    CHECK(s2cp_rtt_tracker_on_pong(&high_rt, 1u, 0ULL, 4000ULL), "high RTT pong");
+    CHECK(s2cp_rtt_tracker_adaptive_resend_ms(&high_rt, 600u) == 2500u,
+          "3000ms RTT clamps adaptive resend down to 2500ms cap");
+    CHECK(!s2cp_rtt_tracker_on_pong(&high_rt, 99u, 5000ULL, 4000ULL),
+          "invalid negative delta pong rejected");
+
+    /* 2. s2cp_peer_table_t 8-slot add / grace / rebind / expire */
+    s2cp_peer_table_t pt;
+    s2cp_peer_table_init(&pt);
+    CHECK(s2cp_peer_table_active_count(&pt) == 0u && !s2cp_peer_table_has_grace_peers(&pt),
+          "peer table initially empty");
+    for (int i = 0; i < (int)S2CP_MAX_PEERS; ++i) {
+        s2cp_peer_slot_t *sl = s2cp_peer_table_upsert_active(
+            &pt, 10 + i, 76561198000000000ULL + (uint64_t)i,
+            0xB000ULL + (uint64_t)i, 0xC000ULL + (uint64_t)i, 1000ULL);
+        CHECK(sl != NULL && sl->state == S2CP_PEER_ACTIVE, "add 8 peer slots");
+    }
+    CHECK(s2cp_peer_table_active_count(&pt) == 8u, "8 active peers");
+    CHECK(s2cp_peer_table_upsert_active(&pt, 99, 999ULL, 0xBEEFULL, 0xCAFEULL, 1000ULL) == NULL,
+          "9th peer rejected when 8-slot table full");
+
+    CHECK(s2cp_peer_table_enter_grace(&pt, 12, 10000ULL, 90000ULL), "peer 12 enters grace");
+    CHECK(s2cp_peer_table_has_grace_peers(&pt) && s2cp_peer_table_active_count(&pt) == 7u,
+          "grace tracked and active count decremented");
+    CHECK(s2cp_peer_table_find_by_conn(&pt, 12) == NULL, "dead conn_id=12 cleared on grace");
+    s2cp_peer_slot_t *grace_slot = s2cp_peer_table_find_by_guid(&pt, 0xB002ULL, 0ULL);
+    CHECK(grace_slot != NULL && grace_slot->state == S2CP_PEER_GRACE, "peer found by GUID during grace");
+
+    s2cp_peer_slot_t *rebound = s2cp_peer_table_rebind(&pt, 0xB002ULL, 0xC002ULL, 76561198000000002ULL, 22, 25000ULL);
+    CHECK(rebound == grace_slot && rebound->state == S2CP_PEER_ACTIVE && rebound->net_conn_id == 22 &&
+          !s2cp_peer_table_has_grace_peers(&pt) && s2cp_peer_table_active_count(&pt) == 8u,
+          "rebind restores exact slot with new conn_id=22");
+
+    CHECK(s2cp_peer_table_enter_grace(&pt, 15, 30000ULL, 90000ULL), "peer 15 enters grace");
+    int32_t expired_conns[4] = { 0 };
+    CHECK(s2cp_peer_table_expire_grace(&pt, 119999ULL, expired_conns, 4u) == 0u,
+          "grace does not expire before 90s deadline");
+    CHECK(s2cp_peer_table_expire_grace(&pt, 120000ULL, expired_conns, 4u) == 1u &&
+          expired_conns[0] == 15 && s2cp_peer_table_active_count(&pt) == 7u &&
+          !s2cp_peer_table_has_grace_peers(&pt),
+          "grace expires cleanly at deadline and frees slot");
+
+    /* 3. 64-bit anti-replay sliding window */
+    uint32_t last_seq = 0u;
+    uint64_t bitmap = 0ULL;
+    CHECK(s2cp_anti_replay_check(&last_seq, &bitmap, 0u) == S2CP_REPLAY_INVALID, "seq=0 invalid");
+    CHECK(s2cp_anti_replay_check(&last_seq, &bitmap, 1u) == S2CP_REPLAY_NEW, "seq=1 new");
+    CHECK(s2cp_anti_replay_check(&last_seq, &bitmap, 1u) == S2CP_REPLAY_DUPLICATE, "seq=1 duplicate rejected");
+    CHECK(s2cp_anti_replay_check(&last_seq, &bitmap, 2u) == S2CP_REPLAY_NEW, "seq=2 new");
+    CHECK(s2cp_anti_replay_check(&last_seq, &bitmap, 5u) == S2CP_REPLAY_GAP, "seq=5 detects gap");
+    CHECK(s2cp_anti_replay_check(&last_seq, &bitmap, 3u) == S2CP_REPLAY_NEW, "out-of-order seq=3 accepted");
+    CHECK(s2cp_anti_replay_check(&last_seq, &bitmap, 3u) == S2CP_REPLAY_DUPLICATE, "out-of-order seq=3 replay rejected");
+    CHECK(s2cp_anti_replay_check(&last_seq, &bitmap, 4u) == S2CP_REPLAY_NEW, "out-of-order seq=4 accepted");
+    CHECK(s2cp_anti_replay_check(&last_seq, &bitmap, 80u) == S2CP_REPLAY_GAP, "seq=80 advances window");
+    CHECK(s2cp_anti_replay_check(&last_seq, &bitmap, 10u) == S2CP_REPLAY_DUPLICATE, "seq=10 age>=64 rejected");
+
+    /* 4. N6 consecutive mismatch filter */
+    s2cp_desync_filter_t df;
+    s2cp_desync_filter_init(&df, 2u);
+    s2cp_state_checksum_t h_cs = {
+        .tick = 1000u, .level_seed = 0x1234u, .player_count = 2u,
+        .flags = 0u, .last_event_seq = 5u, .state_hash64 = 0xAAAABBBBULL
+    };
+    s2cp_state_checksum_t c_cs = h_cs;
+    c_cs.tick = 1150u; /* within S2CP_DESYNC_TICK_GRACE (180), same last_event_seq */
+    CHECK(s2cp_desync_filter_check(&df, &h_cs, &c_cs, S2CP_DESYNC_TICK_GRACE) == S2CP_SYNC_TICK_SKEW &&
+          df.consecutive_mismatches == 0u && df.total_reconciles == 0u,
+          "1 skewed tick within 180 ticks ignored without reconcile");
+
+    /* 1 transient mismatch -> suppressed; followed by OK -> counter resets */
+    c_cs = h_cs;
+    c_cs.state_hash64 ^= 1ULL;
+    CHECK(s2cp_desync_filter_check(&df, &h_cs, &c_cs, S2CP_DESYNC_TICK_GRACE) == S2CP_SYNC_TICK_SKEW &&
+          df.consecutive_mismatches == 1u && df.total_reconciles == 0u,
+          "single transient mismatch suppressed by N6 filter");
+    CHECK(s2cp_desync_filter_check(&df, &h_cs, &h_cs, S2CP_DESYNC_TICK_GRACE) == S2CP_SYNC_OK &&
+          df.consecutive_mismatches == 0u,
+          "matching checksum resets consecutive mismatch count");
+
+    /* 2 consecutive mismatches -> triggers reconcile */
+    CHECK(s2cp_desync_filter_check(&df, &h_cs, &c_cs, S2CP_DESYNC_TICK_GRACE) == S2CP_SYNC_TICK_SKEW,
+          "consecutive mismatch 1/2 held");
+    CHECK(s2cp_desync_filter_check(&df, &h_cs, &c_cs, S2CP_DESYNC_TICK_GRACE) == S2CP_SYNC_MISMATCH_RECONCILE &&
+          df.consecutive_mismatches == 2u && df.total_reconciles == 1u,
+          "2 consecutive mismatches trigger N6 reconcile");
+}
+
+static void test_r7_reconnect_fsm_grace_and_resync(void) {
+    s2cp_config_t cfg;
+    s2cp_config_set_defaults(&cfg);
+
+    s2cp_reconnect_fsm_t fsm;
+    s2cp_reconnect_fsm_init(&fsm, &cfg);
+    CHECK(fsm.state == S2CP_RECON_IDLE && !fsm.bookmark.valid, "FSM starts IDLE without bookmark");
+
+    /* Loading screen safety timeout must NOT trigger when IDLE (boot/menu) */
+    s2cp_reconnect_on_loading_screen_show(&fsm, 1000ULL);
+    CHECK(!s2cp_reconnect_is_loading_timed_out(&fsm, 60000ULL),
+          "loading screen timeout gated off outside multiplayer/rejoin transitions");
+    s2cp_reconnect_on_loading_screen_hide(&fsm);
+
+    /* 1. Transient auto-recovery holds EndCampaign and recovers on attempt 2 */
+    s2cp_reconnect_bookmark_save(&fsm, false, 76561198000000001ULL, 0x1122334455ULL,
+                                 "lobby-abc", "secret", NULL, 0xBEEF1234ULL, 5000ULL);
+    s2cp_reconnect_on_connect_begin(&fsm, 5100ULL);
+    s2cp_reconnect_on_connected(&fsm, 6000ULL);
+    CHECK(fsm.state == S2CP_RECON_CONNECTED && fsm.bookmark.valid && fsm.bookmark.match_started,
+          "bookmark armed and match_started set on connect");
+
+    CHECK(s2cp_reconnect_on_unexpected_disconnect(&fsm, 10000ULL) == S2CP_RECON_TRANSIENT_RECOVERY,
+          "unexpected drop enters TRANSIENT_RECOVERY (holds EndCampaign)");
+    bool should_retry = false, exhausted = false;
+    s2cp_reconnect_step_recovery(&fsm, 10000ULL, &should_retry, &exhausted);
+    CHECK(should_retry && !exhausted && fsm.attempt_count == 1u, "recovery attempt 1");
+    s2cp_reconnect_step_recovery(&fsm, 12000ULL, &should_retry, &exhausted);
+    CHECK(!should_retry && !exhausted, "retry debounced before 2.5s delay");
+    s2cp_reconnect_step_recovery(&fsm, 12500ULL, &should_retry, &exhausted);
+    CHECK(should_retry && !exhausted && fsm.attempt_count == 2u, "recovery attempt 2");
+
+    /* Attempt 2 succeeds -> resumes CONNECTED without teardown */
+    s2cp_reconnect_on_connected(&fsm, 13000ULL);
+    CHECK(fsm.state == S2CP_RECON_CONNECTED && !fsm.clean_teardown_done && fsm.attempt_count == 0u,
+          "attempt 2 recovery resumes CONNECTED without teardown");
+
+    /* 2. Exhausted retries -> clean teardown + preserved bookmark + AlreadyInLobby + >25s loading guard */
+    CHECK(s2cp_reconnect_on_unexpected_disconnect(&fsm, 20000ULL) == S2CP_RECON_TRANSIENT_RECOVERY,
+          "second drop enters TRANSIENT_RECOVERY");
+    for (uint32_t a = 0u; a < 3u; ++a) {
+        s2cp_reconnect_step_recovery(&fsm, 20000ULL + a * 2500ULL, &should_retry, &exhausted);
+        CHECK(should_retry && !exhausted, "retry step within max_attempts=3");
+    }
+    s2cp_reconnect_step_recovery(&fsm, 27500ULL, &should_retry, &exhausted);
+    CHECK(!should_retry && exhausted && fsm.state == S2CP_RECON_CLEAN_MENU_REJOIN_READY,
+          "exhausted retries transition to CLEAN_MENU_REJOIN_READY");
+    CHECK(fsm.bookmark.valid && fsm.bookmark.host_steam_id == 76561198000000001ULL &&
+          strcmp(fsm.bookmark.backend_lobby_id, "lobby-abc") == 0 &&
+          strcmp(fsm.bookmark.lobby_password, "secret") == 0,
+          "rejoin bookmark preserved after clean teardown");
+
+    CHECK(s2cp_reconnect_begin_manual_rejoin(&fsm, 30000ULL) && fsm.state == S2CP_RECON_REJOINING,
+          "manual rejoin transitions to REJOINING");
+    CHECK(s2cp_reconnect_on_already_in_lobby(&fsm), "AlreadyInLobby clear-and-retry allowed once");
+    CHECK(!s2cp_reconnect_on_already_in_lobby(&fsm), "AlreadyInLobby bounded to single retry");
+
+    s2cp_reconnect_on_loading_screen_show(&fsm, 40000ULL);
+    CHECK(!s2cp_reconnect_is_loading_timed_out(&fsm, 64999ULL),
+          "loading screen timeout does not trip before 25s");
+    CHECK(s2cp_reconnect_is_loading_timed_out(&fsm, 65000ULL),
+          "loading screen safety timeout trips at >25s during REJOINING");
+    s2cp_reconnect_on_loading_screen_hide(&fsm);
+    CHECK(!s2cp_reconnect_is_loading_timed_out(&fsm, 70000ULL), "hiding loading screen clears timeout");
+
+    /* 3. Host grace slot + rebind + 6-modifier-slot resync snapshot */
+    s2cp_peer_table_t host_peers;
+    s2cp_peer_table_init(&host_peers);
+    s2cp_peer_slot_t *host_cli = s2cp_peer_table_upsert_active(
+        &host_peers, 3, 76561198000000099ULL, 0xBEEF1234ULL, 0xDEAD5678ULL, 10000ULL);
+    CHECK(host_cli != NULL, "host registers peer conn=3");
+    CHECK(s2cp_peer_table_enter_grace(&host_peers, 3, 20000ULL, 90000ULL),
+          "host places disconnected peer in S2CP_PEER_GRACE");
+    s2cp_peer_slot_t *rejoined = s2cp_peer_table_rebind(
+        &host_peers, 0xBEEF1234ULL, 0ULL, 76561198000000099ULL, 9, 31000ULL);
+    CHECK(rejoined == host_cli && rejoined->state == S2CP_PEER_ACTIVE && rejoined->net_conn_id == 9,
+          "host rebinds returning peer to new conn_id=9");
+
+    s2cp_frame_t snap_tx, snap_rx;
+    uint8_t wire[S2CP_MAX_FRAME_SIZE];
+    size_t wire_len = 0u;
+    memset(&snap_tx, 0, sizeof(snap_tx));
+    snap_tx.msg_type = S2CP_MSG_RESYNC;
+    snap_tx.body.resync.op = S2CP_RESYNC_OP_SNAPSHOT;
+    snap_tx.body.resync.difficulty_slot_count = 6u;
+    snap_tx.body.resync.flags = S2CP_RESYNC_FLAG_SUSPEND_TRIGGERS;
+    snap_tx.body.resync.level_seed = 0x777001u;
+    snap_tx.body.resync.last_event_seq = 12u;
+    snap_tx.body.resync.active_mod_mask_lo = (1ULL << 0) | (1ULL << 2) | (1ULL << 4) | (1ULL << 57) | (1ULL << 59);
+    snap_tx.body.resync.active_mod_mask_hi = (1ULL << 4); /* Quiet Sector (269) = 6th slot */
+    snap_tx.body.resync.kill_count_total = 4219u;
+    CHECK(s2cp_encode_frame(&snap_tx, wire, sizeof(wire), &wire_len) == S2CP_OK &&
+          wire_len == 76u &&
+          s2cp_decode_frame(wire, wire_len, &snap_rx) == S2CP_OK,
+          "host->client 6-modifier-slot resync snapshot roundtrips");
+    CHECK(snap_rx.body.resync.difficulty_slot_count == 6u &&
+          snap_rx.body.resync.active_mod_mask_lo == snap_tx.body.resync.active_mod_mask_lo &&
+          (snap_rx.body.resync.active_mod_mask_hi & (1ULL << 4)) != 0ULL &&
+          snap_rx.body.resync.kill_count_total == 4219u,
+          "6 modifier slots + Quiet Sector + kill_count_total preserved across rejoin resync");
+
+    /* 4. Intentional leave clears bookmark & bypasses grace */
+    s2cp_reconnect_on_intentional_leave(&fsm);
+    CHECK(!fsm.bookmark.valid && fsm.intentional_leave && fsm.state == S2CP_RECON_IDLE,
+          "intentional leave clears bookmark and resets FSM to IDLE");
+    CHECK(s2cp_reconnect_on_unexpected_disconnect(&fsm, 80000ULL) == S2CP_RECON_IDLE,
+          "disconnect after intentional leave stays IDLE (no recovery/grace)");
+    CHECK(!s2cp_reconnect_begin_manual_rejoin(&fsm, 81000ULL),
+          "manual rejoin disallowed after intentional leave cleared bookmark");
+}
+
+static void test_m4_gate2_regressions(void) {
+    s2cp_config_t cfg;
+    s2cp_config_set_defaults(&cfg);
+
+    /* 1. AlreadyInLobby bounded retry: on_connect_begin must NOT reset already_in_lobby_retried; on_connected resets it */
+    s2cp_reconnect_fsm_t fsm;
+    s2cp_reconnect_fsm_init(&fsm, &cfg);
+    s2cp_reconnect_bookmark_save(&fsm, false, 76561198000000010ULL, 0x998877ULL,
+                                 "lobby-gate2", "pw", NULL, 0xCAFE0001ULL, 1000ULL);
+    CHECK(s2cp_reconnect_begin_manual_rejoin(&fsm, 1100ULL), "begin manual rejoin for AlreadyInLobby test");
+    CHECK(s2cp_reconnect_on_already_in_lobby(&fsm) && fsm.already_in_lobby_retried,
+          "first AlreadyInLobby allowed once and arms flag");
+    s2cp_reconnect_on_connect_begin(&fsm, 1200ULL);
+    CHECK(fsm.already_in_lobby_retried,
+          "on_connect_begin does NOT reset already_in_lobby_retried");
+    CHECK(!s2cp_reconnect_on_already_in_lobby(&fsm),
+          "second AlreadyInLobby after on_connect_begin returns false (no infinite loop)");
+    s2cp_reconnect_on_connected(&fsm, 2000ULL);
+    CHECK(!fsm.already_in_lobby_retried,
+          "on_connected resets already_in_lobby_retried for future sessions");
+    CHECK(s2cp_reconnect_on_already_in_lobby(&fsm),
+          "AlreadyInLobby allowed once again in a subsequent session after on_connected");
+
+    /* 2. Unexpected disconnect state guard: never enters TRANSIENT_RECOVERY from IDLE or CLEAN_MENU_REJOIN_READY */
+    s2cp_reconnect_fsm_t guard_fsm;
+    s2cp_reconnect_fsm_init(&guard_fsm, &cfg);
+    guard_fsm.mp_connect_pending = true;
+    CHECK(guard_fsm.state == S2CP_RECON_IDLE, "guard FSM starts IDLE");
+    CHECK(s2cp_reconnect_on_unexpected_disconnect(&guard_fsm, 5000ULL) == S2CP_RECON_IDLE &&
+          !guard_fsm.mp_connect_pending,
+          "unexpected disconnect from IDLE does NOT enter TRANSIENT_RECOVERY");
+
+    guard_fsm.state = S2CP_RECON_CLEAN_MENU_REJOIN_READY;
+    guard_fsm.mp_connect_pending = true;
+    CHECK(s2cp_reconnect_on_unexpected_disconnect(&guard_fsm, 6000ULL) == S2CP_RECON_CLEAN_MENU_REJOIN_READY &&
+          !guard_fsm.mp_connect_pending,
+          "unexpected disconnect from CLEAN_MENU_REJOIN_READY does NOT enter TRANSIENT_RECOVERY");
+
+    /* 3. s2cp_peer_table_rebind slot deduplication & 20-cycle non-exhaustion */
+    s2cp_peer_table_t pt;
+    s2cp_peer_table_init(&pt);
+    for (int i = 0; i < (int)(S2CP_MAX_PEERS - 2u); ++i) {
+        s2cp_peer_slot_t *other = s2cp_peer_table_upsert_active(
+            &pt, 100 + i, 76561198000000100ULL + (uint64_t)i,
+            0xD000ULL + (uint64_t)i, 0xE000ULL + (uint64_t)i, 1000ULL);
+        CHECK(other != NULL, "fill 6 background active peers");
+    }
+    int32_t cur_conn = 200;
+    s2cp_peer_slot_t *target = s2cp_peer_table_upsert_active(
+        &pt, cur_conn, 76561198000000999ULL, 0xF00DULL, 0xF00EULL, 1000ULL);
+    CHECK(target != NULL && s2cp_peer_table_active_count(&pt) == 7u,
+          "7th active peer registered leaving 1 free slot for transient connect");
+
+    for (int cycle = 0; cycle < 20; ++cycle) {
+        uint64_t now = 10000ULL + (uint64_t)cycle * 1000ULL;
+        int32_t new_conn = 300 + cycle;
+        CHECK(s2cp_peer_table_enter_grace(&pt, cur_conn, now, 90000ULL),
+              "disconnect places target peer in S2CP_PEER_GRACE");
+        s2cp_peer_slot_t *tmp_slot = s2cp_peer_table_upsert_active(
+            &pt, new_conn, 0ULL, 0ULL, 0ULL, now + 100ULL);
+        CHECK(tmp_slot != NULL && tmp_slot != target && tmp_slot->state == S2CP_PEER_ACTIVE,
+              "temporary zero-GUID slot allocated for new_conn_id");
+        s2cp_peer_slot_t *rebound = s2cp_peer_table_rebind(
+            &pt, 0xF00DULL, 0xF00EULL, 76561198000000999ULL, new_conn, now + 200ULL);
+        CHECK(rebound == target && rebound->state == S2CP_PEER_ACTIVE && rebound->net_conn_id == new_conn,
+              "rebind restores original target slot to ACTIVE with new_conn_id");
+        CHECK(tmp_slot->state == S2CP_PEER_EMPTY && tmp_slot->net_conn_id == -1,
+              "rebind clears temporary zero-GUID slot to S2CP_PEER_EMPTY");
+        size_t conn_matches = 0u;
+        for (size_t s = 0u; s < S2CP_MAX_PEERS; ++s) {
+            if (pt.peers[s].state != (uint8_t)S2CP_PEER_EMPTY &&
+                pt.peers[s].net_conn_id == new_conn) {
+                conn_matches++;
+            }
+        }
+        CHECK(conn_matches == 1u && s2cp_peer_table_active_count(&pt) == 7u &&
+              !s2cp_peer_table_has_grace_peers(&pt),
+              "exactly one slot holds new_conn_id and S2CP_MAX_PEERS=8 is never exhausted");
+        cur_conn = new_conn;
+    }
+
+    /* 4. kill_count_total preserved in S2CP_MSG_RESYNC (op=2) snapshot round-trip */
+    s2cp_frame_t kf_tx, kf_rx;
+    uint8_t kwire[S2CP_MAX_FRAME_SIZE];
+    size_t kwire_len = 0u;
+    memset(&kf_tx, 0, sizeof(kf_tx));
+    kf_tx.msg_type = S2CP_MSG_RESYNC;
+    kf_tx.body.resync.op = S2CP_RESYNC_OP_SNAPSHOT;
+    kf_tx.body.resync.kill_count_total = 0x12345678u;
+    CHECK(s2cp_encode_frame(&kf_tx, kwire, sizeof(kwire), &kwire_len) == S2CP_OK &&
+          kwire_len == 76u &&
+          s2cp_decode_frame(kwire, kwire_len, &kf_rx) == S2CP_OK &&
+          kf_rx.body.resync.op == S2CP_RESYNC_OP_SNAPSHOT &&
+          kf_rx.body.resync.kill_count_total == 0x12345678u,
+          "kill_count_total preserved in 76B S2CP_MSG_RESYNC (op=2) snapshot");
+}
+
 int main(void) {
     test_config_ini();
     test_protocol_wire_and_handshake();
@@ -541,6 +1034,9 @@ int main(void) {
     test_deferred_queue_out_of_order_and_overflow();
     test_minimap_and_desync_checksum();
     test_dynamic_depot_tree_hash_and_wire_size();
+    test_r6_rtt_peer_table_antireplay_and_n6_filter();
+    test_r7_reconnect_fsm_grace_and_resync();
+    test_m4_gate2_regressions();
 
     if (g_failures == 0) {
         printf("[PASS] test_netcode_sim: all assertions passed.\n");

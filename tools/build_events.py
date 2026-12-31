@@ -381,7 +381,11 @@ def make_action(
     charges_consumed: int = 0,
     icon_id: int = 1715793369,
     remove_on_death: bool = True,
+    compendium_category_ids: list = None,
 ) -> dict:
+    categories = [depot_ref(1911625277)] if is_debuff else []
+    for cid in (compendium_category_ids or []):
+        categories.append(mod_ref(cid))
     return {
         "$type": "FlowFire.Framework.AssetManagement.ActionConfiguration, Framework",
         "DebugName": debug_name,
@@ -450,7 +454,7 @@ def make_action(
         "Description": mod_ref(desc_loc_id),
         "SecondayDescription": None,
         "Thumbnail": None,
-        "Categories": [depot_ref(1911625277)] if is_debuff else [],
+        "Categories": categories,
     }
 
 
@@ -1326,6 +1330,22 @@ EVENTS_REGISTRY = {
 }
 
 
+def ensure_category_tag(action_data: dict, cat_sub_id: int) -> bool:
+    cats = action_data.setdefault("Categories", [])
+    for c in cats:
+        if not isinstance(c, dict):
+            continue
+        dep = c.get("_depotID") or {}
+        if (
+            dep.get("CreatorID") == CREATOR_ID
+            and dep.get("ID") == DEPOT_ID
+            and c.get("_idInDepot") == cat_sub_id
+        ):
+            return False
+    cats.append(mod_ref(cat_sub_id))
+    return True
+
+
 def write_json(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -1721,6 +1741,7 @@ def build_all() -> None:
             use_lifetime=True,
             lifetime=3.0,
             icon_id=1425367719,
+            compendium_category_ids=[841],
         ),
         108: make_action(
             sub_id=108,
@@ -1741,6 +1762,7 @@ def build_all() -> None:
             use_lifetime=True,
             lifetime=3.0,
             icon_id=1715793369,
+            compendium_category_ids=[841],
         ),
         134: make_action(
             sub_id=134,
@@ -1833,6 +1855,7 @@ def build_all() -> None:
             use_lifetime=True,
             lifetime=3.0,
             icon_id=991851514,
+            compendium_category_ids=[841],
         ),
         131: make_action(
             sub_id=131,
@@ -1902,6 +1925,7 @@ def build_all() -> None:
             lifetime=6.0,
             charges_consumed=1,
             icon_id=85304937,
+            compendium_category_ids=[841],
         ),
         # 15. EXECUTION WARRANT (115)
         115: make_action(
@@ -1924,6 +1948,7 @@ def build_all() -> None:
             use_lifetime=True,
             lifetime=4.0,
             icon_id=1819671176,
+            compendium_category_ids=[841],
         ),
         # 16. DOUBLE-FEED SURGE (116 - LOCAL_ALL_PEERS)
         116: make_action(
@@ -1966,6 +1991,7 @@ def build_all() -> None:
             use_lifetime=True,
             lifetime=14.0,
             icon_id=2124198068,
+            compendium_category_ids=[841],
         ),
         # 17. MORTAR BARRAGE (117 host wave+mortar + 132 local blast vulnerability)
         117: make_action(
@@ -2000,6 +2026,7 @@ def build_all() -> None:
             lifetime=6.0,
             charges_consumed=1,
             icon_id=1818575501,
+            compendium_category_ids=[841],
         ),
         132: make_action(
             sub_id=132,
@@ -2071,6 +2098,7 @@ def build_all() -> None:
             lifetime=6.0,
             charges_consumed=1,
             icon_id=1715793369,
+            compendium_category_ids=[841],
         ),
         133: make_action(
             sub_id=133,
@@ -2140,6 +2168,7 @@ def build_all() -> None:
             lifetime=6.0,
             charges_consumed=1,
             icon_id=184152513,
+            compendium_category_ids=[841],
         ),
         # 20. FIREBOX AIRDROP (120)
         120: make_action(
@@ -2174,6 +2203,7 @@ def build_all() -> None:
             lifetime=6.0,
             charges_consumed=1,
             icon_id=753290377,
+            compendium_category_ids=[841],
         ),
         # 21. OPTICS JAMMING (121 - LOCAL_ALL_PEERS)
         121: make_action(
@@ -2216,6 +2246,7 @@ def build_all() -> None:
             use_lifetime=True,
             lifetime=14.0,
             icon_id=991851514,
+            compendium_category_ids=[841],
         ),
         # --- 9 New v1.2 Event Actions (122..130) + 4 Client-Local Actions (136..139) ---
         # 22. RIOT PHALANX (122)
@@ -2239,6 +2270,7 @@ def build_all() -> None:
             use_lifetime=True,
             lifetime=3.0,
             icon_id=1819671176,
+            compendium_category_ids=[841],
         ),
         # 23. ION LANCE SWEEP (123 + local 136)
         123: make_action(
@@ -2273,6 +2305,7 @@ def build_all() -> None:
             lifetime=6.0,
             charges_consumed=1,
             icon_id=991851514,
+            compendium_category_ids=[841],
         ),
         136: make_action(
             sub_id=136,
@@ -2340,6 +2373,7 @@ def build_all() -> None:
             lifetime=6.0,
             charges_consumed=1,
             icon_id=1715793369,
+            compendium_category_ids=[841],
         ),
         137: make_action(
             sub_id=137,
@@ -2409,6 +2443,7 @@ def build_all() -> None:
             use_lifetime=True,
             lifetime=12.0,
             icon_id=1425367719,
+            compendium_category_ids=[841],
         ),
         # 26. THERMAL THROTTLE (126 - LOCAL_ALL_PEERS)
         126: make_action(
@@ -2445,6 +2480,7 @@ def build_all() -> None:
             use_lifetime=True,
             lifetime=12.0,
             icon_id=184152513,
+            compendium_category_ids=[841],
         ),
         # 27. SIEGE SPIDER NEST (127)
         127: make_action(
@@ -2479,6 +2515,7 @@ def build_all() -> None:
             lifetime=6.0,
             charges_consumed=1,
             icon_id=1818575501,
+            compendium_category_ids=[841],
         ),
         # 28. BREACHER SPEARHEAD (128)
         128: make_action(
@@ -2513,6 +2550,7 @@ def build_all() -> None:
             lifetime=6.0,
             charges_consumed=1,
             icon_id=748538250,
+            compendium_category_ids=[841],
         ),
         # 29. SIGNAL DISRUPTOR (129 + local 138)
         129: make_action(
@@ -2547,6 +2585,7 @@ def build_all() -> None:
             lifetime=6.0,
             charges_consumed=1,
             icon_id=85304937,
+            compendium_category_ids=[841],
         ),
         138: make_action(
             sub_id=138,
@@ -2615,6 +2654,7 @@ def build_all() -> None:
             lifetime=6.0,
             charges_consumed=1,
             icon_id=1715793369,
+            compendium_category_ids=[841],
         ),
         139: make_action(
             sub_id=139,
@@ -2655,10 +2695,21 @@ def build_all() -> None:
     for aid, data in event_actions.items():
         write_json(ACTION_DIR / f"{CREATOR_ID}_{DEPOT_ID}_{aid}.json", data)
 
+    # 6. Idempotently tag static baseline event Actions (101..105, 107, 109..112) with Sector Events category (841)
+    baseline_event_ids = (101, 102, 103, 104, 105, 107, 109, 110, 111, 112)
+    patched_baseline = 0
+    for aid in baseline_event_ids:
+        ap = ACTION_DIR / f"{CREATOR_ID}_{DEPOT_ID}_{aid}.json"
+        data = json.loads(ap.read_text(encoding="utf-8"))
+        if ensure_category_tag(data, 841):
+            write_json(ap, data)
+            patched_baseline += 1
+
     print(
         f"Generated {EVENTS_JSON_PATH.name} ({len(EVENTS_REGISTRY['events'])} events), "
         f"{len(event_actions)} event/local actions, {len(helper_actions)} helper actions, "
-        f"{len(waves)} headhunt waves, and {len(locs)} localization terms."
+        f"{len(waves)} headhunt waves, {len(locs)} localization terms "
+        f"(tagged {patched_baseline} static baseline event actions)."
     )
 
 

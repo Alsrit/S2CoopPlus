@@ -210,8 +210,8 @@ if [[ ! -f "${VERIFY_DIR}/Player.log" ]]; then
     exit 1
 fi
 
-grep -q "S2CoopPlus v1.2 initializing" "${VERIFY_DIR}/S2CoopPlus.log" || {
-    echo "FAIL: Missing v1.2 initialization banner in S2CoopPlus.log" >&2
+grep -q "S2CoopPlus v1.3 initializing" "${VERIFY_DIR}/S2CoopPlus.log" || {
+    echo "FAIL: Missing v1.3 initialization banner in S2CoopPlus.log" >&2
     exit 1
 }
 grep -q "S2CoopPlus READY" "${VERIFY_DIR}/S2CoopPlus.log" || {
@@ -232,6 +232,23 @@ grep -q "gameplay_hooks=OK" "${VERIFY_DIR}/S2CoopPlus.log" || {
     echo "FAIL: gameplay_hooks did not report OK" >&2
     exit 1
 }
+for hook_pat in \
+    "Hooked CompendiumCollection\.Set" \
+    "Hooked CompendiumEntryUIBase\.Show" \
+    "Hooked CompendiumEntryStatOccurence\.GetValue" \
+    "Hooked Synthetik2Constants\.\.ctor" \
+    "Hooked S2PlayerProfile\.InitializeProfile" \
+    "Hooked S2LobbyDiffModMgr\.InitSelectedWithLastLoaded" \
+    "Hooked S2LobbyDiffModMgr\.GetSwappableDiffModifiers" \
+    "Hooked SteamP2PConnector\.ScheduleConnectRetry" \
+    "Hooked S2LobbyManager\.JoinOtherMultiplayerLobby"
+do
+    grep -qE "${hook_pat}" "${VERIFY_DIR}/S2CoopPlus.log" || {
+        echo "FAIL: Missing v1.3 hook initialization matching /${hook_pat}/ in S2CoopPlus.log" >&2
+        cat "${VERIFY_DIR}/S2CoopPlus.log" >&2
+        exit 1
+    }
+done
 if grep -qE "VEH CAUGHT|FATAL|\[ERR \]" "${VERIFY_DIR}/S2CoopPlus.log"; then
     echo "FAIL: Errors/VEH faults found in S2CoopPlus.log:" >&2
     grep -E "VEH CAUGHT|FATAL|\[ERR \]" "${VERIFY_DIR}/S2CoopPlus.log" >&2
@@ -254,6 +271,6 @@ fi
 
 echo "[verify] PASS: Headless Proton Experimental launch verified!"
 echo "--- Key lines from build/verify/S2CoopPlus.log ---"
-grep -E "initializing|Net hooks|Gameplay hooks|READY" "${VERIFY_DIR}/S2CoopPlus.log" || cat "${VERIFY_DIR}/S2CoopPlus.log"
+grep -E "initializing|Net hooks|Gameplay hooks|Compendium|DifficultyModifiersSwitchableSlots|Synthetik2Constants|S2LobbyDiffModMgr|READY" "${VERIFY_DIR}/S2CoopPlus.log" || cat "${VERIFY_DIR}/S2CoopPlus.log"
 echo "--- Key lines from build/verify/Player.log ---"
 grep -E "777001_1001|S2CoopPlus|Depot" "${VERIFY_DIR}/Player.log" | head -n 20 || true

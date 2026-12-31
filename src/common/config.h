@@ -24,6 +24,14 @@ typedef struct s2cp_config {
     bool     unlock_all_modifiers_in_lobby;
     float    chaos_scale;
     int32_t  log_level;
+    /* R6/R7 Netcode hardening & reconnect/rejoin fields */
+    uint32_t reliable_resend_min_ms;
+    float    reliable_failure_timeout_sec;
+    uint32_t defer_timeout_ms;
+    float    reconnect_grace_sec;
+    uint32_t auto_reconnect_attempts;
+    float    auto_reconnect_delay_sec;
+    float    loading_screen_safety_timeout_sec;
 } s2cp_config_t;
 
 void s2cp_config_set_defaults(s2cp_config_t *cfg);

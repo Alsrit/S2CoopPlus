@@ -1,0 +1,29 @@
+{
+  "$type": "FlowFire.Framework.AssetManagement.CategoryConfig, Framework",
+  "DebugName": "S2CP Category - Sector Modifiers",
+  "ResourceID": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 777001,
+      "ID": 1001
+    },
+    "_idInDepot": 842
+  },
+  "ConfigState": 1,
+  "Parent": null,
+  "Values": [],
+  "Name": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 777001,
+      "ID": 1001
+    },
+    "_idInDepot": 824
+  },
+  "Description": null,
+  "SecondayDescription": null,
+  "Thumbnail": null,
+  "Categories": []
+}

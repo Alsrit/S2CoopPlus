@@ -219,7 +219,13 @@ class TestTextAndHarshnessAudit(unittest.TestCase):
 
         cls.title_loc_ids = set()
         cls.desc_loc_ids = set()
-        for folder in ("DifficultyModifierConfig", "Action", "HeadhuntWaveEvent"):
+        for folder in (
+            "DifficultyModifierConfig",
+            "Action",
+            "HeadhuntWaveEvent",
+            "Compendium",
+            "CategoryConfig",
+        ):
             for p in sorted((CONF_DIR / folder).glob("*.json")):
                 data = json.loads(p.read_text(encoding="utf-8"))
                 n = data.get("Name")
@@ -261,9 +267,11 @@ class TestTextAndHarshnessAudit(unittest.TestCase):
             violations.extend(self._scan_text(f"loc_{lid}[EN]", lv[0] or "", True))
             violations.extend(self._scan_text(f"loc_{lid}[RU]", lv[3] or "", True))
 
-        # 3. All 30 events in S2CoopPlus_events.json (and verify 24 modifiers loaded)
+        # 3. All 30 events in S2CoopPlus_events.json (and verify 25 modifiers loaded)
         self.assertEqual(len(self.events), 30, f"Expected 30 events, got {len(self.events)}")
-        self.assertEqual(len(self.modifiers), 24, f"Expected 24 modifiers, got {len(self.modifiers)}")
+        self.assertEqual(len(self.modifiers), 25, f"Expected 25 modifiers, got {len(self.modifiers)}")
+        for lid in (817, 818, 819, 821, 822, 823, 824, 825, 826):
+            self.assertIn(lid, self.locs, f"Missing expected v1.3 LocalizationTerm {lid}")
         for ev in self.events:
             for field in ("title_en", "desc_en", "title_ru", "desc_ru"):
                 violations.extend(self._scan_text(f"events[{ev['id']}].{field}", ev[field], True))
@@ -399,10 +407,10 @@ class TestTextAndHarshnessAudit(unittest.TestCase):
 
     def test_conciseness_bounds_and_sync(self):
         errors = []
-        self.assertEqual(len(self.modifiers), 24, f"Expected 24 modifiers, got {len(self.modifiers)}")
+        self.assertEqual(len(self.modifiers), 25, f"Expected 25 modifiers, got {len(self.modifiers)}")
         self.assertEqual(len(self.events), 30, f"Expected 30 events, got {len(self.events)}")
 
-        # 1. All 24 modifiers from modifiers_spec.json
+        # 1. All 25 modifiers from modifiers_spec.json
         for mod in self.modifiers:
             mid = mod["id"]
             s_lv = self.locs[mod["secdesc_loc_id"]]["LanguagesValues"]

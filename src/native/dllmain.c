@@ -188,7 +188,7 @@ static DWORD WINAPI s2cp_init_worker(LPVOID param) {
     (void)s2cp_depot_load_runtime_assets(NULL);
 
     g_local_platform = s2cp_detect_local_platform();
-    s2cp_log(1, "S2CoopPlus v1.2 initializing (platform=%s, build=%u, depot_hash=0x%08X, events=%zu)",
+    s2cp_log(1, "S2CoopPlus v1.3 initializing (platform=%s, build=%u, depot_hash=0x%08X, events=%zu)",
              s2cp_platform_name(g_local_platform),
              (unsigned)g_game_build,
              (unsigned)g_depot_hash,

@@ -174,11 +174,32 @@ void s2cp_net_send_state_checksum(uint32_t tick,
                                   uint32_t last_event_seq,
                                   uint64_t state_hash64);
 
+/* Cross-module resync snapshot (frozen seam between gameplay_hooks.c and net_hooks.c) */
+typedef struct s2cp_resync_snapshot {
+    uint32_t server_tick;
+    uint32_t level_seed;
+    uint16_t floor_index;
+    uint8_t  difficulty_slot_count; /* up to 6 */
+    uint8_t  flags;                 /* bit0=floor_cleared, bit1=suspend_triggers */
+    uint32_t director_elapsed_ms;
+    uint32_t director_cooldown_ms;
+    uint32_t last_event_seq;
+    uint32_t kill_count_total;
+    uint16_t last_event_id;
+    uint16_t reserved;
+    uint64_t active_mod_mask_lo;    /* Depot 777001_1001 subIDs 201..264 */
+    uint64_t active_mod_mask_hi;    /* Depot 777001_1001 subIDs 265..328 (Quiet Sector = bit 4) */
+    uint64_t director_rng_state;
+} s2cp_resync_snapshot_t;
+
 bool s2cp_gameplay_hooks_install(void);
 void s2cp_gameplay_hooks_shutdown(void);
 void s2cp_gameplay_on_remote_event(const s2cp_event_trigger_t *wire_evt);
 void s2cp_gameplay_on_desync_reconcile(const s2cp_state_checksum_t *remote_cs);
 uint64_t s2cp_gameplay_get_active_mod_mask(void);
+bool s2cp_gameplay_export_resync_state(s2cp_resync_snapshot_t *out_snap);
+bool s2cp_gameplay_apply_resync_state(const s2cp_resync_snapshot_t *snap);
+bool s2cp_gameplay_consume_desync_reconcile(uint32_t *out_last_event_seq);
 
 /* Load Depot 777001_1001 dynamic hash and S2CoopPlus_events.json registry (safe to re-invoke). */
 bool s2cp_depot_load_runtime_assets(const char *explicit_depot_dir);
