@@ -53,7 +53,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": -0.15
+                "Mod": -0.25
               }
             },
             {
@@ -70,7 +70,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.2
+                "Mod": 0.3
               }
             },
             {
@@ -87,7 +87,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.4
+                "Mod": 0.2
               }
             },
             {
@@ -104,7 +104,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.25
+                "Mod": 0.12
               }
             },
             {
@@ -121,7 +121,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.15
+                "Mod": 0.08
               }
             }
           ],
@@ -153,7 +153,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Max Health -15%, Damage Taken +20%, Backstab +40%, Weakpoint +25%, Speed +15%",
+      "EditorPathExplanation": "Max Health -25%, Damage Taken +30%, Backstab +20%, Weakpoint +12%, Speed +8%",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

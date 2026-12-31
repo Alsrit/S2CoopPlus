@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "Doubles sector hazard frequency. Players gain +15% Crit, +20% Action Cooldown Reduction, +15% Luck. Enemies gain +20% Health and Damage.",
+    "Doubles sector hazard frequency. Players gain +8% Crit, +10% Action Cooldown Reduction, +10% Luck, +15% Damage Taken. Enemies gain +35% Health and +30% Damage.",
     null,
     null,
-    "Удваивает частоту угроз сектора. Игроки: +15% к шансу крита, +20% к сокращению перезарядки модулей, +15% к удаче. Враги: +20% к здоровью и урону.",
+    "Удваивает частоту угроз сектора. Игроки: +8% к криту, +10% к откату модулей, +10% к удаче, +15% к получаемому урону. Враги: +35% к здоровью и +30% к урону.",
     null,
     null,
     null,

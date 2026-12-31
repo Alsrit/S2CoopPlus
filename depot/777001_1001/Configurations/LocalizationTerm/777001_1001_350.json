@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Action desc",
   "LanguagesValues": [
-    "+15% Crit Chance, +20% Action Cooldown Reduction, +15% Luck.",
+    "+8% Crit Chance, +10% Action Cooldown Reduction, +10% Luck, +15% Damage Taken.",
     null,
     null,
-    "+15% к шансу крита, +20% к сокращению перезарядки модулей, +15% к удаче.",
+    "+8% к шансу крита, +10% к сокращению перезарядки модулей, +10% к удаче, +15% к получаемому урону.",
     null,
     null,
     null,

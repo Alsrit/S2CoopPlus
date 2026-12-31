@@ -53,7 +53,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.35
+                "Mod": 0.45
               }
             },
             {
@@ -70,7 +70,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.25
+                "Mod": 0.4
               }
             },
             {
@@ -87,7 +87,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": -0.1
+                "Mod": -0.05
               }
             }
           ],

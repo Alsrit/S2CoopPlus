@@ -49,7 +49,7 @@ echo "[uninstall_linux] Target user.reg : ${USER_REG}"
 
 if [[ "${DRY_RUN}" -eq 1 ]]; then
     echo "[uninstall_linux] DRY-RUN mode: no files will be modified."
-    echo "  - Would remove version.dll, S2CoopPlus.dll, S2CoopPlus.ini, S2CoopPlus.log from ${S2_GAME_DIR}/"
+    echo "  - Would remove version.dll, S2CoopPlus.dll, S2CoopPlus.ini, S2CoopPlus.log, S2CoopPlus-prev.log from ${S2_GAME_DIR}/"
     echo "  - Would remove ${DEPOT_DST}"
     echo "  - Would restore ${DEPOT_SEL} and ${USER_REG} from ${BACKUP_ROOT}/ (or strip S2CoopPlus entries)"
     exit 0
@@ -58,7 +58,8 @@ fi
 rm -f "${S2_GAME_DIR}/version.dll" \
       "${S2_GAME_DIR}/S2CoopPlus.dll" \
       "${S2_GAME_DIR}/S2CoopPlus.ini" \
-      "${S2_GAME_DIR}/S2CoopPlus.log"
+      "${S2_GAME_DIR}/S2CoopPlus.log" \
+      "${S2_GAME_DIR}/S2CoopPlus-prev.log"
 
 rm -rf "${DEPOT_DST}"
 

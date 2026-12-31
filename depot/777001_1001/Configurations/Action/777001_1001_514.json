@@ -53,7 +53,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.5
+                "Mod": 0.65
               }
             },
             {
@@ -66,6 +66,40 @@
                   "ID": 0
                 },
                 "_idInDepot": 1183071701
+              },
+              "Value": {
+                "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+                "Flat": 0.0,
+                "Mod": 0.35
+              }
+            },
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.StatModifyInstance, Framework",
+              "Stat": {
+                "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+                "_depotID": {
+                  "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+                  "CreatorID": 0,
+                  "ID": 0
+                },
+                "_idInDepot": 153599829
+              },
+              "Value": {
+                "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+                "Flat": 0.0,
+                "Mod": 0.25
+              }
+            },
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.StatModifyInstance, Framework",
+              "Stat": {
+                "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+                "_depotID": {
+                  "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+                  "CreatorID": 0,
+                  "ID": 0
+                },
+                "_idInDepot": 234734667
               },
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
@@ -102,7 +136,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Hostiles gain +50% Shield Steal and +20% Damage Against Health",
+      "EditorPathExplanation": "Hostiles gain +65% Shield Steal, +35% Damage Against Health, +25% max health, and +20% weapon damage",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

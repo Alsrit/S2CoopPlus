@@ -38,7 +38,7 @@
       "Results": [
         {
           "$type": "FlowFire.Framework.Gameplay.Actions.ModifyCurrentShield, Framework",
-          "Amount": 0.08,
+          "Amount": 0.05,
           "ScalingCoefficient": 0.0,
           "ModifyingType": 1,
           "ShowInTooltip": true,
@@ -62,7 +62,7 @@
         },
         {
           "$type": "FlowFire.Framework.Gameplay.Actions.ReduceWeaponHeat, Framework",
-          "amount": 0.35,
+          "amount": 0.25,
           "Duration": 0.0,
           "Weight": 1,
           "Targets": [
@@ -89,7 +89,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Weakpoint kills restore 8% shield and vent weapon heat",
+      "EditorPathExplanation": "Weakpoint kills restore 5% shield and vent weapon heat",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

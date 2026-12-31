@@ -53,7 +53,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.15
+                "Mod": 0.3
               }
             },
             {
@@ -70,7 +70,24 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.1
+                "Mod": 0.2
+              }
+            },
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.StatModifyInstance, Framework",
+              "Stat": {
+                "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+                "_depotID": {
+                  "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+                  "CreatorID": 0,
+                  "ID": 0
+                },
+                "_idInDepot": 1089130890
+              },
+              "Value": {
+                "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+                "Flat": 0.0,
+                "Mod": 0.15
               }
             }
           ],

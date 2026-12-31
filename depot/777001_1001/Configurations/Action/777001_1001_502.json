@@ -53,7 +53,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.35
+                "Mod": 0.45
               }
             },
             {
@@ -70,7 +70,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": -0.2
+                "Mod": -0.3
               }
             }
           ],
@@ -102,7 +102,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Heat +35%, Cooling -20%",
+      "EditorPathExplanation": "Heat +45%, Cooling -30%",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,
@@ -148,7 +148,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.3
+                "Mod": 0.15
               }
             },
             {
@@ -165,7 +165,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.25
+                "Mod": 0.12
               }
             }
           ],
@@ -197,7 +197,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "High weapon heat (>60%) grants +30% weapon damage and +25% fire rate",
+      "EditorPathExplanation": "High weapon heat (>60%) grants +15% weapon damage and +12% fire rate",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,
@@ -230,11 +230,11 @@
           "$type": "FlowFire.Framework.Gameplay.Actions.DealDamage, Framework",
           "DamageInfo": {
             "$type": "FlowFire.Framework.Gameplay.Attack.AttackDamage, Framework",
-            "BaseDamage": 25.0,
+            "BaseDamage": 40.0,
             "DamageMultiplierAtDistances": [],
             "CurrentHPPercentageBonusDamage": 0.0,
             "CurrentHPPercentageMaximumBonusDamage": 0.0,
-            "MaxHPPercentageBonusDamage": 6.0,
+            "MaxHPPercentageBonusDamage": 9.0,
             "MaxHPPercentageMaximumBonusDamage": 400.0,
             "ArmorPenetration": 30.0,
             "BackstabHitDamageMultiplier": 1.0,
@@ -264,7 +264,7 @@
         {
           "$type": "FlowFire.Framework.Gameplay.Actions.AOEDamageAtSelf, Framework",
           "Radius": 6.0,
-          "DamageAmount": 220.0,
+          "DamageAmount": 160.0,
           "Duration": 0.0,
           "Weight": 1,
           "Targets": [

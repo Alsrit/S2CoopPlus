@@ -63,6 +63,21 @@ static bool s2cp_parse_bool(const char *val, bool *out) {
     return false;
 }
 
+static bool s2cp_parse_hud_banner_pos(const char *val, bool *out_right) {
+    if (!val || !*val || !out_right) {
+        return false;
+    }
+    if (s2cp_ascii_strcasecmp(val, "right") == 0) {
+        *out_right = true;
+        return true;
+    }
+    if (s2cp_ascii_strcasecmp(val, "top") == 0) {
+        *out_right = false;
+        return true;
+    }
+    return s2cp_parse_bool(val, out_right);
+}
+
 static bool s2cp_parse_float(const char *val, float *out) {
     if (!val || !*val) {
         return false;
@@ -170,6 +185,11 @@ void s2cp_config_set_defaults(s2cp_config_t *cfg) {
     cfg->auto_reconnect_attempts            = 3u;
     cfg->auto_reconnect_delay_sec           = 2.5f;
     cfg->loading_screen_safety_timeout_sec  = 25.0f;
+    cfg->vanilla_balance                    = false;
+    cfg->upgrade_kit_drop_scale             = 0.25f;
+    cfg->elite_power_scale                  = 1.0f;
+    cfg->fix_shield_drone_plating           = true;
+    cfg->hud_banner_right                   = true;
 }
 
 void s2cp_config_sanitize(s2cp_config_t *cfg) {
@@ -234,6 +254,14 @@ void s2cp_config_sanitize(s2cp_config_t *cfg) {
     }
     cfg->auto_reconnect_delay_sec = s2cp_clamp_f32(cfg->auto_reconnect_delay_sec, 0.5f, 15.0f);
     cfg->loading_screen_safety_timeout_sec = s2cp_clamp_f32(cfg->loading_screen_safety_timeout_sec, 5.0f, 120.0f);
+    if (!isfinite(cfg->upgrade_kit_drop_scale)) {
+        cfg->upgrade_kit_drop_scale = 0.25f;
+    }
+    cfg->upgrade_kit_drop_scale = s2cp_clamp_f32(cfg->upgrade_kit_drop_scale, 0.0f, 1.0f);
+    if (!isfinite(cfg->elite_power_scale)) {
+        cfg->elite_power_scale = 1.0f;
+    }
+    cfg->elite_power_scale = s2cp_clamp_f32(cfg->elite_power_scale, 0.0f, 3.0f);
 }
 
 static void s2cp_apply_kv(s2cp_config_t *cfg, const char *key, const char *val) {
@@ -287,6 +315,16 @@ static void s2cp_apply_kv(s2cp_config_t *cfg, const char *key, const char *val) 
         (void)s2cp_parse_float(val, &cfg->auto_reconnect_delay_sec);
     } else if (s2cp_ascii_strcasecmp(key, "LoadingScreenSafetyTimeoutSeconds") == 0) {
         (void)s2cp_parse_float(val, &cfg->loading_screen_safety_timeout_sec);
+    } else if (s2cp_ascii_strcasecmp(key, "VanillaBalance") == 0) {
+        (void)s2cp_parse_bool(val, &cfg->vanilla_balance);
+    } else if (s2cp_ascii_strcasecmp(key, "UpgradeKitDropScale") == 0) {
+        (void)s2cp_parse_float(val, &cfg->upgrade_kit_drop_scale);
+    } else if (s2cp_ascii_strcasecmp(key, "ElitePowerScale") == 0) {
+        (void)s2cp_parse_float(val, &cfg->elite_power_scale);
+    } else if (s2cp_ascii_strcasecmp(key, "FixShieldDronePlating") == 0) {
+        (void)s2cp_parse_bool(val, &cfg->fix_shield_drone_plating);
+    } else if (s2cp_ascii_strcasecmp(key, "HudBannerPosition") == 0) {
+        (void)s2cp_parse_hud_banner_pos(val, &cfg->hud_banner_right);
     }
 }
 

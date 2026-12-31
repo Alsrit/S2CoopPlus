@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Action desc",
   "LanguagesValues": [
-    "+35% Armor, +25% Max Health, -10% Movement Speed.",
+    "+45% Armor, +40% Max Health, -5% Movement Speed.",
     null,
     null,
-    "+35% к броне, +25% к макс. здоровью, -10% к скорости.",
+    "+45% к броне, +40% к макс. здоровью, -5% к скорости.",
     null,
     null,
     null,

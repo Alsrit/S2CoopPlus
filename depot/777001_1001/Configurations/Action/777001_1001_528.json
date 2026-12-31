@@ -53,7 +53,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": -0.35
+                "Mod": -0.45
               }
             },
             {
@@ -70,7 +70,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": -0.15
+                "Mod": -0.25
               }
             },
             {
@@ -87,7 +87,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.2
+                "Mod": 0.3
               }
             },
             {
@@ -104,7 +104,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.3
+                "Mod": 0.15
               }
             },
             {
@@ -121,7 +121,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.3
+                "Mod": 0.15
               }
             },
             {
@@ -138,7 +138,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.25
+                "Mod": 0.12
               }
             }
           ],
@@ -170,7 +170,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Firing Slowdown Deduction -35%, Reload -15%, Burst Delay +20%, Weapon/Crit +30%, Elite +25%",
+      "EditorPathExplanation": "Firing Slowdown Deduction -45%, Reload -25%, Burst Delay +30%, Weapon/Crit +15%, Elite +12%",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

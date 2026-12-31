@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "+35% Credits Gain, +25% Pickup Find Chance, -10% Max Health. Enemies gain +15% Armor.",
+    "+35% Credits Gain, +25% Pickup Find Chance. Players have -10% Max Health and +15% Damage Taken. Enemies gain +35% Armor and +25% Health.",
     null,
     null,
-    "+35% к получению кредитов, +25% к шансу найти добычу, -10% к макс. здоровью. Враги получают +15% к броне.",
+    "+35% к получению кредитов, +25% к шансу найти добычу. Игроки: -10% к макс. здоровью и +15% к получаемому урону. Враги: +35% к броне и +25% к здоровью.",
     null,
     null,
     null,

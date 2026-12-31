@@ -36,6 +36,12 @@ typedef struct s2cp_config {
     uint32_t auto_reconnect_attempts;
     float    auto_reconnect_delay_sec;
     float    loading_screen_safety_timeout_sec;
+    /* v1.4.3 gameplay balance & HUD options */
+    bool     vanilla_balance;
+    float    upgrade_kit_drop_scale;
+    float    elite_power_scale;
+    bool     fix_shield_drone_plating;
+    bool     hud_banner_right;
 } s2cp_config_t;
 
 void s2cp_config_set_defaults(s2cp_config_t *cfg);

@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Action desc",
   "LanguagesValues": [
-    "+15% Fire Rate, +10% Movement Speed.",
+    "+30% Fire Rate, +20% Movement Speed, +15% Damage.",
     null,
     null,
-    "+15% к скорострельности, +10% к скорости.",
+    "+30% к скорострельности, +20% к скорости, +15% к урону.",
     null,
     null,
     null,

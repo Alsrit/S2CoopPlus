@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "Enemies deploy with +35% Armor, +25% Max Health, -10% Speed. Players gain +20 Armor Penetration and +20% Weakpoint Damage.",
+    "Enemies deploy with +45% Armor, +40% Max Health, -5% Speed. Players gain +20 Armor Penetration, +10% Weakpoint Damage, and -10% Reload Speed.",
     null,
     null,
-    "Враги: +35% к броне, +25% к здоровью, -10% к скорости. Игроки: +20 к бронебойности и +20% к урону по уязвимым точкам.",
+    "Враги: +45% к броне, +40% к здоровью, -5% к скорости. Игроки: +20 к бронебойности, +10% к урону по уязвимым точкам и -10% к скорости перезарядки.",
     null,
     null,
     null,

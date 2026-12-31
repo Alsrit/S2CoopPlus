@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "+25% Fire Rate, +30% Reload Speed, +20% Weapon Heat. Enemies fire 15% faster and move 10% faster.",
+    "+12% Fire Rate, +15% Reload Speed, +35% Weapon Heat. Enemies fire 30% faster, move 20% faster, and deal 15% more damage.",
     null,
     null,
-    "+25% к скорострельности, +30% к скорости перезарядки, +20% к нагреву. Враги стреляют на 15% быстрее и двигаются на 10% быстрее.",
+    "+12% к скорострельности, +15% к перезарядке, +35% к нагреву. Враги стреляют на 30% быстрее, ходят на 20% быстрее и наносят на 15% больше урона.",
     null,
     null,
     null,

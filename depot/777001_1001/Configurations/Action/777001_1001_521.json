@@ -53,7 +53,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.2
+                "Mod": 0.35
               }
             },
             {
@@ -70,7 +70,24 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.15
+                "Mod": 0.3
+              }
+            },
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.StatModifyInstance, Framework",
+              "Stat": {
+                "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+                "_depotID": {
+                  "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+                  "CreatorID": 0,
+                  "ID": 0
+                },
+                "_idInDepot": 153599829
+              },
+              "Value": {
+                "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+                "Flat": 0.0,
+                "Mod": 0.2
               }
             }
           ],
@@ -102,7 +119,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Hostiles gain +20% Fire Rate and +15% Weapon Damage",
+      "EditorPathExplanation": "Hostiles gain +35% Fire Rate, +30% Weapon Damage, and +20% max health",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

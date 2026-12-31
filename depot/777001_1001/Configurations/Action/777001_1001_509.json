@@ -72,7 +72,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.2
+                "Mod": 0.1
               }
             },
             {
@@ -89,7 +89,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.15
+                "Mod": 0.1
               }
             },
             {
@@ -106,7 +106,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.15
+                "Mod": 0.08
               }
             }
           ],
@@ -204,7 +204,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.25
+                "Mod": 0.35
               }
             },
             {
@@ -221,7 +221,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": -0.25
+                "Mod": -0.35
               }
             }
           ],
@@ -367,7 +367,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.2
+                "Mod": 0.1
               }
             },
             {
@@ -384,7 +384,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.15
+                "Mod": 0.1
               }
             },
             {
@@ -401,7 +401,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.15
+                "Mod": 0.08
               }
             }
           ],
@@ -517,7 +517,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.25
+                "Mod": 0.35
               }
             },
             {
@@ -534,7 +534,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": -0.25
+                "Mod": -0.35
               }
             }
           ],

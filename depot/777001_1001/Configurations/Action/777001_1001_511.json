@@ -53,7 +53,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": -0.25
+                "Mod": -0.35
               }
             },
             {
@@ -70,7 +70,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": -0.25
+                "Mod": -0.35
               }
             }
           ],
@@ -102,7 +102,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Base Currency Gain -25% and Healing Gain -25%",
+      "EditorPathExplanation": "Base Currency Gain -35% and Healing Gain -35%",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

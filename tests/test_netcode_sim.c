@@ -44,6 +44,11 @@ static void test_config_ini(void) {
     CHECK(cfg.auto_reconnect_attempts == 3u, "default AutoReconnectAttempts");
     CHECK(fabsf(cfg.auto_reconnect_delay_sec - 2.5f) < 1e-5f, "default AutoReconnectDelaySeconds");
     CHECK(fabsf(cfg.loading_screen_safety_timeout_sec - 25.0f) < 1e-5f, "default LoadingScreenSafetyTimeoutSeconds");
+    CHECK(cfg.vanilla_balance == false, "default VanillaBalance");
+    CHECK(fabsf(cfg.upgrade_kit_drop_scale - 0.25f) < 1e-5f, "default UpgradeKitDropScale");
+    CHECK(fabsf(cfg.elite_power_scale - 1.0f) < 1e-5f, "default ElitePowerScale");
+    CHECK(cfg.fix_shield_drone_plating == true, "default FixShieldDronePlating");
+    CHECK(cfg.hud_banner_right == true, "default HudBannerPosition=right");
 
     const char *sample_ini =
         "\xEF\xBB\xBF"
@@ -69,6 +74,11 @@ static void test_config_ini(void) {
         "ChaosScale = 2.0\r\n"
         "EventEntryDelaySeconds = 18.0\r\n"
         "MimicChestChancePercent = 50\r\n"
+        "VanillaBalance = 1\r\n"
+        "UpgradeKitDropScale = 0.5\r\n"
+        "ElitePowerScale = 1.75\r\n"
+        "FixShieldDronePlating = false\r\n"
+        "HudBannerPosition = top\r\n"
         "LogLevel = 2\r\n";
 
     CHECK(s2cp_config_parse_string(&cfg, sample_ini, strlen(sample_ini)), "parse INI string");
@@ -92,6 +102,11 @@ static void test_config_ini(void) {
     CHECK(cfg.auto_reconnect_attempts == 5u, "parsed AutoReconnectAttempts");
     CHECK(fabsf(cfg.auto_reconnect_delay_sec - 4.0f) < 1e-5f, "parsed AutoReconnectDelaySeconds");
     CHECK(fabsf(cfg.loading_screen_safety_timeout_sec - 40.0f) < 1e-5f, "parsed LoadingScreenSafetyTimeoutSeconds");
+    CHECK(cfg.vanilla_balance == true, "parsed VanillaBalance=1");
+    CHECK(fabsf(cfg.upgrade_kit_drop_scale - 0.5f) < 1e-5f, "parsed UpgradeKitDropScale");
+    CHECK(fabsf(cfg.elite_power_scale - 1.75f) < 1e-5f, "parsed ElitePowerScale");
+    CHECK(cfg.fix_shield_drone_plating == false, "parsed FixShieldDronePlating=false");
+    CHECK(cfg.hud_banner_right == false, "parsed HudBannerPosition=top");
 
     const char *bad_ini =
         "NoMessageTimeoutSeconds = not_a_number\n"
@@ -107,7 +122,10 @@ static void test_config_ini(void) {
         "ReconnectGraceSeconds = -5.0\n"
         "AutoReconnectAttempts = 0\n"
         "AutoReconnectDelaySeconds = 0.1\n"
-        "LoadingScreenSafetyTimeoutSeconds = 1.0\n";
+        "LoadingScreenSafetyTimeoutSeconds = 1.0\n"
+        "UpgradeKitDropScale = -2.0\n"
+        "ElitePowerScale = -1.5\n"
+        "HudBannerPosition = invalid_pos\n";
     CHECK(s2cp_config_parse_string(&cfg, bad_ini, strlen(bad_ini)), "parse low-clamped INI safely");
     CHECK(fabsf(cfg.no_message_timeout_sec - 15.0f) < 1e-5f, "invalid float keeps safe default");
     CHECK(fabsf(cfg.event_interval_sec - 10.0f) < 1e-5f, "EventIntervalSeconds clamped >= 10.0");
@@ -123,6 +141,9 @@ static void test_config_ini(void) {
     CHECK(cfg.auto_reconnect_attempts == 0u, "AutoReconnectAttempts allows 0");
     CHECK(fabsf(cfg.auto_reconnect_delay_sec - 0.5f) < 1e-5f, "AutoReconnectDelaySeconds clamped >= 0.5");
     CHECK(fabsf(cfg.loading_screen_safety_timeout_sec - 5.0f) < 1e-5f, "LoadingScreenSafetyTimeoutSeconds clamped >= 5");
+    CHECK(fabsf(cfg.upgrade_kit_drop_scale - 0.0f) < 1e-5f, "UpgradeKitDropScale clamped >= 0.0");
+    CHECK(fabsf(cfg.elite_power_scale - 0.0f) < 1e-5f, "ElitePowerScale clamped >= 0.0");
+    CHECK(cfg.hud_banner_right == true, "invalid HudBannerPosition keeps default right");
 
     const char *invalid_interval_ini =
         "EventIntervalSeconds = nan_value\n"
@@ -145,7 +166,10 @@ static void test_config_ini(void) {
         "ReconnectGraceSeconds = 9999.0\n"
         "AutoReconnectAttempts = 99\n"
         "AutoReconnectDelaySeconds = 99.0\n"
-        "LoadingScreenSafetyTimeoutSeconds = 999.0\n";
+        "LoadingScreenSafetyTimeoutSeconds = 999.0\n"
+        "UpgradeKitDropScale = 5.0\n"
+        "ElitePowerScale = 12.0\n"
+        "HudBannerPosition = RIGHT\n";
     CHECK(s2cp_config_parse_string(&cfg, high_ini, strlen(high_ini)), "parse high-clamped INI safely");
     CHECK(fabsf(cfg.event_interval_sec - 600.0f) < 1e-5f, "EventIntervalSeconds clamped <= 600.0");
     CHECK(fabsf(cfg.chaos_event_interval_sec - 600.0f) < 1e-5f, "ChaosEventIntervalSeconds clamped <= 600.0");
@@ -158,6 +182,9 @@ static void test_config_ini(void) {
     CHECK(cfg.auto_reconnect_attempts == 10u, "AutoReconnectAttempts clamped <= 10");
     CHECK(fabsf(cfg.auto_reconnect_delay_sec - 15.0f) < 1e-5f, "AutoReconnectDelaySeconds clamped <= 15");
     CHECK(fabsf(cfg.loading_screen_safety_timeout_sec - 120.0f) < 1e-5f, "LoadingScreenSafetyTimeoutSeconds clamped <= 120");
+    CHECK(fabsf(cfg.upgrade_kit_drop_scale - 1.0f) < 1e-5f, "UpgradeKitDropScale clamped <= 1.0");
+    CHECK(fabsf(cfg.elite_power_scale - 3.0f) < 1e-5f, "ElitePowerScale clamped <= 3.0");
+    CHECK(cfg.hud_banner_right == true, "HudBannerPosition=RIGHT parsed as right");
 
     CHECK(s2cp_config_load_file(&cfg, "assets/S2CoopPlus.ini"), "load repo assets/S2CoopPlus.ini");
     CHECK(cfg.enable_event_director == true &&
@@ -166,7 +193,12 @@ static void test_config_ini(void) {
           fabsf(cfg.event_entry_delay_sec - 25.0f) < 1e-5f &&
           cfg.mimic_chest_chance_pct == 35u &&
           cfg.reliable_resend_min_ms == 600u &&
-          cfg.defer_timeout_ms == 10000u && cfg.auto_reconnect_attempts == 3u,
+          cfg.defer_timeout_ms == 10000u && cfg.auto_reconnect_attempts == 3u &&
+          cfg.vanilla_balance == false &&
+          fabsf(cfg.upgrade_kit_drop_scale - 0.25f) < 1e-5f &&
+          fabsf(cfg.elite_power_scale - 1.0f) < 1e-5f &&
+          cfg.fix_shield_drone_plating == true &&
+          cfg.hud_banner_right == true,
           "assets/S2CoopPlus.ini matches defaults");
 }
 

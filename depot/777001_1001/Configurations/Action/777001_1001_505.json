@@ -53,7 +53,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.35
+                "Mod": 0.45
               }
             },
             {
@@ -70,7 +70,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.5
+                "Mod": 0.65
               }
             }
           ],
@@ -132,7 +132,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Standing still >2.0s raises damage taken +35% and shield regen delay +50%",
+      "EditorPathExplanation": "Standing still >2.0s raises damage taken +45% and shield regen delay +65%",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,
@@ -181,7 +181,7 @@
       "Results": [
         {
           "$type": "FlowFire.Framework.Gameplay.Actions.ModifyCurrentShield, Framework",
-          "Amount": -0.1,
+          "Amount": -0.12,
           "ScalingCoefficient": 0.0,
           "ModifyingType": 1,
           "ShowInTooltip": true,
@@ -247,7 +247,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Standing still >2.0s drains 10% shield every 2.0s",
+      "EditorPathExplanation": "Standing still >2.0s drains 12% shield every 2.0s",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,
@@ -294,7 +294,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.15
+                "Mod": 0.08
               }
             },
             {
@@ -310,7 +310,7 @@
               },
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
-                "Flat": 15.0,
+                "Flat": 8.0,
                 "Mod": 0.0
               }
             },
@@ -328,7 +328,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.3
+                "Mod": 0.15
               }
             }
           ],
@@ -360,7 +360,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Staying mobile grants speed, dodge, and moving accuracy",
+      "EditorPathExplanation": "Staying mobile grants modest speed, dodge, and moving accuracy",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

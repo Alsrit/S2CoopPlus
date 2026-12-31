@@ -183,7 +183,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.2
+                "Mod": 0.35
               }
             },
             {
@@ -200,7 +200,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.15
+                "Mod": 0.25
               }
             }
           ],
@@ -262,7 +262,103 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Nearby hostiles enrage for 5s when an ally unit dies within 8m",
+      "EditorPathExplanation": "Nearby hostiles enrage for 5s (+35% fire rate, +25% speed) when an ally unit dies within 8m",
+      "TooltipSectionHeadline": null,
+      "TooltipSectionDescription": null,
+      "PassiveApplied": false,
+      "PassiveConditionWasActiveBefore": false
+    },
+    {
+      "$type": "FlowFire.Framework.Gameplay.Actions.ActionPath, Framework",
+      "LHCondition": {
+        "$type": "FlowFire.Framework.Gameplay.Actions.Condition, Framework",
+        "LHOperand": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ConstantBoolOperand, Framework",
+          "IsConstantOperand": true,
+          "Value": true
+        },
+        "RHOperand": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ConstantBoolOperand, Framework",
+          "IsConstantOperand": true,
+          "Value": true
+        },
+        "Operator": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.EqualsOperator, Framework"
+        },
+        "Negated": false
+      },
+      "FirstOperator": null,
+      "CenterCondition": null,
+      "SecondOperator": null,
+      "RHCondition": null,
+      "Results": [
+        {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ModifyStat, Framework",
+          "StatsToModify": [
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.StatModifyInstance, Framework",
+              "Stat": {
+                "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+                "_depotID": {
+                  "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+                  "CreatorID": 0,
+                  "ID": 0
+                },
+                "_idInDepot": 153599829
+              },
+              "Value": {
+                "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+                "Flat": 0.0,
+                "Mod": 0.25
+              }
+            },
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.StatModifyInstance, Framework",
+              "Stat": {
+                "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+                "_depotID": {
+                  "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+                  "CreatorID": 0,
+                  "ID": 0
+                },
+                "_idInDepot": 234734667
+              },
+              "Value": {
+                "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+                "Flat": 0.0,
+                "Mod": 0.2
+              }
+            }
+          ],
+          "ScalingCoefficient": 0.0,
+          "ShowInTooltip": true,
+          "Duration": 0.0,
+          "Weight": 1,
+          "Targets": [
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.TargetTypeWithRange, Framework",
+              "TargetType": 0,
+              "UseRange": false,
+              "WithinRange": 0.0,
+              "UseDirection": false,
+              "Angle": 0.0,
+              "Direction": 0,
+              "ContainsCategoryValue": [],
+              "FilterForActionOnEntity": false,
+              "ActionOnEntity": null
+            }
+          ],
+          "RemoveResultOnActionDeletion": true
+        }
+      ],
+      "Type": 5,
+      "InputButtonState": 1,
+      "IgnoreCharges": true,
+      "IgnoreCooldown": true,
+      "IgnoreMulticastChance": true,
+      "RandomResult": false,
+      "ChannelingDuration": 0.0,
+      "EditorPathExplanation": "Hostiles deploy with +25% max health and +20% weapon damage",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

@@ -53,7 +53,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.3
+                "Mod": 0.45
               }
             },
             {
@@ -70,7 +70,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.25
+                "Mod": 0.35
               }
             },
             {
@@ -86,7 +86,7 @@
               },
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
-                "Flat": 25.0,
+                "Flat": 12.0,
                 "Mod": 0.0
               }
             },
@@ -103,7 +103,7 @@
               },
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
-                "Flat": 15.0,
+                "Flat": 8.0,
                 "Mod": 0.0
               }
             },
@@ -121,7 +121,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.25
+                "Mod": 0.12
               }
             }
           ],
@@ -153,7 +153,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Recoil +30%, Deviation +25%, ExtraShot Flat +25, NoAmmoCost Flat +15, Damage vs Armor +25%",
+      "EditorPathExplanation": "Recoil +45%, Deviation +35%, ExtraShot Flat +12, NoAmmoCost Flat +8, Damage vs Armor +12%",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

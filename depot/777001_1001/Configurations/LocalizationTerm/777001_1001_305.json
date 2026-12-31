@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "+35% Weapon Damage, +25% Damage Taken. Enemies deal 35% more damage with 15% faster projectiles.",
+    "+15% Weapon Damage, +35% Damage Taken. Enemies deal 45% more damage with 25% faster projectiles.",
     null,
     null,
-    "+35% к урону оружия, +25% к получаемому урону. Враги наносят на 35% больше урона, снаряды на 15% быстрее.",
+    "+15% к урону оружия, +35% к получаемому урону. Враги наносят на 45% больше урона, снаряды на 25% быстрее.",
     null,
     null,
     null,

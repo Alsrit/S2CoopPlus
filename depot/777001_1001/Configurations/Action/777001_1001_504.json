@@ -52,8 +52,42 @@
               },
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
-                "Flat": 50.0,
+                "Flat": 60.0,
                 "Mod": 0.0
+              }
+            },
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.StatModifyInstance, Framework",
+              "Stat": {
+                "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+                "_depotID": {
+                  "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+                  "CreatorID": 0,
+                  "ID": 0
+                },
+                "_idInDepot": 234734667
+              },
+              "Value": {
+                "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+                "Flat": 0.0,
+                "Mod": 0.25
+              }
+            },
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.StatModifyInstance, Framework",
+              "Stat": {
+                "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+                "_depotID": {
+                  "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+                  "CreatorID": 0,
+                  "ID": 0
+                },
+                "_idInDepot": 153599829
+              },
+              "Value": {
+                "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+                "Flat": 0.0,
+                "Mod": 0.2
               }
             }
           ],
@@ -79,7 +113,7 @@
         },
         {
           "$type": "FlowFire.Framework.Gameplay.Actions.ActionResults.ModifyWeaponAmmoSpeedModifier, Framework",
-          "Value": 0.2,
+          "Value": 0.25,
           "Duration": 0.0,
           "Weight": 1,
           "Targets": [
@@ -106,7 +140,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Hostiles gain +50 flat deflection ricochet chance and +20% projectile speed",
+      "EditorPathExplanation": "Hostiles gain +60 flat deflection ricochet, +25% projectile speed, +25% weapon damage, and +20% max health",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

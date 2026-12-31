@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Action description",
   "LanguagesValues": [
-    "+15% Armor.",
+    "+35% Armor, +25% Max Health.",
     null,
     null,
-    "+15% к броне.",
+    "+35% к броне, +25% к макс. здоровью.",
     null,
     null,
     null,

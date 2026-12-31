@@ -53,7 +53,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": -0.6
+                "Mod": -0.65
               }
             },
             {
@@ -70,7 +70,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": -0.5
+                "Mod": -0.6
               }
             }
           ],
@@ -102,7 +102,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Healing Gain -60%, Shield Regen -50%",
+      "EditorPathExplanation": "Healing Gain -65%, Shield Regen -60%",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,
@@ -151,7 +151,7 @@
       "Results": [
         {
           "$type": "FlowFire.Framework.Gameplay.Actions.ModifyCurrentShield, Framework",
-          "Amount": -0.08,
+          "Amount": -0.1,
           "ScalingCoefficient": 0.0,
           "ModifyingType": 1,
           "ShowInTooltip": true,
@@ -229,7 +229,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "In combat, steadily drains 8% shield every 4s",
+      "EditorPathExplanation": "In combat, steadily drains 10% shield every 4s",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,
@@ -263,7 +263,7 @@
           "$type": "Framework.Gameplay.Actions.ActionResults.HealEntity, Framework",
           "HealInfo": {
             "$type": "Framework.Gameplay.Attack.Heal, Framework",
-            "MaxHealthPercentageHealAmount": 5.0,
+            "MaxHealthPercentageHealAmount": 3.5,
             "EstimatedByteSize": 13
           },
           "NumberOfRays": 12,
@@ -289,7 +289,7 @@
         },
         {
           "$type": "FlowFire.Framework.Gameplay.Actions.ModifyCurrentShield, Framework",
-          "Amount": 0.12,
+          "Amount": 0.08,
           "ScalingCoefficient": 0.0,
           "ModifyingType": 1,
           "ShowInTooltip": true,
@@ -345,7 +345,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Kills heal 5% max HP, restore 12% shield, and add +1 stack (max 5)",
+      "EditorPathExplanation": "Kills heal 3.5% max HP, restore 8% shield, and add +1 stack (max 5)",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,
@@ -391,7 +391,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.1
+                "Mod": 0.06
               }
             },
             {
@@ -407,7 +407,7 @@
               },
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
-                "Flat": 8.0,
+                "Flat": 5.0,
                 "Mod": 0.0
               }
             }
@@ -440,7 +440,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "2+ stacks: +10% movement speed and +8 flat crit chance",
+      "EditorPathExplanation": "2+ stacks: +6% movement speed and +5 flat crit chance",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,
@@ -486,7 +486,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.1
+                "Mod": 0.06
               }
             },
             {
@@ -502,7 +502,7 @@
               },
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
-                "Flat": 7.0,
+                "Flat": 5.0,
                 "Mod": 0.0
               }
             }
@@ -535,7 +535,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "4+ stacks: additional +10% movement speed and +7 flat crit chance",
+      "EditorPathExplanation": "4+ stacks: additional +6% movement speed and +5 flat crit chance",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

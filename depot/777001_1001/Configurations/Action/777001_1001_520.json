@@ -53,7 +53,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": -0.25
+                "Mod": -0.3
               }
             },
             {
@@ -70,7 +70,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.3
+                "Mod": 0.45
               }
             },
             {
@@ -87,7 +87,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.35
+                "Mod": 0.15
               }
             },
             {
@@ -104,7 +104,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.25
+                "Mod": 0.12
               }
             },
             {
@@ -121,7 +121,7 @@
               "Value": {
                 "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
                 "Flat": 0.0,
-                "Mod": 0.2
+                "Mod": 0.1
               }
             }
           ],
@@ -153,7 +153,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Max Health -25%, Shield Regen Delay +30%, Ability/Item Power and Action CD Reduction up",
+      "EditorPathExplanation": "Max Health -30%, Shield Regen Delay +45%, modest Ability/Item Power and Action CD Reduction",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,
@@ -222,7 +222,7 @@
       "Results": [
         {
           "$type": "FlowFire.Framework.Gameplay.Actions.ReduceWeaponHeat, Framework",
-          "amount": 0.25,
+          "amount": 0.15,
           "Duration": 0.0,
           "Weight": 1,
           "Targets": [
@@ -243,7 +243,7 @@
         },
         {
           "$type": "FlowFire.Framework.Gameplay.Actions.ModifyCurrentShield, Framework",
-          "Amount": 0.06,
+          "Amount": 0.04,
           "ScalingCoefficient": 0.0,
           "ModifyingType": 1,
           "ShowInTooltip": true,
@@ -273,7 +273,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Using class ability vents 0.25 heat and restores 6% shield",
+      "EditorPathExplanation": "Using class ability vents 0.15 heat and restores 4% shield",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

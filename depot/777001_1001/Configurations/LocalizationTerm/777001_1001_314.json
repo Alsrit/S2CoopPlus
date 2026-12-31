@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "+25% Max Shield, +30% Shield Regen, -15% Regen Delay. Enemies gain +25% Shield and +15% Damage vs Shield.",
+    "+12% Max Shield, +10% Shield Regen, +20% Regen Delay. Enemies gain +40% Shield, +35% Damage vs Shield, and +20% Health.",
     null,
     null,
-    "+25% к макс. щиту, +30% к восстановлению и -15% к задержке регенерации щита. Враги: +25% к щиту и +15% к урону по щитам.",
+    "+12% к макс. щиту, +10% к восстановлению и +20% к задержке регенерации щита. Враги: +40% к щиту, +35% к урону по щитам и +20% к здоровью.",
     null,
     null,
     null,

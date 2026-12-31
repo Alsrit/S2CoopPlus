@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Action desc",
   "LanguagesValues": [
-    "+25% Max Shield, +15% Damage vs Shield.",
+    "+40% Max Shield, +35% Damage vs Shield, +20% Max Health.",
     null,
     null,
-    "+25% к макс. щиту, +15% к урону по щитам.",
+    "+40% к макс. щиту, +35% к урону по щитам, +20% к макс. здоровью.",
     null,
     null,
     null,

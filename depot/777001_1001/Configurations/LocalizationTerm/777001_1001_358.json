@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Action desc",
   "LanguagesValues": [
-    "+25% Max Shield, +30% Shield Regen, -15% Shield Regen Delay.",
+    "+12% Max Shield, +10% Shield Regen, +20% Shield Regen Delay.",
     null,
     null,
-    "+25% к макс. щиту, +30% к восстановлению и -15% к задержке регенерации щита.",
+    "+12% к макс. щиту, +10% к восстановлению и +20% к задержке регенерации щита.",
     null,
     null,
     null,

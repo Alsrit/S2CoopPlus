@@ -443,28 +443,28 @@ def build_paths_for_kind(kind: str) -> tuple:
             [
                 make_path(
                     5,
-                    [res_modify_stat([(53888177, 0.0, 0.30), (1804897078, 0.0, -0.15)])],
-                    explanation="Jamming Chance +30%, Eject Speed -15%",
+                    [res_modify_stat([(53888177, 0.0, 0.45), (1804897078, 0.0, -0.25)])],
+                    explanation="Jamming Chance +45%, Eject Speed -25%",
                 ),
                 make_path(
                     3,
                     [
                         res_disable_shooting(2.0),
-                        res_modify_shield_pct(-0.25),
+                        res_modify_shield_pct(-0.35),
                         res_play_sound(1127676099),
                         res_show_particles(1425385620, 1.5),
                     ],
                     lh_cond=cond(op("ActiveReloadFailedOperand"), "EqualsOperator", const_bool(True)),
-                    explanation="Failed active reload locks firing for 2s and drains 25% shield",
+                    explanation="Failed active reload locks firing for 2s and drains 35% shield",
                 ),
                 make_path(
                     3,
                     [
-                        res_modify_stat([(234734667, 0.0, 0.30), (957670142, 15.0, 0.0)], duration=6.0),
-                        res_reduce_heat(0.45),
+                        res_modify_stat([(234734667, 0.0, 0.15), (957670142, 8.0, 0.0)], duration=6.0),
+                        res_reduce_heat(0.30),
                     ],
                     lh_cond=cond(op("ActiveReloadSuccessOperand"), "EqualsOperator", const_bool(True)),
-                    explanation="Perfect active reload grants 6s +30% weapon damage, +15 flat crit chance, and vents heat",
+                    explanation="Perfect active reload grants 6s +15% weapon damage, +8 flat crit chance, and vents heat",
                 ),
             ],
             False,
@@ -477,20 +477,20 @@ def build_paths_for_kind(kind: str) -> tuple:
             [
                 make_path(
                     5,
-                    [res_modify_stat([(1519688528, 0.0, 0.35), (2136401399, 0.0, -0.20)])],
-                    explanation="Heat +35%, Cooling -20%",
+                    [res_modify_stat([(1519688528, 0.0, 0.45), (2136401399, 0.0, -0.30)])],
+                    explanation="Heat +45%, Cooling -30%",
                 ),
                 make_path(
                     4,
-                    [res_modify_stat([(234734667, 0.0, 0.30), (1634668876, 0.0, 0.25)])],
+                    [res_modify_stat([(234734667, 0.0, 0.15), (1634668876, 0.0, 0.12)])],
                     lh_cond=cond(op("CurrentHeatOperand"), "BiggerThanOperator", const_float(0.6)),
-                    explanation="High weapon heat (>60%) grants +30% weapon damage and +25% fire rate",
+                    explanation="High weapon heat (>60%) grants +15% weapon damage and +12% fire rate",
                 ),
                 make_path(
                     3,
                     [
-                        res_deal_damage_self(25.0, 6.0),
-                        res_aoe_damage_at_self(6.0, 220.0),
+                        res_deal_damage_self(40.0, 9.0),
+                        res_aoe_damage_at_self(6.0, 160.0),
                         res_push_back_enemies(6.0, 14),
                         res_show_particles(1977097410, 1.5),
                         res_screen_effect(27, duration=1.2, peak=0.4),
@@ -512,13 +512,13 @@ def build_paths_for_kind(kind: str) -> tuple:
                     [
                         res_modify_stat([
                             (1203162236, 3.0, 0.0),    # BodyRecoilMultiplier Flat +3.0 on base 1.0
-                            (1791078258, 0.0, 0.30),   # Recoil +30%
+                            (1791078258, 0.0, 0.40),   # Recoil +40%
                             (1536749105, 60.0, 0.0),   # DeflectionRicochetChance Flat +60.0
-                            (1573549127, 0.0, 0.25),   # Movement Accuracy +25%
-                            (559326214, 15.0, 0.0),    # Armor Penetration Flat +15
+                            (1573549127, 0.0, 0.10),   # Movement Accuracy +10%
+                            (559326214, 10.0, 0.0),    # Armor Penetration Flat +10
                         ])
                     ],
-                    explanation="Heavy recoil knockback, deflection ricochets, moving accuracy, and armor penetration",
+                    explanation="Heavy recoil knockback, deflection ricochets, modest moving accuracy, and armor penetration",
                 )
             ],
             False,
@@ -532,10 +532,14 @@ def build_paths_for_kind(kind: str) -> tuple:
                 make_path(
                     5,
                     [
-                        res_modify_stat([(1536749105, 50.0, 0.0)]),
-                        res_weapon_ammo_speed(0.20),
+                        res_modify_stat([
+                            (1536749105, 60.0, 0.0),
+                            (234734667, 0.0, 0.25),
+                            (153599829, 0.0, 0.20),
+                        ]),
+                        res_weapon_ammo_speed(0.25),
                     ],
-                    explanation="Hostiles gain +50 flat deflection ricochet chance and +20% projectile speed",
+                    explanation="Hostiles gain +60 flat deflection ricochet, +25% projectile speed, +25% weapon damage, and +20% max health",
                 )
             ],
             False,
@@ -549,34 +553,34 @@ def build_paths_for_kind(kind: str) -> tuple:
                 make_path(
                     4,
                     [
-                        res_modify_stat([(293297814, 0.0, 0.35), (1979355776, 0.0, 0.50)]),
+                        res_modify_stat([(293297814, 0.0, 0.45), (1979355776, 0.0, 0.65)]),
                         res_show_particles(430804955, 1.0),
                     ],
                     lh_cond=cond(op("StandingStillTime", ResetOnTrigger=False), "BiggerThanOperator", const_float(2.0)),
-                    explanation="Standing still >2.0s raises damage taken +35% and shield regen delay +50%",
+                    explanation="Standing still >2.0s raises damage taken +45% and shield regen delay +65%",
                 ),
                 make_path(
                     3,
                     [
-                        res_modify_shield_pct(-0.10),
+                        res_modify_shield_pct(-0.12),
                         res_play_sound(1405065411, 0.7),
                     ],
                     lh_cond=cond(op("StandingStillTime", ResetOnTrigger=False), "BiggerThanOperator", const_float(2.0)),
                     first_op="AndOperator",
                     center_cond=cond(op("TimerOperand"), "BiggerThanOperator", const_float(2.0)),
-                    explanation="Standing still >2.0s drains 10% shield every 2.0s",
+                    explanation="Standing still >2.0s drains 12% shield every 2.0s",
                 ),
                 make_path(
                     4,
                     [
                         res_modify_stat([
-                            (1367031376, 0.0, 0.15),   # Movement Speed +15%
-                            (721939199, 15.0, 0.0),    # Dodge Chance Flat +15
-                            (1573549127, 0.0, 0.30),   # Movement Accuracy +30%
+                            (1367031376, 0.0, 0.08),   # Movement Speed +8%
+                            (721939199, 8.0, 0.0),     # Dodge Chance Flat +8
+                            (1573549127, 0.0, 0.15),   # Movement Accuracy +15%
                         ])
                     ],
                     lh_cond=cond(op("StandingStillTime", ResetOnTrigger=False), "SmallerThanOperator", const_float(0.25)),
-                    explanation="Staying mobile grants speed, dodge, and moving accuracy",
+                    explanation="Staying mobile grants modest speed, dodge, and moving accuracy",
                 ),
             ],
             False,
@@ -589,8 +593,13 @@ def build_paths_for_kind(kind: str) -> tuple:
             [
                 make_path(
                     5,
-                    [res_modify_stat([(1546986520, 0.0, 0.25), (1367031376, 0.0, 0.10)])],
-                    explanation="Hostiles gain +25% detection range and +10% movement speed",
+                    [res_modify_stat([
+                        (1546986520, 0.0, 0.35),
+                        (1367031376, 0.0, 0.25),
+                        (234734667, 0.0, 0.25),
+                        (153599829, 0.0, 0.25),
+                    ])],
+                    explanation="Hostiles gain +35% detection range, +25% speed, +25% weapon damage, and +25% max health",
                 )
             ],
             False,
@@ -604,11 +613,11 @@ def build_paths_for_kind(kind: str) -> tuple:
                 make_path(
                     3,
                     [
-                        res_modify_shield_pct(0.08),
-                        res_reduce_heat(0.35),
+                        res_modify_shield_pct(0.05),
+                        res_reduce_heat(0.25),
                     ],
                     lh_cond=cond(op("OnWeakpointKilledOther", HitTarget=2), "EqualsOperator", const_bool(True)),
-                    explanation="Weakpoint kills restore 8% shield and vent weapon heat",
+                    explanation="Weakpoint kills restore 5% shield and vent weapon heat",
                 )
             ],
             False,
@@ -633,11 +642,16 @@ def build_paths_for_kind(kind: str) -> tuple:
                 make_path(
                     3,
                     [
-                        res_modify_stat([(1634668876, 0.0, 0.20), (1367031376, 0.0, 0.15)], duration=5.0),
+                        res_modify_stat([(1634668876, 0.0, 0.35), (1367031376, 0.0, 0.25)], duration=5.0),
                         res_show_particles(1662713762, 1.5),
                     ],
                     lh_cond=cond(op("EntityDiedNear", TargetRelationship=1, MaxDistance=8.0), "EqualsOperator", const_bool(True)),
-                    explanation="Nearby hostiles enrage for 5s when an ally unit dies within 8m",
+                    explanation="Nearby hostiles enrage for 5s (+35% fire rate, +25% speed) when an ally unit dies within 8m",
+                ),
+                make_path(
+                    5,
+                    [res_modify_stat([(153599829, 0.0, 0.25), (234734667, 0.0, 0.20)])],
+                    explanation="Hostiles deploy with +25% max health and +20% weapon damage",
                 ),
             ],
             False,
@@ -647,13 +661,13 @@ def build_paths_for_kind(kind: str) -> tuple:
 
     if kind == "squad_tether_players":
         tether_buff = res_modify_stat([
-            (528272674, 0.0, 0.20),   # Reload Speed +20%
-            (1086898307, 0.0, 0.15),  # Shield Regen +15%
-            (234734667, 0.0, 0.15),   # Weapon Damage +15%
+            (528272674, 0.0, 0.10),   # Reload Speed +10%
+            (1086898307, 0.0, 0.10),  # Shield Regen +10%
+            (234734667, 0.0, 0.08),   # Weapon Damage +8%
         ])
         tether_debuff = res_modify_stat([
-            (293297814, 0.0, 0.25),   # Damage Taken +25%
-            (1086898307, 0.0, -0.25), # Shield Regen -25%
+            (293297814, 0.0, 0.35),   # Damage Taken +35%
+            (1086898307, 0.0, -0.35), # Shield Regen -35%
         ])
         return (
             [
@@ -720,8 +734,8 @@ def build_paths_for_kind(kind: str) -> tuple:
             [
                 make_path(
                     5,
-                    [res_modify_stat([(153599829, 0.0, 0.15), (234734667, 0.0, 0.10)])],
-                    explanation="Hostiles gain +15% max health and +10% weapon damage",
+                    [res_modify_stat([(153599829, 0.0, 0.35), (234734667, 0.0, 0.25)])],
+                    explanation="Hostiles gain +35% max health and +25% weapon damage",
                 )
             ],
             False,
@@ -734,8 +748,8 @@ def build_paths_for_kind(kind: str) -> tuple:
             [
                 make_path(
                     5,
-                    [res_modify_stat([(1484611222, 0.0, -0.25), (528266393, 0.0, -0.25)])],
-                    explanation="Base Currency Gain -25% and Healing Gain -25%",
+                    [res_modify_stat([(1484611222, 0.0, -0.35), (528266393, 0.0, -0.35)])],
+                    explanation="Base Currency Gain -35% and Healing Gain -35%",
                 ),
                 make_path(
                     3,
@@ -765,8 +779,8 @@ def build_paths_for_kind(kind: str) -> tuple:
             [
                 make_path(
                     5,
-                    [res_modify_stat([(234734667, 0.0, 0.15), (79595502, 15.0, 0.0)])],
-                    explanation="Hostiles gain +15% weapon damage and +15 flat armor",
+                    [res_modify_stat([(234734667, 0.0, 0.30), (79595502, 30.0, 0.0), (153599829, 0.0, 0.25)])],
+                    explanation="Hostiles gain +30% weapon damage, +30 flat armor, and +25% max health",
                 )
             ],
             False,
@@ -779,41 +793,41 @@ def build_paths_for_kind(kind: str) -> tuple:
             [
                 make_path(
                     5,
-                    [res_modify_stat([(528266393, 0.0, -0.60), (1086898307, 0.0, -0.50)])],
-                    explanation="Healing Gain -60%, Shield Regen -50%",
+                    [res_modify_stat([(528266393, 0.0, -0.65), (1086898307, 0.0, -0.60)])],
+                    explanation="Healing Gain -65%, Shield Regen -60%",
                 ),
                 make_path(
                     3,
                     [
-                        res_modify_shield_pct(-0.08),
+                        res_modify_shield_pct(-0.10),
                         res_screen_effect(29, duration=0.8, peak=0.25),
                     ],
                     lh_cond=cond(op("CombatStateOperand", IsInCombat=True), "EqualsOperator", const_bool(True)),
                     first_op="AndOperator",
                     center_cond=cond(op("TimerOperand"), "BiggerThanOperator", const_float(4.0)),
-                    explanation="In combat, steadily drains 8% shield every 4s",
+                    explanation="In combat, steadily drains 10% shield every 4s",
                 ),
                 make_path(
                     3,
                     [
-                        res_heal_pct(5.0),
-                        res_modify_shield_pct(0.12),
+                        res_heal_pct(3.5),
+                        res_modify_shield_pct(0.08),
                         res_modify_stacks(1.0),
                     ],
                     lh_cond=cond(op("OnKilledOther", HitTarget=2), "EqualsOperator", const_bool(True)),
-                    explanation="Kills heal 5% max HP, restore 12% shield, and add +1 stack (max 5)",
+                    explanation="Kills heal 3.5% max HP, restore 8% shield, and add +1 stack (max 5)",
                 ),
                 make_path(
                     4,
-                    [res_modify_stat([(1367031376, 0.0, 0.10), (957670142, 8.0, 0.0)])],
+                    [res_modify_stat([(1367031376, 0.0, 0.06), (957670142, 5.0, 0.0)])],
                     lh_cond=cond(op("CurrentStacks"), "BiggerOrEqualsThanOperator", const_int(2)),
-                    explanation="2+ stacks: +10% movement speed and +8 flat crit chance",
+                    explanation="2+ stacks: +6% movement speed and +5 flat crit chance",
                 ),
                 make_path(
                     4,
-                    [res_modify_stat([(1367031376, 0.0, 0.10), (957670142, 7.0, 0.0)])],
+                    [res_modify_stat([(1367031376, 0.0, 0.06), (957670142, 5.0, 0.0)])],
                     lh_cond=cond(op("CurrentStacks"), "BiggerOrEqualsThanOperator", const_int(4)),
-                    explanation="4+ stacks: additional +10% movement speed and +7 flat crit chance",
+                    explanation="4+ stacks: additional +6% movement speed and +5 flat crit chance",
                 ),
                 make_path(
                     3,
@@ -832,8 +846,13 @@ def build_paths_for_kind(kind: str) -> tuple:
             [
                 make_path(
                     5,
-                    [res_modify_stat([(606539294, 0.0, 0.50), (1183071701, 0.0, 0.20)])],
-                    explanation="Hostiles gain +50% Shield Steal and +20% Damage Against Health",
+                    [res_modify_stat([
+                        (606539294, 0.0, 0.65),
+                        (1183071701, 0.0, 0.35),
+                        (153599829, 0.0, 0.25),
+                        (234734667, 0.0, 0.20),
+                    ])],
+                    explanation="Hostiles gain +65% Shield Steal, +35% Damage Against Health, +25% max health, and +20% weapon damage",
                 )
             ],
             False,
@@ -849,13 +868,13 @@ def build_paths_for_kind(kind: str) -> tuple:
                     [
                         res_modify_stat([
                             (2103077045, 0.0, -1.0),   # Friendly Explosion Damage Resistance -100% (base 0.25 -> 0)
-                            (164151104, 0.0, -0.50),   # Explosion Damage Resistance -50%
-                            (1612383481, 0.0, 0.25),   # Weakpoint Damage +25%
-                            (559326214, 20.0, 0.0),    # Armor Penetration Flat +20
-                            (1367031376, 0.0, 0.15),   # Movement Speed +15%
+                            (164151104, 0.0, -0.60),   # Explosion Damage Resistance -60%
+                            (1612383481, 0.0, 0.12),   # Weakpoint Damage +12%
+                            (559326214, 10.0, 0.0),    # Armor Penetration Flat +10
+                            (1367031376, 0.0, 0.08),   # Movement Speed +8%
                         ])
                     ],
-                    explanation="Full friendly explosion lethality; bonus weakpoint damage, armor pen, and speed",
+                    explanation="Full friendly explosion lethality; modest weakpoint damage, armor pen, and speed",
                 )
             ],
             False,
@@ -868,8 +887,8 @@ def build_paths_for_kind(kind: str) -> tuple:
             [
                 make_path(
                     5,
-                    [res_modify_stat([(234734667, 0.0, 0.15), (164151104, 0.0, -0.25)])],
-                    explanation="Hostiles gain +15% weapon damage but -25% explosion resistance",
+                    [res_modify_stat([(234734667, 0.0, 0.35), (153599829, 0.0, 0.25), (164151104, 0.0, -0.20)])],
+                    explanation="Hostiles gain +35% weapon damage and +25% max health, but -20% explosion resistance",
                 )
             ],
             False,
@@ -884,26 +903,26 @@ def build_paths_for_kind(kind: str) -> tuple:
                     5,
                     [
                         res_modify_stat([
-                            (1182949949, 0.0, -0.30),  # Magazine Size -30%
-                            (1918259688, 0.0, -0.35),  # Spare Ammunition -35%
-                            (829629665, 0.0, -0.25),   # Ammo Gained -25%
-                            (234734667, 0.0, 0.30),    # Weapon Damage +30%
-                            (553742972, 0.0, 0.30),    # Critical Damage +30%
+                            (1182949949, 0.0, -0.35),  # Magazine Size -35%
+                            (1918259688, 0.0, -0.40),  # Spare Ammunition -40%
+                            (829629665, 0.0, -0.35),   # Ammo Gained -35%
+                            (234734667, 0.0, 0.12),    # Weapon Damage +12%
+                            (553742972, 0.0, 0.15),    # Critical Damage +15%
                         ])
                     ],
-                    explanation="Smaller magazines and reserve ammo; higher weapon and critical damage",
+                    explanation="Smaller magazines and reserve ammo; modest weapon and critical damage",
                 ),
                 make_path(
                     3,
-                    [res_chamber_ammo_from_backpack(2)],
+                    [res_chamber_ammo_from_backpack(1)],
                     lh_cond=cond(op("OnWeakpointKilledOther", HitTarget=2), "EqualsOperator", const_bool(True)),
-                    explanation="Weakpoint kills chamber 2 rounds directly from reserve backpack",
+                    explanation="Weakpoint kills chamber 1 round directly from reserve backpack",
                 ),
                 make_path(
                     3,
                     [
                         res_reduce_heat(-0.40),
-                        res_modify_stat([(53888177, 0.0, 0.60), (1519688528, 0.0, 0.40)], duration=8.0),
+                        res_modify_stat([(53888177, 0.0, 0.75), (1519688528, 0.0, 0.50)], duration=8.0),
                         res_play_sound(1127676099),
                         res_show_particles(1425385620, 1.5),
                     ],
@@ -926,13 +945,13 @@ def build_paths_for_kind(kind: str) -> tuple:
                     5,
                     [
                         res_modify_stat([
-                            (822887716, 0.0, -0.35),   # Max Shield -35%
-                            (1086898307, 0.0, -0.30),  # Shield Regen -30%
-                            (315522689, 2.0, 0.0),     # Max Plating Flat +2
-                            (79595502, 20.0, 0.0),     # Armor Flat +20
+                            (822887716, 0.0, -0.45),   # Max Shield -45%
+                            (1086898307, 0.0, -0.40),  # Shield Regen -40%
+                            (315522689, 1.0, 0.0),     # Max Plating Flat +1
+                            (79595502, 10.0, 0.0),     # Armor Flat +10
                         ])
                     ],
-                    explanation="Max Shield -35%, Shield Regen -30%, Max Plating Flat +2, Armor Flat +20",
+                    explanation="Max Shield -45%, Shield Regen -40%, Max Plating Flat +1, Armor Flat +10",
                 ),
                 make_path(
                     3,
@@ -951,8 +970,8 @@ def build_paths_for_kind(kind: str) -> tuple:
             [
                 make_path(
                     5,
-                    [res_modify_stat([(79595502, 20.0, 0.0), (1775744413, 0.0, 0.15)])],
-                    explanation="Hostiles gain Armor Flat +20 and +15% Damage Against Shield",
+                    [res_modify_stat([(79595502, 35.0, 0.0), (1775744413, 0.0, 0.35), (153599829, 0.0, 0.25)])],
+                    explanation="Hostiles gain Armor Flat +35, +35% Damage Against Shield, and +25% max health",
                 )
             ],
             False,
@@ -967,23 +986,23 @@ def build_paths_for_kind(kind: str) -> tuple:
                     5,
                     [
                         res_modify_stat([
-                            (153599829, 0.0, -0.25),   # Max Health -25%
-                            (1979355776, 0.0, 0.30),   # Shield Regen Delay +30%
-                            (845119667, 0.0, 0.35),    # Ability Effect Power +35%
-                            (253863283, 0.0, 0.25),    # Item Effect Power +25%
-                            (1282290419, 0.0, 0.20),   # Action Cooldown Reduction +20%
+                            (153599829, 0.0, -0.30),   # Max Health -30%
+                            (1979355776, 0.0, 0.45),   # Shield Regen Delay +45%
+                            (845119667, 0.0, 0.15),    # Ability Effect Power +15%
+                            (253863283, 0.0, 0.12),    # Item Effect Power +12%
+                            (1282290419, 0.0, 0.10),   # Action Cooldown Reduction +10%
                         ])
                     ],
-                    explanation="Max Health -25%, Shield Regen Delay +30%, Ability/Item Power and Action CD Reduction up",
+                    explanation="Max Health -30%, Shield Regen Delay +45%, modest Ability/Item Power and Action CD Reduction",
                 ),
                 make_path(
                     3,
                     [
-                        res_reduce_heat(0.25),
-                        res_modify_shield_pct(0.06),
+                        res_reduce_heat(0.15),
+                        res_modify_shield_pct(0.04),
                     ],
                     lh_cond=cond(op_class_ability_used(), "EqualsOperator", const_bool(True)),
-                    explanation="Using class ability vents 0.25 heat and restores 6% shield",
+                    explanation="Using class ability vents 0.15 heat and restores 4% shield",
                 ),
             ],
             False,
@@ -996,8 +1015,8 @@ def build_paths_for_kind(kind: str) -> tuple:
             [
                 make_path(
                     5,
-                    [res_modify_stat([(1634668876, 0.0, 0.20), (234734667, 0.0, 0.15)])],
-                    explanation="Hostiles gain +20% Fire Rate and +15% Weapon Damage",
+                    [res_modify_stat([(1634668876, 0.0, 0.35), (234734667, 0.0, 0.30), (153599829, 0.0, 0.20)])],
+                    explanation="Hostiles gain +35% Fire Rate, +30% Weapon Damage, and +20% max health",
                 )
             ],
             False,
@@ -1012,14 +1031,14 @@ def build_paths_for_kind(kind: str) -> tuple:
                     5,
                     [
                         res_modify_stat([
-                            (153599829, 0.0, -0.15),   # Max Health -15%
-                            (293297814, 0.0, 0.20),    # Damage Taken +20%
-                            (1622060982, 0.0, 0.40),   # Backstab Damage +40%
-                            (1612383481, 0.0, 0.25),   # Weakpoint Damage +25%
-                            (1367031376, 0.0, 0.15),   # Movement Speed +15%
+                            (153599829, 0.0, -0.25),   # Max Health -25%
+                            (293297814, 0.0, 0.30),    # Damage Taken +30%
+                            (1622060982, 0.0, 0.20),   # Backstab Damage +20%
+                            (1612383481, 0.0, 0.12),   # Weakpoint Damage +12%
+                            (1367031376, 0.0, 0.08),   # Movement Speed +8%
                         ])
                     ],
-                    explanation="Max Health -15%, Damage Taken +20%, Backstab +40%, Weakpoint +25%, Speed +15%",
+                    explanation="Max Health -25%, Damage Taken +30%, Backstab +20%, Weakpoint +12%, Speed +8%",
                 )
             ],
             False,
@@ -1032,8 +1051,13 @@ def build_paths_for_kind(kind: str) -> tuple:
             [
                 make_path(
                     5,
-                    [res_modify_stat([(1367031376, 0.0, 0.20), (1546986520, 0.0, 0.15)])],
-                    explanation="Hostiles gain +20% Movement Speed and +15% Detection Range",
+                    [res_modify_stat([
+                        (1367031376, 0.0, 0.30),
+                        (1546986520, 0.0, 0.30),
+                        (234734667, 0.0, 0.25),
+                        (153599829, 0.0, 0.20),
+                    ])],
+                    explanation="Hostiles gain +30% Movement Speed, +30% Detection Range, +25% Weapon Damage, and +20% max health",
                 )
             ],
             False,
@@ -1048,14 +1072,14 @@ def build_paths_for_kind(kind: str) -> tuple:
                     5,
                     [
                         res_modify_stat([
-                            (1791078258, 0.0, 0.30),   # Recoil +30%
-                            (2096360318, 0.0, 0.25),   # Deviation +25%
-                            (394021260, 25.0, 0.0),    # ExtraShotChance Flat +25
-                            (1253815232, 15.0, 0.0),   # NoAmmoCostChance Flat +15
-                            (566107992, 0.0, 0.25),    # Damage Against Armor +25%
+                            (1791078258, 0.0, 0.45),   # Recoil +45%
+                            (2096360318, 0.0, 0.35),   # Deviation +35%
+                            (394021260, 12.0, 0.0),    # ExtraShotChance Flat +12
+                            (1253815232, 8.0, 0.0),    # NoAmmoCostChance Flat +8
+                            (566107992, 0.0, 0.12),    # Damage Against Armor +12%
                         ])
                     ],
-                    explanation="Recoil +30%, Deviation +25%, ExtraShot Flat +25, NoAmmoCost Flat +15, Damage vs Armor +25%",
+                    explanation="Recoil +45%, Deviation +35%, ExtraShot Flat +12, NoAmmoCost Flat +8, Damage vs Armor +12%",
                 )
             ],
             False,
@@ -1068,8 +1092,8 @@ def build_paths_for_kind(kind: str) -> tuple:
             [
                 make_path(
                     5,
-                    [res_modify_stat([(153599829, 0.0, 0.20), (1634668876, 0.0, 0.15)])],
-                    explanation="Hostiles gain +20% Max Health and +15% Fire Rate",
+                    [res_modify_stat([(153599829, 0.0, 0.35), (1634668876, 0.0, 0.30), (234734667, 0.0, 0.20)])],
+                    explanation="Hostiles gain +35% Max Health, +30% Fire Rate, and +20% Weapon Damage",
                 )
             ],
             False,
@@ -1082,20 +1106,20 @@ def build_paths_for_kind(kind: str) -> tuple:
             [
                 make_path(
                     5,
-                    [res_modify_stat([(528266393, 0.0, -0.35), (822887716, 0.0, -0.25)])],
-                    explanation="Healing Gain -35%, Max Shield -25%",
+                    [res_modify_stat([(528266393, 0.0, -0.45), (822887716, 0.0, -0.35)])],
+                    explanation="Healing Gain -45%, Max Shield -35%",
                 ),
                 make_path(
                     4,
                     [
                         res_modify_stat([
-                            (234734667, 0.0, 0.35),    # Weapon Damage +35%
-                            (1634668876, 0.0, 0.25),   # Fire Rate +25%
-                            (721939199, 15.0, 0.0),    # Dodge Chance Flat +15
+                            (234734667, 0.0, 0.15),    # Weapon Damage +15%
+                            (1634668876, 0.0, 0.12),   # Fire Rate +12%
+                            (721939199, 8.0, 0.0),     # Dodge Chance Flat +8
                         ])
                     ],
                     lh_cond=cond(op("CurrentHealthPercentageOperand"), "SmallerThanOperator", const_float(50.0)),
-                    explanation="Below 50% HP: Weapon Damage +35%, Fire Rate +25%, Dodge Chance Flat +15",
+                    explanation="Below 50% HP: Weapon Damage +15%, Fire Rate +12%, Dodge Chance Flat +8",
                 ),
             ],
             False,
@@ -1108,8 +1132,8 @@ def build_paths_for_kind(kind: str) -> tuple:
             [
                 make_path(
                     5,
-                    [res_modify_stat([(234734667, 0.0, 0.20), (1183071701, 0.0, 0.15)])],
-                    explanation="Hostiles gain +20% Weapon Damage and +15% Damage Against Health",
+                    [res_modify_stat([(234734667, 0.0, 0.35), (1183071701, 0.0, 0.35), (153599829, 0.0, 0.25)])],
+                    explanation="Hostiles gain +35% Weapon Damage, +35% Damage Against Health, and +25% max health",
                 )
             ],
             False,
@@ -1124,15 +1148,15 @@ def build_paths_for_kind(kind: str) -> tuple:
                     5,
                     [
                         res_modify_stat([
-                            (804729314, 0.0, -0.35),   # Firing Slowdown Deduction -35%
-                            (528272674, 0.0, -0.15),   # Reload Speed -15%
-                            (514679531, 0.0, 0.20),    # Burst-fire Delay +20%
-                            (234734667, 0.0, 0.30),    # Weapon Damage +30%
-                            (553742972, 0.0, 0.30),    # Critical Damage +30%
-                            (1656111998, 0.0, 0.25),   # Damage Against Elite +25%
+                            (804729314, 0.0, -0.45),   # Firing Slowdown Deduction -45%
+                            (528272674, 0.0, -0.25),   # Reload Speed -25%
+                            (514679531, 0.0, 0.30),    # Burst-fire Delay +30%
+                            (234734667, 0.0, 0.15),    # Weapon Damage +15%
+                            (553742972, 0.0, 0.15),    # Critical Damage +15%
+                            (1656111998, 0.0, 0.12),   # Damage Against Elite +12%
                         ])
                     ],
-                    explanation="Firing Slowdown Deduction -35%, Reload -15%, Burst Delay +20%, Weapon/Crit +30%, Elite +25%",
+                    explanation="Firing Slowdown Deduction -45%, Reload -25%, Burst Delay +30%, Weapon/Crit +15%, Elite +12%",
                 )
             ],
             False,
@@ -1145,8 +1169,8 @@ def build_paths_for_kind(kind: str) -> tuple:
             [
                 make_path(
                     5,
-                    [res_modify_stat([(153599829, 0.0, 0.20), (79595502, 15.0, 0.0)])],
-                    explanation="Hostiles gain +20% Max Health and Armor Flat +15",
+                    [res_modify_stat([(153599829, 0.0, 0.35), (79595502, 30.0, 0.0), (234734667, 0.0, 0.20)])],
+                    explanation="Hostiles gain +35% Max Health, Armor Flat +30, and +20% Weapon Damage",
                 )
             ],
             False,
@@ -1161,14 +1185,14 @@ def build_paths_for_kind(kind: str) -> tuple:
                     5,
                     [
                         res_modify_stat([
-                            (822887716, 0.0, -0.20),   # Max Shield -20%
-                            (1791078258, 0.0, 0.25),   # Recoil +25%
-                            (721592125, 0.0, 0.25),    # Damage Against Boss +25%
-                            (1656111998, 0.0, 0.25),   # Damage Against Elite +25%
-                            (1194891647, 0.0, 0.25),   # Pickup Find Chance +25%
+                            (822887716, 0.0, -0.30),   # Max Shield -30%
+                            (1791078258, 0.0, 0.35),   # Recoil +35%
+                            (721592125, 0.0, 0.12),    # Damage Against Boss +12%
+                            (1656111998, 0.0, 0.12),   # Damage Against Elite +12%
+                            (1194891647, 0.0, 0.15),   # Pickup Find Chance +15%
                         ])
                     ],
-                    explanation="Max Shield -20%, Recoil +25%, Boss/Elite Damage +25%, Pickup Find Chance +25%",
+                    explanation="Max Shield -30%, Recoil +35%, Boss/Elite Damage +12%, Pickup Find Chance +15%",
                 ),
                 make_path(
                     3,
@@ -1187,8 +1211,8 @@ def build_paths_for_kind(kind: str) -> tuple:
             [
                 make_path(
                     5,
-                    [res_modify_stat([(153599829, 0.0, 0.25), (234734667, 0.0, 0.15)])],
-                    explanation="Hostiles gain +25% Max Health and +15% Weapon Damage",
+                    [res_modify_stat([(153599829, 0.0, 0.40), (234734667, 0.0, 0.30), (1634668876, 0.0, 0.15)])],
+                    explanation="Hostiles gain +40% Max Health, +30% Weapon Damage, and +15% Fire Rate",
                 )
             ],
             False,
@@ -1203,18 +1227,18 @@ def build_paths_for_kind(kind: str) -> tuple:
                     5,
                     [
                         res_modify_stat([
-                            (822887716, 0.0, 0.35),    # Max Shield +35%
-                            (1086898307, 0.0, 0.30),   # Shield Regen +30%
-                            (1979355776, 0.0, 0.40),   # Shield Regen Delay +40%
+                            (822887716, 0.0, 0.15),    # Max Shield +15%
+                            (1086898307, 0.0, 0.10),   # Shield Regen +10%
+                            (1979355776, 0.0, 0.55),   # Shield Regen Delay +55%
                         ])
                     ],
-                    explanation="Max Shield +35%, Shield Regen +30%, Shield Regen Delay +40%",
+                    explanation="Max Shield +15%, Shield Regen +10%, Shield Regen Delay +55%",
                 ),
                 make_path(
                     4,
-                    [res_modify_stat([(293297814, 0.0, 0.35), (1367031376, 0.0, -0.15)])],
+                    [res_modify_stat([(293297814, 0.0, 0.50), (1367031376, 0.0, -0.25)])],
                     lh_cond=cond(op("CurrentShieldOperand"), "SmallerOrEqualsThanOperator", const_float(0.0)),
-                    explanation="At zero shield: Damage Taken +35% and Movement Speed -15%",
+                    explanation="At zero shield: Damage Taken +50% and Movement Speed -25%",
                 ),
             ],
             False,
@@ -1227,8 +1251,8 @@ def build_paths_for_kind(kind: str) -> tuple:
             [
                 make_path(
                     5,
-                    [res_modify_stat([(822887716, 0.0, 0.30), (1775744413, 0.0, 0.25)])],
-                    explanation="Hostiles gain +30% Max Shield and +25% Damage Against Shield",
+                    [res_modify_stat([(822887716, 0.0, 0.45), (1775744413, 0.0, 0.40), (153599829, 0.0, 0.25)])],
+                    explanation="Hostiles gain +45% Max Shield, +40% Damage Against Shield, and +25% max health",
                 )
             ],
             False,

@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Action desc",
   "LanguagesValues": [
-    "+20 Armor Penetration, +20% Weakpoint Damage.",
+    "+20 Armor Penetration, +10% Weakpoint Damage, -10% Reload Speed.",
     null,
     null,
-    "+20 к бронебойности, +20% к урону по уязвимым точкам.",
+    "+20 к бронебойности, +10% к урону по уязвимым точкам, -10% к скорости перезарядки.",
     null,
     null,
     null,

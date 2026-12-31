@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Action description",
   "LanguagesValues": [
-    "+35% Credits Gain, +25% Pickup Find Chance, -10% Max Health.",
+    "+35% Credits Gain, +25% Pickup Find Chance. Players have -10% Max Health and +15% Damage Taken.",
     null,
     null,
-    "+35% к получению кредитов, +25% к шансу найти добычу, -10% к макс. здоровью.",
+    "+35% к получению кредитов, +25% к шансу найти добычу. Игроки: -10% к макс. здоровью и +15% к получаемому урону.",
     null,
     null,
     null,
