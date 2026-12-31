@@ -4,7 +4,7 @@
 
 **English** | [Русский](README.ru.md)
 
-**S2CoopPlus v1.4.3** is a runtime and Depot mod for **Synthetik 2** (Steam, Linux Proton <-> Windows Steam crossplay) that fixes co-op disconnects and desyncs without modifying `Synthetik2.exe` or `GameAssembly.dll` on disk, adds post-disconnect rejoin support, **25 difficulty modifiers** (with up to **6 active lobby slots** instead of 3), **30 data-driven local sector events**, and full integration into the in-game **Compendium**.
+**S2CoopPlus v1.4.4** is a runtime and Depot mod for **Synthetik 2** (Steam, Linux Proton <-> Windows Steam crossplay) that fixes co-op disconnects and desyncs without modifying `Synthetik2.exe` or `GameAssembly.dll` on disk, adds post-disconnect rejoin support, **25 difficulty modifiers** (with up to **6 active lobby slots** instead of 3), **30 data-driven local sector events**, and full integration into the in-game **Compendium**.
 
 ## Features
 - **Clean runtime loader (`version.dll` -> `S2CoopPlus.dll`)**:

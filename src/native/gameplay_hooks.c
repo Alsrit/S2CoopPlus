@@ -111,7 +111,26 @@ static bool              g_banner_handlers_cleared = false;
 static bool              g_locale_logged           = false;
 static s2cp_hud_banner_t g_active_banner;
 
-/* v1.4.3 HUD banner right-side layout cache (Item 5) */
+/* v1.4.4 native right-side ActionFeedbackPanel queue (Action 777001_1001_990 -> ShowFeedbackPanel Side=1) */
+#define S2CP_FB_QUEUE_CAP   8u
+#define S2CP_FB_ACTIVE_CAP  4u
+typedef struct s2cp_fb_active_slot {
+    bool          in_use;
+    uint64_t      until_ms;
+    Il2CppObject *hl_loca;
+    Il2CppObject *ds_loca;
+    char          title[128];
+    char          desc[256];
+} s2cp_fb_active_slot_t;
+
+static s2cp_hud_banner_t     g_fb_queue[S2CP_FB_QUEUE_CAP];
+static size_t                g_fb_queue_head  = 0u;
+static size_t                g_fb_queue_count = 0u;
+static s2cp_fb_active_slot_t g_fb_active[S2CP_FB_ACTIVE_CAP];
+static size_t                g_fb_active_next = 0u;
+static bool                  g_mod_scan_logged = false;
+
+/* v1.4.3 shared structs */
 typedef struct s2cp_vec2 {
     float x, y;
 } s2cp_vec2_t;
@@ -121,25 +140,22 @@ typedef struct s2cp_mod_value_pair {
     float mod;
 } s2cp_mod_value_pair_t;
 
-static Il2CppObject *g_sysmsg_rt_cached   = NULL;
-static bool          g_sysmsg_rt_has_orig = false;
-static bool          g_sysmsg_rt_is_right = false;
-static s2cp_vec2_t   g_sysmsg_orig_amin   = { 0.5f, 1.0f };
-static s2cp_vec2_t   g_sysmsg_orig_amax   = { 0.5f, 1.0f };
-static s2cp_vec2_t   g_sysmsg_orig_pivot  = { 0.5f, 1.0f };
-static s2cp_vec2_t   g_sysmsg_orig_apos   = { 0.0f, 0.0f };
+typedef struct s2cp_rect {
+    float x, y, width, height;
+} s2cp_rect_t;
 
 /* v1.4.3 per-floor entity balance tracking & drop RNG (Items 2, 3, 4) */
 #define S2CP_ELITE_TRACK_CAP 512u
 #define S2CP_DRONE_TRACK_CAP 256u
-static uint32_t g_elite_buffed_ids[S2CP_ELITE_TRACK_CAP];
+static uint64_t g_elite_buffed_keys[S2CP_ELITE_TRACK_CAP];
 static size_t   g_elite_buffed_count       = 0u;
-static uint32_t g_drone_nerfed_ids[S2CP_DRONE_TRACK_CAP];
+static uint64_t g_drone_nerfed_keys[S2CP_DRONE_TRACK_CAP];
 static size_t   g_drone_nerfed_count       = 0u;
 static uint32_t g_drone_refill_blocked_cnt = 0u;
 static uint32_t g_plating_capped_cnt       = 0u;
 static uint32_t g_upkit_spawn_rolled_cnt   = 0u;
 static uint32_t g_upkit_spawn_skipped_cnt  = 0u;
+static bool     g_balance_probe_logged     = false;
 static uint64_t g_drop_rng_state           = 0x9E3779B97F4A7C15ULL;
 
 /* Cached IL2CPP classes, methods, and field offsets */
@@ -185,6 +201,7 @@ static Il2CppClass *g_cls_chest_ctrl         = NULL;
 static Il2CppClass *g_cls_chest_cfg          = NULL;
 static Il2CppClass *g_cls_transform          = NULL;
 static Il2CppClass *g_cls_unity_object       = NULL;
+static Il2CppClass *g_cls_behaviour          = NULL;
 static Il2CppClass *g_cls_entity_complex_stats = NULL;
 static Il2CppClass *g_cls_entity_class       = NULL;
 static Il2CppClass *g_cls_game_entity_comp   = NULL;
@@ -234,7 +251,14 @@ static const MethodInfo *g_mi_rt_get_amax           = NULL;
 static const MethodInfo *g_mi_rt_set_amax           = NULL;
 static const MethodInfo *g_mi_rt_get_pivot          = NULL;
 static const MethodInfo *g_mi_rt_set_pivot          = NULL;
+static const MethodInfo *g_mi_rt_get_rect           = NULL;
+static const MethodInfo *g_mi_tr_get_parent         = NULL;
+static const MethodInfo *g_mi_tr_get_scale          = NULL;
+static const MethodInfo *g_mi_tr_set_scale          = NULL;
+static const MethodInfo *g_mi_beh_set_enabled       = NULL;
 static const MethodInfo *g_mi_ec_get_rank           = NULL;
+static const MethodInfo *g_mi_ent_get_class         = NULL;
+static const MethodInfo *g_mi_ent_get_depot_resid   = NULL;
 static const MethodInfo *g_mi_stats_get_entity      = NULL;
 static const MethodInfo *g_mi_stats_get_max_hp      = NULL;
 static const MethodInfo *g_mi_stats_set_max_hp      = NULL;
@@ -252,6 +276,10 @@ static const MethodInfo *g_mi_cstats_get_spd        = NULL;
 static const MethodInfo *g_mi_cstats_set_spd        = NULL;
 static const MethodInfo *g_mi_cstats_get_armor      = NULL;
 static const MethodInfo *g_mi_cstats_set_armor      = NULL;
+static const MethodInfo *g_mi_cstats_get_max_pl     = NULL;
+static const MethodInfo *g_mi_cstats_set_max_pl     = NULL;
+static const MethodInfo *g_mi_cstats_get_cur_pl     = NULL;
+static const MethodInfo *g_mi_cstats_set_cur_pl     = NULL;
 static const MethodInfo *g_mi_comp_get_transform    = NULL;
 static const MethodInfo *g_mi_comp_get_component    = NULL;
 static const MethodInfo *g_mi_hlg_get_spacing       = NULL;
@@ -295,6 +323,7 @@ static int32_t g_off_depotid_creator    = -1;
 static int32_t g_off_depotid_id         = -1;
 static int32_t g_off_sysmsg_headline       = -1;
 static int32_t g_off_sysmsg_desc           = -1;
+static int32_t g_off_sysmsg_icon           = -1;
 static int32_t g_off_sysmsg_msg_parent     = -1;
 static int32_t g_off_unity_cached_ptr      = -1;
 static int32_t g_off_ent_depot_resid       = -1;
@@ -353,6 +382,7 @@ typedef Il2CppObject *(*fn_static_obj0_t)(const MethodInfo *mi);
 typedef void (*fn_chest_net_open_t)(Il2CppObject *self, int32_t entity_id, const MethodInfo *mi);
 typedef void (*fn_chest_open_t)(Il2CppObject *self, Il2CppObject *opened_by, uint8_t is_network_trigger, const MethodInfo *mi);
 typedef void (*fn_set_starting_rank_t)(Il2CppObject *self, int32_t rank, int32_t exp_in_rank, uint8_t is_player, const MethodInfo *mi);
+typedef void (*fn_set_cur_rank_t)(Il2CppObject *self, int32_t new_rank, uint8_t force_update_actions, const MethodInfo *mi);
 typedef void (*fn_void1_i32_t)(Il2CppObject *self, int32_t value, const MethodInfo *mi);
 typedef void (*fn_void1_u8_t)(Il2CppObject *self, uint8_t value, const MethodInfo *mi);
 
@@ -386,7 +416,9 @@ static s2cp_hook_t g_hk_chest_on_active;
 static s2cp_hook_t g_hk_chest_net_open;
 static s2cp_hook_t g_hk_chest_open;
 static s2cp_hook_t g_hk_entity_activate;
+static s2cp_hook_t g_hk_entmgr_registered;
 static s2cp_hook_t g_hk_entity_class_set_rank;
+static s2cp_hook_t g_hk_entity_class_set_cur_rank;
 static s2cp_hook_t g_hk_stats_set_plating;
 static s2cp_hook_t g_hk_mod_shield_apply;
 static s2cp_hook_t g_hk_pickup_drop_init;
@@ -422,7 +454,9 @@ static fn_void0_t                   orig_chest_on_active      = NULL;
 static fn_chest_net_open_t          orig_chest_net_open       = NULL;
 static fn_chest_open_t              orig_chest_open           = NULL;
 static fn_void0_t                   orig_entity_activate      = NULL;
+static fn_void1_obj_t               orig_entmgr_registered    = NULL;
 static fn_set_starting_rank_t       orig_entity_class_set_rank = NULL;
+static fn_set_cur_rank_t            orig_entity_class_set_cur_rank = NULL;
 static fn_void1_i32_t               orig_stats_set_plating    = NULL;
 static fn_void1_obj_t               orig_mod_shield_apply     = NULL;
 static fn_void1_obj_t               orig_pickup_drop_init     = NULL;
@@ -615,6 +649,66 @@ static bool read_depot_resource_subid(Il2CppObject *res_id_obj,
     return true;
 }
 
+static Il2CppObject *get_active_player_profile_obj(void);
+static bool is_class_or_subclass(Il2CppClass *cls, Il2CppClass *base);
+
+static bool extract_s2cp_mod_subid_from_item(Il2CppObject *item, int32_t *out_subid) {
+    if (!item || !out_subid || !s2cp_is_readable_ptr(item, 24u)) {
+        return false;
+    }
+    if (read_depot_resource_subid(item, 777001LL, 1001, out_subid)) {
+        return true;
+    }
+    Il2CppClass *icls = g_il2cpp.object_get_class ? g_il2cpp.object_get_class(item) : NULL;
+    if (g_off_diffcfg_resid >= 0 && (!icls || !g_cls_diff_mod_cfg || is_class_or_subclass(icls, g_cls_diff_mod_cfg))) {
+        Il2CppObject *rid = read_ptr_at(item, g_off_diffcfg_resid);
+        if (rid && read_depot_resource_subid(rid, 777001LL, 1001, out_subid)) {
+            return true;
+        }
+    }
+    if (icls) {
+        static const char *const k_res_fields[] = {
+            "ResourceID", "<ResourceID>k__BackingField", "_resourceID", "DepotResourceID"
+        };
+        for (size_t i = 0u; i < sizeof(k_res_fields) / sizeof(k_res_fields[0]); ++i) {
+            int32_t off = s2cp_il2cpp_get_field_offset(icls, k_res_fields[i]);
+            if (off >= 0) {
+                Il2CppObject *rid = read_ptr_at(item, off);
+                if (rid && read_depot_resource_subid(rid, 777001LL, 1001, out_subid)) {
+                    return true;
+                }
+            }
+        }
+        static const char *const k_cfg_fields[] = {
+            "SourceConfiguration", "<SourceConfiguration>k__BackingField", "_sourceConfiguration",
+            "Configuration", "<Configuration>k__BackingField", "Config", "_config"
+        };
+        for (size_t i = 0u; i < sizeof(k_cfg_fields) / sizeof(k_cfg_fields[0]); ++i) {
+            int32_t off = s2cp_il2cpp_get_field_offset(icls, k_cfg_fields[i]);
+            if (off >= 0) {
+                Il2CppObject *cfg = read_ptr_at(item, off);
+                if (cfg && s2cp_is_readable_ptr(cfg, 32u)) {
+                    if (g_off_diffcfg_resid >= 0) {
+                        Il2CppObject *rid = read_ptr_at(cfg, g_off_diffcfg_resid);
+                        if (rid && read_depot_resource_subid(rid, 777001LL, 1001, out_subid)) {
+                            return true;
+                        }
+                    }
+                    Il2CppClass *ccls = g_il2cpp.object_get_class ? g_il2cpp.object_get_class(cfg) : NULL;
+                    int32_t roff = ccls ? s2cp_il2cpp_get_field_offset(ccls, "ResourceID") : -1;
+                    if (roff >= 0) {
+                        Il2CppObject *rid = read_ptr_at(cfg, roff);
+                        if (rid && read_depot_resource_subid(rid, 777001LL, 1001, out_subid)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return false;
+}
+
 static bool read_active_mods_from_il2cpp(uint64_t *out_lo,
                                          uint64_t *out_hi,
                                          uint8_t *out_slot_count) {
@@ -629,6 +723,8 @@ static bool read_active_mods_from_il2cpp(uint64_t *out_lo,
     uint64_t mask       = 0ULL;
     uint64_t mask_hi    = 0ULL;
     uint32_t slot_count = 0u;
+    uint32_t camp_cnt   = 0u;
+    uint32_t prof_cnt   = 0u;
     bool     valid      = false;
 
     s2cp_veh_guard_t guard;
@@ -662,6 +758,7 @@ static bool read_active_mods_from_il2cpp(uint64_t *out_lo,
                     }
 
                     if (valid && elems && limit > 0u) {
+                        camp_cnt = limit;
                         for (uint32_t i = 0u; i < limit; ++i) {
                             Il2CppObject *item = elems[i];
                             if (!item || !s2cp_is_readable_ptr(item, 24u)) continue;
@@ -670,17 +767,38 @@ static bool read_active_mods_from_il2cpp(uint64_t *out_lo,
                                 ++slot_count;
                             }
 
-                            Il2CppClass *icls = g_il2cpp.object_get_class ? g_il2cpp.object_get_class(item) : NULL;
-                            Il2CppObject *res_id_obj = item;
-                            if (icls != g_cls_depot_res_id) {
-                                if (g_off_diffcfg_resid >= 0) {
-                                    res_id_obj = read_ptr_at(item, g_off_diffcfg_resid);
-                                } else {
-                                    res_id_obj = NULL;
+                            int32_t sub_id = 0;
+                            if (extract_s2cp_mod_subid_from_item(item, &sub_id)) {
+                                if (sub_id >= S2CP_MOD_SUBID_BASE && sub_id <= S2CP_MOD_SUBID_MAX) {
+                                    mask |= S2CP_MOD_BIT(sub_id);
+                                } else if (sub_id >= S2CP_MOD_HI_SUBID_BASE && sub_id <= S2CP_MOD_HI_SUBID_MAX) {
+                                    mask_hi |= S2CP_MOD_HI_BIT(sub_id);
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        /* Also scan S2PlayerProfile.ActiveDifficultyModifiers on Host/Solo (where lobby-selected
+         * Depot 777001_1001 modifiers like Chaos Protocol 203 & Quiet Sector 269 are stored). */
+        if ((!s2cp_net_is_multiplayer() || s2cp_net_is_host()) && g_off_profile_active_mods >= 0) {
+            Il2CppObject *prof = get_active_player_profile_obj();
+            if (prof && s2cp_is_readable_ptr(prof, (size_t)g_off_profile_active_mods + sizeof(void *))) {
+                Il2CppArray *parr = (Il2CppArray *)read_ptr_at(prof, g_off_profile_active_mods);
+                if (parr) {
+                    uint32_t plen = 0u;
+                    Il2CppObject **pelems = (Il2CppObject **)s2cp_il2cpp_get_array_data(parr, &plen);
+                    if (pelems && plen > 0u) {
+                        valid = true;
+                        uint32_t lim = (plen > 16u) ? 16u : plen;
+                        for (uint32_t i = 0u; i < lim; ++i) {
+                            Il2CppObject *item = pelems[i];
+                            if (!item || !s2cp_is_readable_ptr(item, 24u)) continue;
+                            ++prof_cnt;
                             int32_t sub_id = 0;
-                            if (read_depot_resource_subid(res_id_obj, 777001LL, 1001, &sub_id)) {
+                            if (extract_s2cp_mod_subid_from_item(item, &sub_id)) {
                                 if (sub_id >= S2CP_MOD_SUBID_BASE && sub_id <= S2CP_MOD_SUBID_MAX) {
                                     mask |= S2CP_MOD_BIT(sub_id);
                                 } else if (sub_id >= S2CP_MOD_HI_SUBID_BASE && sub_id <= S2CP_MOD_HI_SUBID_MAX) {
@@ -699,6 +817,15 @@ static bool read_active_mods_from_il2cpp(uint64_t *out_lo,
         mask    = 0ULL;
         mask_hi = 0ULL;
         slot_count = 0u;
+    }
+
+    if (valid && !g_mod_scan_logged) {
+        g_mod_scan_logged = true;
+        s2cp_log(1, "Active mod scan: camp_cnt=%u prof_cnt=%u lo=0x%016llX hi=0x%016llX (chaos=%d, quiet=%d)",
+                 (unsigned)camp_cnt, (unsigned)prof_cnt,
+                 (unsigned long long)mask, (unsigned long long)mask_hi,
+                 (mask & S2CP_MOD_BIT_CHAOS_PROTOCOL) ? 1 : 0,
+                 (mask_hi & S2CP_MOD_HI_BIT_QUIET_SECTOR) ? 1 : 0);
     }
 
     if (out_lo) *out_lo = mask;
@@ -1258,18 +1385,59 @@ static bool apply_depot_action_to_entity(uint32_t sub_id, Il2CppObject *target_e
     return ok;
 }
 
+static bool apply_depot_action_to_entity(uint32_t sub_id, Il2CppObject *entity);
+
+static Il2CppObject *get_local_player_entity_for_hud(void) {
+    Il2CppObject *em = g_entity_mgr;
+    if (em && g_mi_get_local_player && s2cp_is_readable_ptr(em, 32u)) {
+        bool ok = false;
+        Il2CppObject *lp = s2cp_il2cpp_invoke_safe(g_mi_get_local_player, em, NULL, &ok);
+        if (ok && lp && s2cp_is_readable_ptr(lp, 32u)) {
+            return lp;
+        }
+    }
+    return NULL;
+}
+
 static void enqueue_hud_banner_text(const char *title_en,
-                                        const char *desc_en,
-                                        const char *title_ru,
-                                        const char *desc_ru) {
+                                    const char *desc_en,
+                                    const char *title_ru,
+                                    const char *desc_ru) {
+    bool ru = use_russian_ui();
+    const char *title = ru ? title_ru : title_en;
+    const char *desc  = ru ? desc_ru  : desc_en;
+
+    /* Native right-side card (identical to Upgrade Kit / Stat Upgrade toast) via ShowFeedbackPanel Action 990. */
+    if (g_cfg.hud_banner_right) {
+        Il2CppObject *lp = get_local_player_entity_for_hud();
+        if (lp) {
+            EnterCriticalSection(&g_gp_cs);
+            if (g_fb_queue_count < S2CP_FB_QUEUE_CAP) {
+                size_t slot = (g_fb_queue_head + g_fb_queue_count) % S2CP_FB_QUEUE_CAP;
+                snprintf(g_fb_queue[slot].title, sizeof(g_fb_queue[slot].title), "%s", title ? title : "");
+                snprintf(g_fb_queue[slot].desc,  sizeof(g_fb_queue[slot].desc),  "%s", desc  ? desc  : "");
+                g_fb_queue[slot].is_ru = ru;
+                ++g_fb_queue_count;
+            }
+            LeaveCriticalSection(&g_gp_cs);
+
+            if (apply_depot_action_to_entity(990u, lp)) {
+                s2cp_log(1, "HUD right feedback panel triggered (ru=%d): \"%s\" — \"%s\"",
+                         ru ? 1 : 0, title ? title : "", desc ? desc : "");
+                return;
+            }
+            EnterCriticalSection(&g_gp_cs);
+            if (g_fb_queue_count > 0u) {
+                --g_fb_queue_count;
+            }
+            LeaveCriticalSection(&g_gp_cs);
+        }
+    }
+
     if (!g_sys_msg_mgr || !g_mi_sysmsg_add ||
         !s2cp_is_readable_ptr(g_sys_msg_mgr, 64u)) {
         return;
     }
-
-    bool ru = use_russian_ui();
-    const char *title = ru ? title_ru : title_en;
-    const char *desc  = ru ? desc_ru  : desc_en;
 
     EnterCriticalSection(&g_gp_cs);
     if (g_banner_count < S2CP_BANNER_QUEUE_CAP) {
@@ -2020,6 +2188,7 @@ static void hk_set_seed(Il2CppObject *self, int32_t seed, const MethodInfo *mi) 
     g_sim_accum_dt               = 0.0f;
     g_client_player_poll_accum_sec = 0.0f;
     g_mods_cached_for_floor      = false;
+    g_mod_scan_logged            = false;
     g_mods_poll_frames           = 0u;
     g_mods_last_refresh_ms       = 0ULL;
     g_active_gamemode            = NULL;
@@ -2031,6 +2200,7 @@ static void hk_set_seed(Il2CppObject *self, int32_t seed, const MethodInfo *mi) 
     g_plating_capped_cnt         = 0u;
     g_upkit_spawn_rolled_cnt     = 0u;
     g_upkit_spawn_skipped_cnt    = 0u;
+    g_balance_probe_logged       = false;
     g_drop_rng_state             = ((uint64_t)g_level_seed ^ 0xA5A5F00D52435031ULL)
                                    + ((uint64_t)g_floor_index * 0x9E3779B97F4A7C15ULL);
     if (g_drop_rng_state == 0ULL) {
@@ -2776,10 +2946,9 @@ static void ensure_switchable_slots_six(void) {
     }
 }
 
-static void ensure_active_profile_slots_six(void) {
-    if (!g_il2cpp.ready || !g_il2cpp.field_static_get_value || !g_il2cpp.array_new ||
-        !g_fld_fw_profile_mgr || !g_cls_depot_res_id || g_off_profile_active_mods < 0) {
-        return;
+static Il2CppObject *get_active_player_profile_obj(void) {
+    if (!g_il2cpp.ready || !g_il2cpp.field_static_get_value || !g_fld_fw_profile_mgr) {
+        return NULL;
     }
 
     Il2CppObject *mgr = NULL;
@@ -2793,7 +2962,7 @@ static void ensure_active_profile_slots_six(void) {
     }
 
     if (!mgr || !s2cp_is_readable_ptr(mgr, 16u)) {
-        return;
+        return NULL;
     }
 
     Il2CppObject *profile = NULL;
@@ -2823,16 +2992,30 @@ static void ensure_active_profile_slots_six(void) {
         }
     }
 
+    if (!profile || !s2cp_is_readable_ptr(profile, 32u)) {
+        return NULL;
+    }
+    if (g_cls_player_profile && g_il2cpp.object_get_class) {
+        Il2CppClass *pcls = g_il2cpp.object_get_class(profile);
+        if (pcls && !is_class_or_subclass(pcls, g_cls_player_profile)) {
+            return NULL;
+        }
+    }
+    return profile;
+}
+
+static void ensure_active_profile_slots_six(void) {
+    if (!g_il2cpp.ready || !g_il2cpp.array_new ||
+        !g_cls_depot_res_id || g_off_profile_active_mods < 0) {
+        return;
+    }
+
+    Il2CppObject *profile = get_active_player_profile_obj();
     if (!profile || !s2cp_is_readable_ptr(profile, (size_t)g_off_profile_active_mods + sizeof(void *))) {
         return;
     }
 
-    if (g_cls_player_profile && g_il2cpp.object_get_class) {
-        Il2CppClass *pcls = g_il2cpp.object_get_class(profile);
-        if (pcls && !is_class_or_subclass(pcls, g_cls_player_profile)) {
-            return;
-        }
-    }
+    s2cp_veh_guard_t guard;
 
     Il2CppArray *cur_arr = (Il2CppArray *)read_ptr_at(profile, g_off_profile_active_mods);
     uint32_t cur_len = 0u;
@@ -3214,20 +3397,6 @@ static void hk_entmgr_destroy(Il2CppObject *self, const MethodInfo *mi) {
     if (orig_entmgr_destroy) orig_entmgr_destroy(self, mi);
 }
 
-static bool unity_obj_alive(Il2CppObject *obj) {
-    if (!obj || !s2cp_is_readable_ptr(obj, 24u)) {
-        return false;
-    }
-    if (g_off_unity_cached_ptr >= 0) {
-        const uint8_t *p = (const uint8_t *)obj + g_off_unity_cached_ptr;
-        if (!s2cp_is_readable_ptr(p, sizeof(void *))) {
-            return false;
-        }
-        return (*(void *const *)p != NULL);
-    }
-    return true;
-}
-
 static bool invoke_get_f32(const MethodInfo *mi, Il2CppObject *obj, float *out) {
     if (!mi || !obj || !out || !g_il2cpp.object_unbox || !s2cp_is_readable_ptr(obj, 16u)) {
         return false;
@@ -3336,11 +3505,39 @@ static bool read_safe_depot_subid_00(Il2CppObject *res_id_obj, int32_t *out_subi
 }
 
 static bool get_entity_depot_subid_00(Il2CppObject *entity, int32_t *out_subid) {
-    if (!entity || !out_subid || g_off_ent_depot_resid < 0 || !s2cp_is_readable_ptr(entity, 64u)) {
+    if (!entity || !out_subid || !s2cp_is_readable_ptr(entity, 64u)) {
         return false;
     }
-    Il2CppObject *res_id_obj = read_ptr_at(entity, g_off_ent_depot_resid);
+    Il2CppObject *res_id_obj = (g_off_ent_depot_resid >= 0) ? read_ptr_at(entity, g_off_ent_depot_resid) : NULL;
+    if (!res_id_obj && g_mi_ent_get_depot_resid) {
+        bool ok = false;
+        res_id_obj = s2cp_il2cpp_invoke_safe(g_mi_ent_get_depot_resid, entity, NULL, &ok);
+        if (!ok) res_id_obj = NULL;
+    }
     return read_safe_depot_subid_00(res_id_obj, out_subid);
+}
+
+static Il2CppObject *get_entity_class_obj(Il2CppObject *entity) {
+    if (!entity || !s2cp_is_readable_ptr(entity, 64u)) {
+        return NULL;
+    }
+    Il2CppObject *ec = (g_off_ent_class >= 0) ? read_ptr_at(entity, g_off_ent_class) : NULL;
+    if ((!ec || !s2cp_is_readable_ptr(ec, 32u)) && g_mi_ent_get_class) {
+        bool ok = false;
+        ec = s2cp_il2cpp_invoke_safe(g_mi_ent_get_class, entity, NULL, &ok);
+        if (!ok) ec = NULL;
+    }
+    return (ec && s2cp_is_readable_ptr(ec, 32u)) ? ec : NULL;
+}
+
+static bool invoke_set_i32(const MethodInfo *mi, Il2CppObject *obj, int32_t v) {
+    if (!mi || !obj || !s2cp_is_readable_ptr(obj, 16u)) {
+        return false;
+    }
+    void *args[1] = { &v };
+    bool ok = false;
+    (void)s2cp_il2cpp_invoke_safe(mi, obj, args, &ok);
+    return ok;
 }
 
 static Il2CppObject *get_stats_owner_entity(Il2CppObject *stats) {
@@ -3382,21 +3579,21 @@ static bool is_hostile_nonboss_entity(Il2CppObject *ent) {
     return true;
 }
 
-static bool tracked_id_contains(const uint32_t *arr, size_t count, uint32_t id) {
+static bool tracked_key_contains(const uint64_t *arr, size_t count, uint64_t key) {
     for (size_t i = 0u; i < count; ++i) {
-        if (arr[i] == id) return true;
+        if (arr[i] == key) return true;
     }
     return false;
 }
 
-static bool tracked_id_try_insert(uint32_t *arr, size_t *count, size_t cap, uint32_t id) {
-    if (tracked_id_contains(arr, *count, id)) {
+static bool tracked_key_try_insert(uint64_t *arr, size_t *count, size_t cap, uint64_t key) {
+    if (tracked_key_contains(arr, *count, key)) {
         return false;
     }
     if (*count < cap) {
-        arr[(*count)++] = id;
+        arr[(*count)++] = key;
     } else if (cap > 0u) {
-        arr[id % cap] = id;
+        arr[(size_t)(key % (uint64_t)cap)] = key;
     }
     return true;
 }
@@ -3428,9 +3625,7 @@ static void maybe_apply_host_entity_balance(Il2CppObject *entity) {
     }
 
     uint32_t eid = (g_off_ent_id >= 0) ? (uint32_t)read_i32_at(entity, g_off_ent_id) : 0u;
-    if (eid == 0u) {
-        return;
-    }
+    uint64_t track_key = (eid != 0u) ? (uint64_t)eid : (0x8000000000000000ULL | (uint64_t)(uintptr_t)entity);
 
     Il2CppObject *stats = (g_off_ent_stats >= 0) ? read_ptr_at(entity, g_off_ent_stats) : NULL;
     if (!stats || !s2cp_is_readable_ptr(stats, 32u)) {
@@ -3439,7 +3634,10 @@ static void maybe_apply_host_entity_balance(Il2CppObject *entity) {
 
     /* Ensure stats are initialized before scaling. */
     s2cp_mod_value_pair_t max_hp_check;
-    if (!invoke_get_mvp(g_mi_stats_get_max_hp, stats, &max_hp_check) || max_hp_check.flat <= 1.0f) {
+    float cur_hp_check = 0.0f;
+    bool has_max_hp = invoke_get_mvp(g_mi_stats_get_max_hp, stats, &max_hp_check);
+    bool has_cur_hp_chk = invoke_get_f32(g_mi_stats_get_cur_hp, stats, &cur_hp_check);
+    if (!has_max_hp || (max_hp_check.flat <= 1.0f && (!has_cur_hp_chk || cur_hp_check <= 1.0f))) {
         return;
     }
 
@@ -3451,14 +3649,40 @@ static void maybe_apply_host_entity_balance(Il2CppObject *entity) {
         }
     }
 
-    /* Item 3: Reduce Ball Defender / Shield Link Drone MaxShield by -35%. */
+    int32_t sub_id = 0;
+    bool has_sub_id = get_entity_depot_subid_00(entity, &sub_id);
+    Il2CppObject *ec = get_entity_class_obj(entity);
+    int32_t rank = (ec && g_mi_ec_get_rank) ? invoke_i32_0(g_mi_ec_get_rank, ec, 0) : 0;
+
+    if (!g_balance_probe_logged) {
+        g_balance_probe_logged = true;
+        s2cp_log(1, "Balance probe (first hostile): eid=%u sub_id=%d rank=%d complex=%d maxHP=(flat=%.1f,mod=%.2f) curHP=%.1f",
+                 (unsigned)eid, has_sub_id ? (int)sub_id : -1, (int)rank, is_complex ? 1 : 0,
+                 max_hp_check.flat, max_hp_check.mod, cur_hp_check);
+    }
+
+    /* Item 3: Cap starting MaxPlating/CurrentPlating on non-boss hostiles & reduce Ball Defender MaxShield by -35%. */
     if (g_cfg.fix_shield_drone_plating && is_complex) {
-        int32_t sub_id = 0;
-        if (get_entity_depot_subid_00(entity, &sub_id) && is_shield_defender_drone_id(sub_id)) {
+        bool is_drone = has_sub_id && is_shield_defender_drone_id(sub_id);
+        int32_t pl_cap = is_drone ? 3 : 4;
+        if (g_mi_cstats_get_max_pl && g_mi_cstats_set_max_pl) {
+            int32_t max_pl = invoke_i32_0(g_mi_cstats_get_max_pl, stats, 0);
+            if (max_pl > pl_cap) {
+                (void)invoke_set_i32(g_mi_cstats_set_max_pl, stats, pl_cap);
+            }
+        }
+        if (g_mi_cstats_get_cur_pl && g_mi_cstats_set_cur_pl) {
+            int32_t cur_pl = invoke_i32_0(g_mi_cstats_get_cur_pl, stats, 0);
+            if (cur_pl > pl_cap) {
+                (void)invoke_set_i32(g_mi_cstats_set_cur_pl, stats, pl_cap);
+            }
+        }
+
+        if (is_drone) {
             bool should_nerf = false;
             size_t nerf_idx = 0u;
             EnterCriticalSection(&g_gp_cs);
-            if (!tracked_id_contains(g_drone_nerfed_ids, g_drone_nerfed_count, eid)) {
+            if (!tracked_key_contains(g_drone_nerfed_keys, g_drone_nerfed_count, track_key)) {
                 should_nerf = true;
             }
             LeaveCriticalSection(&g_gp_cs);
@@ -3473,7 +3697,7 @@ static void maybe_apply_host_entity_balance(Il2CppObject *entity) {
                             (void)invoke_set_f32(g_mi_cstats_set_cur_sh, stats, old_cur_sh * 0.65f);
                         }
                         EnterCriticalSection(&g_gp_cs);
-                        (void)tracked_id_try_insert(g_drone_nerfed_ids, &g_drone_nerfed_count, S2CP_DRONE_TRACK_CAP, eid);
+                        (void)tracked_key_try_insert(g_drone_nerfed_keys, &g_drone_nerfed_count, S2CP_DRONE_TRACK_CAP, track_key);
                         nerf_idx = g_drone_nerfed_count;
                         LeaveCriticalSection(&g_gp_cs);
                         s2cp_log((nerf_idx <= 6u) ? 1 : 2,
@@ -3486,62 +3710,56 @@ static void maybe_apply_host_entity_balance(Il2CppObject *entity) {
     }
 
     /* Item 2: Strengthen Elite enemies (Rank >= 1) scaled by ElitePowerScale and player count. */
-    if (g_cfg.elite_power_scale > 0.001f && g_off_ent_class >= 0 && g_mi_ec_get_rank) {
+    if (g_cfg.elite_power_scale > 0.001f && rank >= 1) {
         bool already_buffed = false;
         EnterCriticalSection(&g_gp_cs);
-        already_buffed = tracked_id_contains(g_elite_buffed_ids, g_elite_buffed_count, eid);
+        already_buffed = tracked_key_contains(g_elite_buffed_keys, g_elite_buffed_count, track_key);
         LeaveCriticalSection(&g_gp_cs);
 
         if (!already_buffed) {
-            Il2CppObject *ec = read_ptr_at(entity, g_off_ent_class);
-            int32_t rank = (ec && s2cp_is_readable_ptr(ec, 32u))
-                               ? invoke_i32_0(g_mi_ec_get_rank, ec, 0)
-                               : 0;
-            if (rank >= 1) {
-                uint32_t pcount = (g_last_player_count >= 1u) ? (uint32_t)g_last_player_count : 1u;
-                float extra_p   = (pcount > 1u) ? (float)(pcount - 1u) : 0.0f;
-                float sc        = g_cfg.elite_power_scale;
-                float hp_mult   = 1.0f + (0.60f + 0.25f * extra_p) * sc;
-                float sh_mult   = 1.0f + (0.40f + 0.15f * extra_p) * sc;
-                float dmg_mult  = 1.0f + 0.20f * sc;
-                float fr_mult   = 1.0f + 0.15f * sc;
-                float spd_mult  = 1.0f + 0.10f * sc;
-                float armor_add = 15.0f * sc;
+            uint32_t pcount = (g_last_player_count >= 1u) ? (uint32_t)g_last_player_count : 1u;
+            float extra_p   = (pcount > 1u) ? (float)(pcount - 1u) : 0.0f;
+            float sc        = g_cfg.elite_power_scale;
+            float hp_mult   = 1.0f + (0.60f + 0.25f * extra_p) * sc;
+            float sh_mult   = 1.0f + (0.40f + 0.15f * extra_p) * sc;
+            float dmg_mult  = 1.0f + 0.20f * sc;
+            float fr_mult   = 1.0f + 0.15f * sc;
+            float spd_mult  = 1.0f + 0.10f * sc;
+            float armor_add = 15.0f * sc;
 
-                float old_cur_hp = 0.0f;
-                bool has_cur_hp = invoke_get_f32(g_mi_stats_get_cur_hp, stats, &old_cur_hp);
-                bool hp_ok = scale_mvp_stat(stats, g_mi_stats_get_max_hp, g_mi_stats_set_max_hp, hp_mult, 0.0f);
-                if (hp_ok && has_cur_hp && old_cur_hp > 0.0f) {
-                    (void)invoke_set_f32(g_mi_stats_set_cur_hp, stats, old_cur_hp * hp_mult);
-                }
-
-                if (is_complex) {
-                    float old_cur_sh = 0.0f;
-                    bool has_cur_sh = invoke_get_f32(g_mi_cstats_get_cur_sh, stats, &old_cur_sh);
-                    s2cp_mod_value_pair_t sh_cur_mvp;
-                    if (invoke_get_mvp(g_mi_cstats_get_max_sh, stats, &sh_cur_mvp) && sh_cur_mvp.flat > 0.5f) {
-                        if (scale_mvp_stat(stats, g_mi_cstats_get_max_sh, g_mi_cstats_set_max_sh, sh_mult, 0.0f) &&
-                            has_cur_sh && old_cur_sh > 0.0f) {
-                            (void)invoke_set_f32(g_mi_cstats_set_cur_sh, stats, old_cur_sh * sh_mult);
-                        }
-                    }
-                    (void)scale_mvp_stat(stats, g_mi_cstats_get_dmg, g_mi_cstats_set_dmg, dmg_mult, 0.0f);
-                    (void)scale_mvp_stat(stats, g_mi_cstats_get_fr, g_mi_cstats_set_fr, fr_mult, 0.0f);
-                    (void)scale_mvp_stat(stats, g_mi_cstats_get_spd, g_mi_cstats_set_spd, spd_mult, 0.0f);
-                    (void)scale_mvp_stat(stats, g_mi_cstats_get_armor, g_mi_cstats_set_armor, 1.0f, armor_add);
-                }
-
-                size_t elite_idx = 0u;
-                EnterCriticalSection(&g_gp_cs);
-                (void)tracked_id_try_insert(g_elite_buffed_ids, &g_elite_buffed_count, S2CP_ELITE_TRACK_CAP, eid);
-                elite_idx = g_elite_buffed_count;
-                LeaveCriticalSection(&g_gp_cs);
-
-                s2cp_log((elite_idx <= 8u) ? 1 : 2,
-                         "Balance Item2: Elite buffed (eid=%u rank=%d players=%u scale=%.2f hp=%.2fx sh=%.2fx dmg=%.2fx fr=%.2fx spd=%.2fx armor=+%.1f)",
-                         (unsigned)eid, (int)rank, (unsigned)pcount, sc,
-                         hp_mult, sh_mult, dmg_mult, fr_mult, spd_mult, armor_add);
+            float old_cur_hp = 0.0f;
+            bool has_cur_hp = invoke_get_f32(g_mi_stats_get_cur_hp, stats, &old_cur_hp);
+            bool hp_ok = scale_mvp_stat(stats, g_mi_stats_get_max_hp, g_mi_stats_set_max_hp, hp_mult, 0.0f);
+            if (hp_ok && has_cur_hp && old_cur_hp > 0.0f) {
+                (void)invoke_set_f32(g_mi_stats_set_cur_hp, stats, old_cur_hp * hp_mult);
             }
+
+            if (is_complex) {
+                float old_cur_sh = 0.0f;
+                bool has_cur_sh = invoke_get_f32(g_mi_cstats_get_cur_sh, stats, &old_cur_sh);
+                s2cp_mod_value_pair_t sh_cur_mvp;
+                if (invoke_get_mvp(g_mi_cstats_get_max_sh, stats, &sh_cur_mvp) && sh_cur_mvp.flat > 0.5f) {
+                    if (scale_mvp_stat(stats, g_mi_cstats_get_max_sh, g_mi_cstats_set_max_sh, sh_mult, 0.0f) &&
+                        has_cur_sh && old_cur_sh > 0.0f) {
+                        (void)invoke_set_f32(g_mi_cstats_set_cur_sh, stats, old_cur_sh * sh_mult);
+                    }
+                }
+                (void)scale_mvp_stat(stats, g_mi_cstats_get_dmg, g_mi_cstats_set_dmg, dmg_mult, 0.0f);
+                (void)scale_mvp_stat(stats, g_mi_cstats_get_fr, g_mi_cstats_set_fr, fr_mult, 0.0f);
+                (void)scale_mvp_stat(stats, g_mi_cstats_get_spd, g_mi_cstats_set_spd, spd_mult, 0.0f);
+                (void)scale_mvp_stat(stats, g_mi_cstats_get_armor, g_mi_cstats_set_armor, 1.0f, armor_add);
+            }
+
+            size_t elite_idx = 0u;
+            EnterCriticalSection(&g_gp_cs);
+            (void)tracked_key_try_insert(g_elite_buffed_keys, &g_elite_buffed_count, S2CP_ELITE_TRACK_CAP, track_key);
+            elite_idx = g_elite_buffed_count;
+            LeaveCriticalSection(&g_gp_cs);
+
+            s2cp_log((elite_idx <= 8u) ? 1 : 2,
+                     "Balance Item2: Elite buffed (eid=%u sub_id=%d rank=%d players=%u scale=%.2f hp=%.2fx sh=%.2fx dmg=%.2fx fr=%.2fx spd=%.2fx armor=+%.1f)",
+                     (unsigned)eid, has_sub_id ? (int)sub_id : -1, (int)rank, (unsigned)pcount, sc,
+                     hp_mult, sh_mult, dmg_mult, fr_mult, spd_mult, armor_add);
         }
     }
 }
@@ -3551,6 +3769,11 @@ static void hk_entity_activate(Il2CppObject *self, const MethodInfo *mi) {
     maybe_apply_host_entity_balance(self);
 }
 
+static void hk_entmgr_registered(Il2CppObject *self, Il2CppObject *entity, const MethodInfo *mi) {
+    if (orig_entmgr_registered) orig_entmgr_registered(self, entity, mi);
+    maybe_apply_host_entity_balance(entity);
+}
+
 static void hk_entity_class_set_rank(Il2CppObject *self,
                                      int32_t rank,
                                      int32_t exp_in_rank,
@@ -3558,6 +3781,19 @@ static void hk_entity_class_set_rank(Il2CppObject *self,
                                      const MethodInfo *mi) {
     if (orig_entity_class_set_rank) orig_entity_class_set_rank(self, rank, exp_in_rank, is_player, mi);
     if (!is_player && rank >= 1 && self && g_off_gec_entity >= 0 && s2cp_is_readable_ptr(self, 32u)) {
+        Il2CppObject *ent = read_ptr_at(self, g_off_gec_entity);
+        if (ent && s2cp_is_readable_ptr(ent, 64u)) {
+            maybe_apply_host_entity_balance(ent);
+        }
+    }
+}
+
+static void hk_entity_class_set_cur_rank(Il2CppObject *self,
+                                         int32_t new_rank,
+                                         uint8_t force_update_actions,
+                                         const MethodInfo *mi) {
+    if (orig_entity_class_set_cur_rank) orig_entity_class_set_cur_rank(self, new_rank, force_update_actions, mi);
+    if (new_rank >= 1 && self && g_off_gec_entity >= 0 && s2cp_is_readable_ptr(self, 32u)) {
         Il2CppObject *ent = read_ptr_at(self, g_off_gec_entity);
         if (ent && s2cp_is_readable_ptr(ent, 64u)) {
             maybe_apply_host_entity_balance(ent);
@@ -3731,110 +3967,136 @@ static void hk_abstract_spawn_apply(Il2CppObject *self, uint8_t is_network_trigg
     if (orig_abstract_spawn_apply) orig_abstract_spawn_apply(self, is_network_trigger, mi);
 }
 
-static Il2CppObject *resolve_rect_transform(Il2CppObject *obj) {
-    if (!obj || !unity_obj_alive(obj) || !g_cls_rect_transform || !g_il2cpp.object_get_class) {
-        return NULL;
-    }
-    Il2CppClass *cls = g_il2cpp.object_get_class(obj);
-    if (!cls) return NULL;
-    if (is_class_or_subclass(cls, g_cls_rect_transform)) {
-        return obj;
-    }
-    const MethodInfo *mi_gt = find_method_hierarchy(cls, "get_transform", 0);
-    if (!mi_gt) mi_gt = g_mi_comp_get_transform;
-    if (!mi_gt) return NULL;
-    bool ok = false;
-    Il2CppObject *tr = s2cp_il2cpp_invoke_safe(mi_gt, obj, NULL, &ok);
-    if (!ok || !tr || !unity_obj_alive(tr)) {
-        return NULL;
-    }
-    Il2CppClass *tcls = g_il2cpp.object_get_class(tr);
-    return (tcls && is_class_or_subclass(tcls, g_cls_rect_transform)) ? tr : NULL;
-}
-
-static void apply_sysmsg_banner_layout(Il2CppObject *sysmsg_mgr, bool place_right) {
-    if (!sysmsg_mgr || g_off_sysmsg_msg_parent < 0 ||
-        !g_mi_rt_get_amin || !g_mi_rt_set_amin ||
-        !g_mi_rt_get_amax || !g_mi_rt_set_amax ||
-        !g_mi_rt_get_pivot || !g_mi_rt_set_pivot ||
-        !g_mi_rt_get_apos || !g_mi_rt_set_apos) {
-        return;
-    }
-
-    Il2CppObject *mp = read_ptr_at(sysmsg_mgr, g_off_sysmsg_msg_parent);
-    Il2CppObject *rt = resolve_rect_transform(mp);
-    if (!rt) {
-        return;
-    }
-
-    if (rt != g_sysmsg_rt_cached || !g_sysmsg_rt_has_orig) {
-        s2cp_vec2_t amin, amax, piv, apos;
-        if (invoke_get_vec2(g_mi_rt_get_amin, rt, &amin) &&
-            invoke_get_vec2(g_mi_rt_get_amax, rt, &amax) &&
-            invoke_get_vec2(g_mi_rt_get_pivot, rt, &piv) &&
-            invoke_get_vec2(g_mi_rt_get_apos, rt, &apos)) {
-            g_sysmsg_rt_cached   = rt;
-            g_sysmsg_orig_amin   = amin;
-            g_sysmsg_orig_amax   = amax;
-            g_sysmsg_orig_pivot  = piv;
-            g_sysmsg_orig_apos   = apos;
-            g_sysmsg_rt_has_orig = true;
-            g_sysmsg_rt_is_right = false;
-        } else {
-            return;
-        }
-    }
-
-    if (place_right) {
-        s2cp_vec2_t right_anchor = { 1.0f, 0.72f };
-        s2cp_vec2_t right_pivot  = { 1.0f, 0.50f };
-        s2cp_vec2_t right_pos    = { -24.0f, 0.0f };
-        (void)invoke_set_vec2(g_mi_rt_set_amin, rt, right_anchor);
-        (void)invoke_set_vec2(g_mi_rt_set_amax, rt, right_anchor);
-        (void)invoke_set_vec2(g_mi_rt_set_pivot, rt, right_pivot);
-        (void)invoke_set_vec2(g_mi_rt_set_apos, rt, right_pos);
-        g_sysmsg_rt_is_right = true;
-    } else if (g_sysmsg_rt_is_right && g_sysmsg_rt_has_orig) {
-        (void)invoke_set_vec2(g_mi_rt_set_amin, rt, g_sysmsg_orig_amin);
-        (void)invoke_set_vec2(g_mi_rt_set_amax, rt, g_sysmsg_orig_amax);
-        (void)invoke_set_vec2(g_mi_rt_set_pivot, rt, g_sysmsg_orig_pivot);
-        (void)invoke_set_vec2(g_mi_rt_set_apos, rt, g_sysmsg_orig_apos);
-        g_sysmsg_rt_is_right = false;
-    }
-}
-
 static void hk_sysmsg_start(Il2CppObject *self, const MethodInfo *mi) {
-    g_sys_msg_mgr        = self;
-    g_sysmsg_rt_cached   = NULL;
-    g_sysmsg_rt_has_orig = false;
-    g_sysmsg_rt_is_right = false;
+    g_sys_msg_mgr = self;
     if (orig_sysmsg_start) orig_sysmsg_start(self, mi);
     (void)use_russian_ui();
+}
+
+static bool il2cpp_str_to_utf8_small(Il2CppString *s, char *out, size_t out_cap) {
+    if (!s || !out || out_cap < 2u || !g_il2cpp.string_chars || !g_il2cpp.string_length) {
+        return false;
+    }
+    int32_t len = g_il2cpp.string_length(s);
+    if (len <= 0 || len > 96) {
+        return false;
+    }
+    const uint16_t *ch = g_il2cpp.string_chars(s);
+    if (!ch || !s2cp_is_readable_ptr(ch, (size_t)len * sizeof(uint16_t))) {
+        return false;
+    }
+    int n = WideCharToMultiByte(CP_UTF8, 0, (LPCWCH)ch, len, out, (int)(out_cap - 1u), NULL, NULL);
+    if (n <= 0 || (size_t)n >= out_cap) {
+        return false;
+    }
+    out[n] = '\0';
+    return true;
 }
 
 static void hk_loca_update_str(Il2CppObject *self, Il2CppString *value, const MethodInfo *mi) {
     Il2CppString *out_val = value;
     if (self && g_il2cpp.string_new) {
-        bool override_hl = false;
-        bool override_ds = false;
+        bool override_text = false;
         char text_buf[256];
         text_buf[0] = '\0';
+        uint64_t now = s2cp_now_ms();
+        bool need_sentinel = false;
 
         EnterCriticalSection(&g_gp_cs);
         if (g_active_banner_active) {
-            if (s2cp_now_ms() > g_active_banner_until_ms) {
+            if (now > g_active_banner_until_ms) {
                 g_active_banner_active = false;
             } else if (self == g_active_banner_hl) {
                 snprintf(text_buf, sizeof(text_buf), "%s", g_active_banner.title);
-                override_hl = true;
+                override_text = true;
             } else if (self == g_active_banner_ds) {
                 snprintf(text_buf, sizeof(text_buf), "%s", g_active_banner.desc);
-                override_ds = true;
+                override_text = true;
+            }
+        }
+        if (!override_text) {
+            for (size_t i = 0u; i < S2CP_FB_ACTIVE_CAP; ++i) {
+                if (!g_fb_active[i].in_use) continue;
+                if (now > g_fb_active[i].until_ms) {
+                    g_fb_active[i].in_use = false;
+                    continue;
+                }
+                if (self == g_fb_active[i].hl_loca) {
+                    snprintf(text_buf, sizeof(text_buf), "%s", g_fb_active[i].title);
+                    override_text = true;
+                    break;
+                }
+                if (self == g_fb_active[i].ds_loca) {
+                    snprintf(text_buf, sizeof(text_buf), "%s", g_fb_active[i].desc);
+                    override_text = true;
+                    break;
+                }
+            }
+        }
+        if (!override_text) {
+            if (g_fb_queue_count > 0u) {
+                need_sentinel = true;
+            } else {
+                for (size_t i = 0u; i < S2CP_FB_ACTIVE_CAP; ++i) {
+                    if (g_fb_active[i].in_use && now <= g_fb_active[i].until_ms &&
+                        (!g_fb_active[i].hl_loca || !g_fb_active[i].ds_loca)) {
+                        need_sentinel = true;
+                        break;
+                    }
+                }
             }
         }
         LeaveCriticalSection(&g_gp_cs);
 
-        if (override_hl || override_ds) {
+        if (!override_text && need_sentinel && value) {
+            char val_utf8[160];
+            if (il2cpp_str_to_utf8_small(value, val_utf8, sizeof(val_utf8))) {
+                bool is_hl = (strcmp(val_utf8, "Sector Alert") == 0 ||
+                              strcmp(val_utf8, "\xD0\xA1\xD0\xB5\xD0\xBA\xD1\x82\xD0\xBE\xD1\x80\xD0\xBD\xD1\x8B\xD0\xB9 \xD1\x81\xD0\xB8\xD0\xB3\xD0\xBD\xD0\xB0\xD0\xBB") == 0);
+                bool is_ds = (!is_hl && (strcmp(val_utf8, "Sector condition active.") == 0 ||
+                              strcmp(val_utf8, "\xD0\xA3\xD1\x81\xD0\xBB\xD0\xBE\xD0\xB2\xD0\xB8\xD0\xB5 \xD1\x81\xD0\xB5\xD0\xBA\xD1\x82\xD0\xBE\xD1\x80\xD0\xB0 \xD0\xB0\xD0\xBA\xD1\x82\xD0\xB8\xD0\xB2\xD0\xBD\xD0\xBE.") == 0));
+                if (is_hl || is_ds) {
+                    EnterCriticalSection(&g_gp_cs);
+                    s2cp_fb_active_slot_t *slot = NULL;
+                    for (size_t i = 0u; i < S2CP_FB_ACTIVE_CAP; ++i) {
+                        if (!g_fb_active[i].in_use || now > g_fb_active[i].until_ms) continue;
+                        if (is_hl && g_fb_active[i].hl_loca == NULL && g_fb_active[i].ds_loca != NULL) {
+                            slot = &g_fb_active[i];
+                            break;
+                        }
+                        if (is_ds && g_fb_active[i].ds_loca == NULL && g_fb_active[i].hl_loca != NULL) {
+                            slot = &g_fb_active[i];
+                            break;
+                        }
+                    }
+                    if (!slot && g_fb_queue_count > 0u) {
+                        slot = &g_fb_active[g_fb_active_next % S2CP_FB_ACTIVE_CAP];
+                        g_fb_active_next = (g_fb_active_next + 1u) % S2CP_FB_ACTIVE_CAP;
+                        s2cp_hud_banner_t b = g_fb_queue[g_fb_queue_head];
+                        g_fb_queue_head = (g_fb_queue_head + 1u) % S2CP_FB_QUEUE_CAP;
+                        --g_fb_queue_count;
+                        memset(slot, 0, sizeof(*slot));
+                        slot->in_use   = true;
+                        slot->until_ms = now + 8000ULL;
+                        snprintf(slot->title, sizeof(slot->title), "%s", b.title);
+                        snprintf(slot->desc,  sizeof(slot->desc),  "%s", b.desc);
+                    }
+                    if (slot) {
+                        if (is_hl) {
+                            slot->hl_loca = self;
+                            snprintf(text_buf, sizeof(text_buf), "%s", slot->title);
+                        } else {
+                            slot->ds_loca = self;
+                            snprintf(text_buf, sizeof(text_buf), "%s", slot->desc);
+                        }
+                        override_text = true;
+                    }
+                    LeaveCriticalSection(&g_gp_cs);
+                }
+            }
+        }
+
+        if (override_text) {
             Il2CppString *custom = g_il2cpp.string_new(text_buf);
             if (custom) {
                 out_val = custom;
@@ -3912,13 +4174,8 @@ static uint8_t hk_sysmsg_next(Il2CppObject *self, const MethodInfo *mi) {
     }
 
     if (!had_queued) {
-        /* Genuine vanilla system message: restore original top-center RectTransform layout. */
-        apply_sysmsg_banner_layout(self, false);
         return ret;
     }
-
-    /* S2CoopPlus banner: place on right side when HudBannerPosition=right (else restore top). */
-    apply_sysmsg_banner_layout(self, g_cfg.hud_banner_right);
 
     Il2CppObject *hl = self ? read_ptr_at(self, g_off_sysmsg_headline) : hl_pre;
     Il2CppObject *ds = self ? read_ptr_at(self, g_off_sysmsg_desc)     : ds_pre;
@@ -4086,6 +4343,10 @@ bool s2cp_gameplay_hooks_install(void) {
     if (!g_cls_unity_object) {
         g_cls_unity_object = s2cp_il2cpp_find_class("UnityEngine.dll", "UnityEngine", "Object");
     }
+    g_cls_behaviour          = s2cp_il2cpp_find_class("UnityEngine.CoreModule.dll", "UnityEngine", "Behaviour");
+    if (!g_cls_behaviour) {
+        g_cls_behaviour = s2cp_il2cpp_find_class("UnityEngine.dll", "UnityEngine", "Behaviour");
+    }
     g_cls_entity_complex_stats = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Gameplay.Entities", "EntityComplexStats");
     g_cls_entity_class         = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Gameplay.Classes", "EntityClass");
     g_cls_game_entity_comp     = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Gameplay.Entities", "GameEntityComponent");
@@ -4140,7 +4401,14 @@ bool s2cp_gameplay_hooks_install(void) {
     g_mi_rt_set_amax          = find_method_hierarchy(g_cls_rect_transform, "set_anchorMax", 1);
     g_mi_rt_get_pivot         = find_method_hierarchy(g_cls_rect_transform, "get_pivot", 0);
     g_mi_rt_set_pivot         = find_method_hierarchy(g_cls_rect_transform, "set_pivot", 1);
+    g_mi_rt_get_rect          = find_method_hierarchy(g_cls_rect_transform, "get_rect", 0);
+    g_mi_tr_get_parent        = find_method_hierarchy(g_cls_transform, "get_parent", 0);
+    g_mi_tr_get_scale         = find_method_hierarchy(g_cls_transform, "get_localScale", 0);
+    g_mi_tr_set_scale         = find_method_hierarchy(g_cls_transform, "set_localScale", 1);
+    g_mi_beh_set_enabled      = find_method_hierarchy(g_cls_behaviour, "set_enabled", 1);
     g_mi_ec_get_rank          = find_method_hierarchy(g_cls_entity_class, "get_CurrentRank", 0);
+    g_mi_ent_get_class        = find_method_hierarchy(g_cls_game_entity, "get_EntityClass", 0);
+    g_mi_ent_get_depot_resid  = find_method_hierarchy(g_cls_game_entity, "get_DepotResID", 0);
     g_mi_stats_get_entity     = find_method_hierarchy(g_cls_entity_stats, "get_Entity", 0);
     g_mi_stats_get_max_hp     = find_method_hierarchy(g_cls_entity_stats, "get_MaxHealth", 0);
     g_mi_stats_set_max_hp     = find_method_hierarchy(g_cls_entity_stats, "set_MaxHealth", 1);
@@ -4158,6 +4426,10 @@ bool s2cp_gameplay_hooks_install(void) {
     g_mi_cstats_set_spd       = find_method_hierarchy(g_cls_entity_complex_stats, "set_MovementSpeed", 1);
     g_mi_cstats_get_armor     = find_method_hierarchy(g_cls_entity_complex_stats, "get_Armor", 0);
     g_mi_cstats_set_armor     = find_method_hierarchy(g_cls_entity_complex_stats, "set_Armor", 1);
+    g_mi_cstats_get_max_pl    = find_method_hierarchy(g_cls_entity_complex_stats, "get_MaxPlating", 0);
+    g_mi_cstats_set_max_pl    = find_method_hierarchy(g_cls_entity_complex_stats, "set_MaxPlating", 1);
+    g_mi_cstats_get_cur_pl    = find_method_hierarchy(g_cls_entity_complex_stats, "get_CurrentPlating", 0);
+    g_mi_cstats_set_cur_pl    = find_method_hierarchy(g_cls_entity_complex_stats, "set_CurrentPlating", 1);
     g_mi_comp_get_transform   = find_method_hierarchy(g_cls_component, "get_transform", 0);
     g_mi_comp_get_component   = s2cp_il2cpp_find_method_by_param_type(g_cls_component, "GetComponent", 1, 0, "Type");
     g_mi_hlg_get_spacing      = find_method_hierarchy(g_cls_hlg, "get_spacing", 0);
@@ -4226,6 +4498,7 @@ bool s2cp_gameplay_hooks_install(void) {
     g_off_depotid_id       = s2cp_il2cpp_get_field_offset(g_cls_depot_id, "ID");
     g_off_sysmsg_headline     = s2cp_il2cpp_get_field_offset(g_cls_sys_msg_mgr, "HeadlineLoca");
     g_off_sysmsg_desc         = s2cp_il2cpp_get_field_offset(g_cls_sys_msg_mgr, "DescriptionLoca");
+    g_off_sysmsg_icon         = s2cp_il2cpp_get_field_offset(g_cls_sys_msg_mgr, "Icon");
     g_off_sysmsg_msg_parent   = s2cp_il2cpp_get_field_offset(g_cls_sys_msg_mgr, "MessageParent");
     g_off_unity_cached_ptr    = s2cp_il2cpp_get_field_offset(g_cls_unity_object, "m_CachedPtr");
     g_off_ent_depot_resid     = s2cp_il2cpp_get_field_offset(g_cls_game_entity, "_depotResID");
@@ -4436,11 +4709,24 @@ bool s2cp_gameplay_hooks_install(void) {
         }
     }
 
+    if (g_cls_entity_mgr) {
+        const MethodInfo *mi_ent_reg = s2cp_il2cpp_find_method(g_cls_entity_mgr, "EntityRegisteredAndCreated", 1);
+        if (mi_ent_reg) {
+            installed += install_gp_hook(&g_hk_entmgr_registered, "GameEntityManager.EntityRegisteredAndCreated",
+                mi_ent_reg, hk_entmgr_registered, (void **)&orig_entmgr_registered) ? 1 : 0;
+        }
+    }
+
     if (g_cls_entity_class) {
         const MethodInfo *mi_ec_rank = s2cp_il2cpp_find_method(g_cls_entity_class, "SetStartingRankInfo", 3);
         if (mi_ec_rank) {
             installed += install_gp_hook(&g_hk_entity_class_set_rank, "EntityClass.SetStartingRankInfo",
                 mi_ec_rank, hk_entity_class_set_rank, (void **)&orig_entity_class_set_rank) ? 1 : 0;
+        }
+        const MethodInfo *mi_ec_crank = s2cp_il2cpp_find_method(g_cls_entity_class, "SetCurrentRank", 2);
+        if (mi_ec_crank) {
+            installed += install_gp_hook(&g_hk_entity_class_set_cur_rank, "EntityClass.SetCurrentRank",
+                mi_ec_crank, hk_entity_class_set_cur_rank, (void **)&orig_entity_class_set_cur_rank) ? 1 : 0;
         }
     }
 
