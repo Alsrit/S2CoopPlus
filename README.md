@@ -1,75 +1,79 @@
 # S2CoopPlus — Netcode Fixes, Crossplay Parity & Sector Events for Synthetik 2
 
-Модификация **S2CoopPlus v1.3** для **Synthetik 2** (Steam, кроссплей Linux Proton <-> Windows Steam), исправляющая сетевые вылеты и рассинхроны без модификации `Synthetik2.exe` / `GameAssembly.dll` на диске, добавляющая поддержку переподключения после дисконнекта, **25 модификаторов сложности** (до **6 слотов** в лобби вместо 3), **30 событий сектора** на data-driven локальной логике и интеграцию во внутриигровую энциклопедию (Compendium).
+**English** | [Русский](README.ru.md)
 
-## Возможности
-- **Чистый рантайм-загрузчик (`version.dll` -> `S2CoopPlus.dll`)**:
-  - Все 16 экспортов `version.dll` (`*A` и `*W`) проксируются в системную библиотеку; не затрагивает `Synthetik2.exe`, `GameAssembly.dll` и существующие файлы `NetFix*`.
-  - x64 near-trampoline движок (`hook_x64`) + `VEH`-защита совместимы с Proton Experimental и Windows 10/11.
-- **Усиленный Netcode (`N1–N6`) и переподключение после дисконнекта**:
-  - `N1`: Увеличение эффективных таймаутов (`NoMessageTimeoutSeconds=15.0`, `ConnectAttemptTimeoutSeconds=15.0`, `RelayReadyTimeoutSeconds=12.0`) через контроль временных меток в `SteamP2PConnector` / `SteamP2PServerConnector` / `DirectP2PConnector` и адаптивный интервал повторной отправки надёжных сообщений (`ReliableResendMinMs=600`, `ReliableFailureTimeoutSeconds=45.0`).
-  - `N2`: Раздельные политики клиента и хоста, подавление единичных транзиентных ошибок `NetworkError` в `LobbyServiceBase.RunKeepaliveLoopAsync` / `ForceDisconnect` (окно 30 с, порог 3), измерение RTT и джиттера через `PING`/`PONG` в heartbeat-кадрах `S2CP`.
-  - `N3`: Увеличение попыток P2P-подключения (`4 -> 10` с джиттер-бэкоффом), 20-секундный грейс верификации, защита от преждевременного `CannotVerifyGameServer` и ротация `session_nonce` на каждую сессию.
-  - `N4`: Увеличенная очередь отложенного воспроизведения (**Deferred Replay Queue**, 512 слотов, таймер `DeferTimeoutMs=10000` мс против долгих загрузок и компиляции шейдеров), перехват управляемых `Il2CppException*` (`0xE06D7363`) вне блокировок, предпроверка `ShopsSerializationManagerClient._receivedShopCreationIDs.ContainsKey` и защита `Pickup`, `Actions`, `Shops`, `S2NetworkManager.OnGameManagerCampaignEnd`.
-  - `N5`: Стабилизация миникарты (`LockMinimapNorth=1`) в мультиплеере.
-  - `N6`: Кроссплейный протокол `S2CP` поверх кадров `0xF9` на `NetworkingPipeline.Reliable (0)` (`SteamP2P` / `DirectP2P` / `NetFix`), скользящее окно защиты от повторов (`anti-replay`), активная сверка и ресинк состояния при рассинхроне, динамический `g_depot_hash` (`FNV-1a` по всему дереву `Depots/777001_1001/` с нормализацией `CRLF->LF`) и обход ложного несовпадения депо в `S2LobbyManager.SetPendingModMismatch` для `Depot 777001_1001`.
-  - **Reconnect / Rejoin после дисконнекта**: резервирование слота и очистка устаревшего состояния сессии на хосте (`ReconnectGraceSeconds=90.0`), повторное рукопожатие и снимок синхронизации (`level_seed`, активные модификаторы, таймеры и история событий), автоматический перезапуск при транзиентных обрывах (`AutoReconnectAttempts=3`, `AutoReconnectDelaySeconds=2.5`) и страховка от зависания экрана загрузки (`LoadingScreenSafetyTimeoutSeconds=25.0`), а также повторный вход при статусе `AlreadyInLobby`.
-- **Контент v1.3 (`Depot 777001_1001` + Энциклопедия + `EventDirector`)**:
-  - **25 модификаторов сложности** с EN/RU локализацией (`201..206`, `251..269`, единая спецификация `modifiers_spec.json` + генератор `scripts/gen_modifiers.py`), включая новый модификатор `+0%` **Quiet Sector / Спокойный сектор** (`269`), отключающий события сектора на весь забег.
-  - **До 6 модификаторов сложности в лобби (вместо 3)**: лимит одновременно выбираемых модификаторов (`DifficultyModifiersSwitchableSlots`) увеличен с 3 до 6 в одиночной игре и кооперативе (Linux Proton <-> Windows Steam) с автоматическим обновлением существующих профилей.
-  - **Интеграция в энциклопедию (Compendium)**: две новые вкладки **Sector Events / События сектора** (`777001_1001_861`) и **Sector Modifiers / Модификаторы сектора** (`777001_1001_862`), где все 30 событий и 25 модификаторов открыты и доступны для чтения сразу на RU/EN.
-  - **Гибкое отключение событий сектора**: через внутриигровой модификатор лобби `+0%` **Quiet Sector / Спокойный сектор** (`269`) либо глобально через параметр `EnableEventDirector=0` в `S2CoopPlus.ini`.
-  - **30 событий сектора** в data-driven реестре `Depots/777001_1001/S2CoopPlus_events.json` (встроенный JSON-парсер `s2cp_json`, до 63 событий без перекомпиляции DLL, безопасный fallback на 12 базовых событий, протокол `S2CP 0xF9`, `events=30` в `S2CoopPlus.log`).
-  - **Автоматическая приостановка событий после зачистки этажа**: как только все враги и боссы сектора уничтожены (или активирован телепорт выхода), `EventDirector` приостанавливает запуск новых событий (`floor_cleared`) до перехода на следующий уровень (`SetSeedForLevel`), чтобы не мешать сбору добычи, покупкам и выходу.
-  - Кооп-безопасное разделение `exec_scope` (`HOST_ONLY_WORLD_SPAWN` + `client_local_action_subid` против двойных спавнов в мультиплеере vs `LOCAL_ALL_PEERS`) и хост-авторитетный выбор случайной цели `HOST_RANDOM_LIVING` через `SplitMix64` -> `wire_evt.target_entity_id`.
-  - Строгая анти-спам ротация (глобальный интервал по умолчанию `120.0 с` в обычном режиме и `60.0 с` при Протоколе хаоса `203`, настраивается через `EventIntervalSeconds` и `ChaosEventIntervalSeconds` в `S2CoopPlus.ini` с поддержкой `ChaosScale`, запрет повторов подряд и `A->B->A->B`, ограничение доли `<= 30%`).
-  - Нативный спавн волн врагов через `HeadhuntWaveEvent` (`401..405`, `421..430`, `461..464`) с телепорт-превью (`0_0_2111434976`), валидацией NavMesh и штатными дропами кредитов, а также локализованные EN/RU баннеры в HUD через `LocalizeStringEvent`.
-  - Полный кроссплейный паритет **Linux (Proton) <-> Windows (Steam)** по формату кадров `S2CP (0xF9)` и проверке целостности `g_depot_hash` по дереву `Depots/777001_1001/`.
+**S2CoopPlus v1.3.1** is a runtime and Depot mod for **Synthetik 2** (Steam, Linux Proton <-> Windows Steam crossplay) that fixes co-op disconnects and desyncs without modifying `Synthetik2.exe` or `GameAssembly.dll` on disk, adds post-disconnect rejoin support, **25 difficulty modifiers** (with up to **6 active lobby slots** instead of 3), **30 data-driven local sector events**, and full integration into the in-game **Compendium**.
 
-Подробный технический разбор: [`docs/NETCODE_FIX_EXPLANATION.md`](docs/NETCODE_FIX_EXPLANATION.md).
+## Features
+- **Clean runtime loader (`version.dll` -> `S2CoopPlus.dll`)**:
+  - Proxies all 16 `version.dll` exports (`*A` and `*W`) to the system library without modifying `Synthetik2.exe`, `GameAssembly.dll`, or existing `NetFix*` files.
+  - x64 near-trampoline engine (`hook_x64`) + `VEH` protection compatible with Proton Experimental and Windows 10/11.
+- **Hardened Netcode (`N1–N6`) & Reconnect / Rejoin**:
+  - `N1`: Extended effective timeouts (`NoMessageTimeoutSeconds=15.0`, `ConnectAttemptTimeoutSeconds=15.0`, `RelayReadyTimeoutSeconds=12.0`) via timestamp control in `SteamP2PConnector` / `SteamP2PServerConnector` / `DirectP2PConnector`, plus adaptive reliable message resend cadence (`ReliableResendMinMs=600`, `ReliableFailureTimeoutSeconds=45.0`).
+  - `N2`: Separate client and host policies, transient `NetworkError` suppression in `LobbyServiceBase.RunKeepaliveLoopAsync` / `ForceDisconnect` (30s window, threshold 3), and RTT/jitter tracking via `PING`/`PONG` in `S2CP` heartbeat frames.
+  - `N3`: Expanded P2P connection attempts (`4 -> 10` with jittered backoff), 20-second verification grace period, protection against premature `CannotVerifyGameServer`, and per-session `session_nonce` rotation.
+  - `N4`: Expanded **Deferred Replay Queue** (512 slots, `DeferTimeoutMs=10000` ms to survive long loads and shader compilation), managed `Il2CppException*` (`0xE06D7363`) guards outside locks, `ShopsSerializationManagerClient._receivedShopCreationIDs.ContainsKey` pre-checks, and guards for `Pickup`, `Actions`, `Shops`, and `S2NetworkManager.OnGameManagerCampaignEnd`.
+  - `N5`: Minimap north-lock stabilization (`LockMinimapNorth=1`) in multiplayer.
+  - `N6`: Crossplay `S2CP` protocol over `0xF9` frames on `NetworkingPipeline.Reliable (0)` (`SteamP2P` / `DirectP2P` / `NetFix`), sliding-window anti-replay protection, active state reconciliation and resync on desync, dynamic `g_depot_hash` (`FNV-1a` across `Depots/777001_1001/` with `CRLF->LF` normalization), and bypass of false mod mismatch warnings in `S2LobbyManager.SetPendingModMismatch` for `Depot 777001_1001`.
+  - **Reconnect / Rejoin after disconnect**: host slot reservation and stale session cleanup (`ReconnectGraceSeconds=90.0`), rejoin handshake and state snapshot (`level_seed`, active modifiers, timers, and event history), automatic retry on transient drops (`AutoReconnectAttempts=3`, `AutoReconnectDelaySeconds=2.5`), loading-screen safety fallback (`LoadingScreenSafetyTimeoutSeconds=25.0`), and rejoin recovery on `AlreadyInLobby`.
+- **Content (`Depot 777001_1001` + Compendium + `EventDirector`)**:
+  - **25 difficulty modifiers** with EN/RU localization (`201..206`, `251..269`, unified spec `modifiers_spec.json` + generator `scripts/gen_modifiers.py`) and **25 unique thematic icons** from Depot `0_0`, including the `+0%` **Quiet Sector** (`269`) modifier that disables sector events for the run.
+  - **Up to 6 difficulty modifiers in lobby (up from 3)**: raises `DifficultyModifiersSwitchableSlots` from 3 to 6 in solo and co-op (Linux Proton <-> Windows Steam) with automatic profile migration.
+  - **In-game Compendium integration**: two dedicated tabs — **Sector Events** (`777001_1001_861`) and **Sector Modifiers** (`777001_1001_862`) — with `TabContainer` layout adjustment so all 8 tabs fit cleanly inside `TopBar`, unlocked immediately with full EN/RU descriptions, unique icons, and working hover tooltips.
+  - **Flexible event toggle**: disable sector events per run via the `+0%` **Quiet Sector** (`269`) lobby modifier, or globally via `EnableEventDirector=0` in `S2CoopPlus.ini`.
+  - **30 sector events** in the data-driven registry `Depots/777001_1001/S2CoopPlus_events.json` (built-in `s2cp_json` parser, up to 63 events without recompiling DLLs, safe 12-event fallback, `S2CP 0xF9` sync, **30 unique thematic icons** from Depot `0_0`).
+  - **Automatic pause after floor clear**: once all enemies and bosses on the floor are eliminated (or the exit teleporter is activated), `EventDirector` pauses new events (`floor_cleared`) until the next level loads (`SetSeedForLevel`), leaving loot, shops, and extraction uninterrupted.
+  - Co-op-safe `exec_scope` split (`HOST_ONLY_WORLD_SPAWN` + `client_local_action_subid` preventing duplicate spawns in multiplayer vs `LOCAL_ALL_PEERS`) and host-authoritative random target selection (`HOST_RANDOM_LIVING` via `SplitMix64` -> `wire_evt.target_entity_id`).
+  - Anti-spam rotation: default global pacing is **120 seconds (2 minutes)** in normal runs and **60 seconds (1 minute)** under **Chaos Protocol** (`203`), configurable via `EventIntervalSeconds` and `ChaosEventIntervalSeconds` in `S2CoopPlus.ini` with `ChaosScale` support, no back-to-back repeats, no `A->B->A->B` ping-pong, and `<= 30%` share cap.
+  - Native enemy wave spawning via `HeadhuntWaveEvent` (`401..405`, `421..430`, `461..464`) with teleport preview (`0_0_2111434976`), NavMesh validation, standard Credit drops, and localized EN/RU HUD banners via `LocalizeStringEvent`.
+  - Full **Linux (Proton) <-> Windows (Steam)** crossplay parity for `S2CP (0xF9)` framing and `g_depot_hash` integrity verification across `Depots/777001_1001/`.
+
+Technical deep dive (Russian): [`docs/NETCODE_FIX_EXPLANATION.md`](docs/NETCODE_FIX_EXPLANATION.md).
 
 ---
 
-## Быстрая сборка, тесты и установка (Linux)
-
-```bash
-# 1. Сборка host-тестов, Win64 DLL (через ziglang cc) и архивов dist/
-bash scripts/build.sh
-
-# 2. Установка в Steam (Linux / Proton) с резервным копированием DepotSelection.json и user.reg
-bash scripts/install_linux.sh        # или --dry-run для предпросмотра
-
-# 3. Прогон всех наборов автотестов (C17 симуляция, события, схемы Depot, аудит, Wine x64, SHA-256 паритет)
-bash scripts/run_tests.sh
-
-# 4. Headless-проверка запуска под Proton Experimental (Xvfb)
-bash scripts/verify_steam_headless.sh
-```
-
-Откат на Linux:
-```bash
-bash scripts/uninstall_linux.sh
-```
-
-## Установка на Windows
-Скачайте архив `S2CoopPlus-Win64.zip` на странице [Releases](https://github.com/Alsrit/S2CoopPlus/releases) (или соберите его из исходников командой `bash scripts/build.sh`), распакуйте и запустите установщик (подробная инструкция — в `INSTALL_WINDOWS.txt`):
+## Installation on Windows (Steam)
+Download `S2CoopPlus-Win64.zip` from [Releases](https://github.com/Alsrit/S2CoopPlus/releases) (or build it from source with `bash scripts/build.sh`), extract the archive, and run the installer (full guide in `INSTALL_WINDOWS.txt`):
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install_windows.ps1
 ```
-Откат (удаление) на Windows:
+Uninstall on Windows:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\uninstall_windows.ps1
 ```
 
-## Структура проекта
-- `src/common/` — переносимый C17 код (`S2CP` протокол `0xF9`, политика netcode, INI-парсер, встроенный JSON-парсер `s2cp_json`, `SplitMix64` data-driven директор событий).
-- `src/native/` — `version.dll` прокси, `hook_x64` декодер/трамплин, IL2CPP-мост, сетевые и геймплейные хуки.
-- `depot/777001_1001/` — официальный формат Depot-мода (`S2CoopPlus_events.json`, `modifiers_spec.json`, `Configurations/` с модификаторами, действиями, волнами и EN/RU локализацией).
-- `tools/` и `scripts/` — генераторы контента (`tools/build_events.py`, `scripts/gen_modifiers.py`), сборка, тесты, установка/откат Linux и тихая headless-проверка через `Xvfb`.
-- `assets/S2CoopPlus.ini` — настройки таймаутов, миникарты, событий и уровня логирования.
-- `packaging/windows/` — скрипты установки/удаления и памятка для Windows Steam.
-- `tests/` — модульные, схемные, статический аудит, SHA-256 паритет и Wine x64 тесты.
+## Build, Test & Installation (Linux / Proton)
 
-## Разработчики
-- **Alsrit** ([@Alsrit](https://github.com/Alsrit)) — автор идеи, тестирование, постановка задач и координация.
-- **Antigravity** (Google DeepMind) — разработка архитектуры, анализ IL2CPP, исправления netcode, система событий, локализация, тесты и сборка.
+You can download the prebuilt `S2CoopPlus-Linux.tar.gz` from [Releases](https://github.com/Alsrit/S2CoopPlus/releases), extract it, and run `bash ./install_linux.sh`, or build from source:
+
+```bash
+# 1. Build host tests, Win64 DLLs (via ziglang cc), and dist/ archives
+bash scripts/build.sh
+
+# 2. Install to Steam (Linux / Proton) with automatic backups of DepotSelection.json and user.reg
+bash scripts/install_linux.sh        # or --dry-run to preview
+
+# 3. Run all test suites (C17 simulation, event director, Depot schema, audits, Wine x64, SHA-256 parity)
+bash scripts/run_tests.sh
+
+# 4. Headless verification under Proton Experimental (Xvfb)
+bash scripts/verify_steam_headless.sh
+```
+
+Uninstall on Linux:
+```bash
+bash scripts/uninstall_linux.sh
+```
+
+## Project Structure
+- `src/common/` — portable C17 code (`S2CP` `0xF9` protocol, netcode policies, INI parser, built-in `s2cp_json` parser, `SplitMix64` data-driven event director).
+- `src/native/` — `version.dll` proxy, `hook_x64` decoder/trampoline, IL2CPP bridge, netcode and gameplay hooks.
+- `depot/777001_1001/` — official Depot mod layout (`S2CoopPlus_events.json`, `modifiers_spec.json`, `Configurations/` with modifiers, actions, waves, Compendium tabs, and EN/RU localization).
+- `tools/` & `scripts/` — content generators (`tools/build_events.py`, `scripts/gen_modifiers.py`), build, test, Linux install/uninstall, and headless `Xvfb` verification scripts.
+- `assets/S2CoopPlus.ini` — configurable timeouts, minimap lock, event intervals/toggles, and log verbosity.
+- `packaging/windows/` — Windows Steam install/uninstall scripts and guide.
+- `tests/` — unit, schema, static audit, 4-way SHA-256 parity, and Wine x64 tests.
+
+## Developers
+- **Alsrit** ([@Alsrit](https://github.com/Alsrit)) — concept, testing, requirements, and project coordination.
+- **Antigravity** (Google DeepMind) — architecture, IL2CPP analysis, netcode fixes, event system, localization, testing, and packaging.
