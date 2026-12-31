@@ -185,6 +185,9 @@ static DWORD WINAPI s2cp_init_worker(LPVOID param) {
 
     s2cp_log_init(g_mod_dir);
     load_ini_config();
+    if (s2cp_log_rotated_previous()) {
+        s2cp_log(1, "Preserved previous session log as S2CoopPlus-prev.log");
+    }
     (void)s2cp_depot_load_runtime_assets(NULL);
 
     g_local_platform = s2cp_detect_local_platform();
@@ -278,6 +281,7 @@ BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID reserved) {
             g_init_thread = NULL;
         }
         if (reserved == NULL) {
+            s2cp_log(1, "S2CoopPlus shutting down");
             s2cp_il2cpp_remove_loader_hooks();
             s2cp_hook_remove_all();
             s2cp_gameplay_hooks_shutdown();
@@ -285,6 +289,8 @@ BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID reserved) {
             s2cp_veh_uninstall();
             s2cp_hooks_shutdown();
             s2cp_log_close();
+        } else {
+            s2cp_log_flush();
         }
     }
     return TRUE;

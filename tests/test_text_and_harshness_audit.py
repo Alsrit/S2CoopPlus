@@ -637,6 +637,8 @@ class TestTextAndHarshnessAudit(unittest.TestCase):
             "game/S2CoopPlus.ini": REPO_ROOT / "assets" / "S2CoopPlus.ini",
             "install_windows.ps1": REPO_ROOT / "packaging" / "windows" / "install_windows.ps1",
             "uninstall_windows.ps1": REPO_ROOT / "packaging" / "windows" / "uninstall_windows.ps1",
+            "collect_logs_windows.ps1": REPO_ROOT / "packaging" / "windows" / "collect_logs_windows.ps1",
+            "collect_logs_windows.bat": REPO_ROOT / "packaging" / "windows" / "collect_logs_windows.bat",
             "INSTALL_WINDOWS.txt": REPO_ROOT / "packaging" / "windows" / "INSTALL_WINDOWS.txt",
             "docs/NETCODE_FIX_EXPLANATION.md": REPO_ROOT / "docs" / "NETCODE_FIX_EXPLANATION.md",
             **repo_depot_files,
@@ -675,6 +677,7 @@ class TestTextAndHarshnessAudit(unittest.TestCase):
             "game/S2CoopPlus.ini": REPO_ROOT / "assets" / "S2CoopPlus.ini",
             "install_linux.sh": REPO_ROOT / "scripts" / "install_linux.sh",
             "uninstall_linux.sh": REPO_ROOT / "scripts" / "uninstall_linux.sh",
+            "collect_logs_linux.sh": REPO_ROOT / "scripts" / "collect_logs_linux.sh",
             "docs/NETCODE_FIX_EXPLANATION.md": REPO_ROOT / "docs" / "NETCODE_FIX_EXPLANATION.md",
             **repo_depot_files,
         }
@@ -697,7 +700,7 @@ class TestTextAndHarshnessAudit(unittest.TestCase):
                     sha256_bytes(disk_path.read_bytes()),
                     f"SHA-256 mismatch for {tar_rel} inside {LINUX_TAR.name}",
                 )
-                if tar_rel in ("install_linux.sh", "uninstall_linux.sh"):
+                if tar_rel in ("install_linux.sh", "uninstall_linux.sh", "collect_logs_linux.sh"):
                     self.assertTrue(
                         (members[tar_rel].mode & 0o111) != 0,
                         f"{tar_rel} must be executable inside {LINUX_TAR.name}",

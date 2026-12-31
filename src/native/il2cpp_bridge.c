@@ -14,8 +14,10 @@ uint32_t          g_game_build     = 23399302u;
 WCHAR             g_mod_dir[MAX_PATH * 2];
 
 static CRITICAL_SECTION g_log_cs;
-static bool             g_log_cs_init = false;
-static FILE            *g_log_file    = NULL;
+static bool             g_log_cs_init       = false;
+static FILE            *g_log_file          = NULL;
+static uint64_t         g_log_last_flush_ms = 0ULL;
+static bool             g_log_rotated_prev  = false;
 
 static PVOID            g_veh_handle  = NULL;
 static DWORD            g_veh_tls     = TLS_OUT_OF_INDEXES;
@@ -27,22 +29,63 @@ void s2cp_log_init(const WCHAR *dir_path) {
     }
     EnterCriticalSection(&g_log_cs);
     if (!g_log_file && dir_path) {
+        WCHAR base_dir[MAX_PATH * 2];
         WCHAR log_path[MAX_PATH * 2];
+        WCHAR prev_path[MAX_PATH * 2];
         size_t len = wcslen(dir_path);
-        if (len + 32u < sizeof(log_path) / sizeof(log_path[0])) {
-            wcscpy(log_path, dir_path);
-            if (len > 0u && log_path[len - 1u] != L'\\' && log_path[len - 1u] != L'/') {
-                log_path[len++] = L'\\';
-                log_path[len]   = L'\0';
+        const size_t cap = sizeof(log_path) / sizeof(log_path[0]);
+        /* Reserve room for optional separator + "S2CoopPlus-prev.log" (19 chars) + NUL */
+        if (len + 32u < cap) {
+            wcscpy(base_dir, dir_path);
+            if (len > 0u && base_dir[len - 1u] != L'\\' && base_dir[len - 1u] != L'/') {
+                base_dir[len++] = L'\\';
+                base_dir[len]   = L'\0';
             }
+            wcscpy(log_path, base_dir);
             wcscat(log_path, L"S2CoopPlus.log");
+            wcscpy(prev_path, base_dir);
+            wcscat(prev_path, L"S2CoopPlus-prev.log");
+
+            /* Preserve non-empty previous session log (matching Unity's Player.log -> Player-prev.log) */
+            g_log_rotated_prev = false;
+            WIN32_FILE_ATTRIBUTE_DATA fad;
+            if (GetFileAttributesExW(log_path, GetFileExInfoStandard, &fad) &&
+                (fad.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0u &&
+                (fad.nFileSizeHigh > 0u || fad.nFileSizeLow > 0u)) {
+                if (MoveFileExW(log_path, prev_path,
+                                MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED) ||
+                    CopyFileW(log_path, prev_path, FALSE)) {
+                    g_log_rotated_prev = true;
+                }
+            }
+
             g_log_file = _wfopen(log_path, L"w");
             if (g_log_file) {
-                setvbuf(g_log_file, NULL, _IONBF, 0);
+                setvbuf(g_log_file, NULL, _IOFBF, 4096u);
+                g_log_last_flush_ms = s2cp_now_ms();
             }
         }
     }
     LeaveCriticalSection(&g_log_cs);
+}
+
+void s2cp_log_flush(void) {
+    if (!g_log_cs_init) {
+        return;
+    }
+    /* TryEnterCriticalSection avoids loader-lock deadlock on DLL_PROCESS_DETACH */
+    if (!TryEnterCriticalSection(&g_log_cs)) {
+        return;
+    }
+    if (g_log_file) {
+        fflush(g_log_file);
+        g_log_last_flush_ms = s2cp_now_ms();
+    }
+    LeaveCriticalSection(&g_log_cs);
+}
+
+bool s2cp_log_rotated_previous(void) {
+    return g_log_rotated_prev;
 }
 
 void s2cp_log_close(void) {
@@ -87,7 +130,18 @@ void s2cp_log(int level, const char *fmt, ...) {
                 (unsigned)st.wHour, (unsigned)st.wMinute,
                 (unsigned)st.wSecond, (unsigned)st.wMilliseconds,
                 tag, (unsigned long)GetCurrentThreadId(), msg);
-        fflush(g_log_file);
+        /* Always flush ERR/INFO lines immediately (startup, disconnect/reconnect/resync,
+         * event triggers, VEH faults); throttle flushes for high-frequency VERB/DBG lines. */
+        if (level <= 1) {
+            fflush(g_log_file);
+            g_log_last_flush_ms = s2cp_now_ms();
+        } else {
+            uint64_t now_ms = s2cp_now_ms();
+            if (now_ms - g_log_last_flush_ms >= 1000ULL) {
+                fflush(g_log_file);
+                g_log_last_flush_ms = now_ms;
+            }
+        }
     }
     LeaveCriticalSection(&g_log_cs);
 }

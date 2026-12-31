@@ -109,7 +109,9 @@ extern WCHAR             g_mod_dir[MAX_PATH * 2];
 
 /* Logging levels match S2CoopPlus.ini LogLevel (0=Error, 1=Info, 2=Verbose, 3=Debug) */
 void s2cp_log_init(const WCHAR *dir_path);
+void s2cp_log_flush(void);
 void s2cp_log_close(void);
+bool s2cp_log_rotated_previous(void);
 void s2cp_log(int level, const char *fmt, ...);
 
 /* Monotonic ms clock + platform detection */

@@ -2,7 +2,7 @@
 
 [English](README.md) | **Русский**
 
-Модификация **S2CoopPlus v1.3.2** для **Synthetik 2** (Steam, кроссплей Linux Proton <-> Windows Steam), исправляющая сетевые вылеты и рассинхроны без модификации `Synthetik2.exe` / `GameAssembly.dll` на диске, добавляющая поддержку переподключения после дисконнекта, **25 модификаторов сложности** (до **6 слотов** в лобби вместо 3), **30 событий сектора** на data-driven локальной логике и интеграцию во внутриигровую энциклопедию «БАЗА ДАННЫХ» (Compendium).
+Модификация **S2CoopPlus v1.3.3** для **Synthetik 2** (Steam, кроссплей Linux Proton <-> Windows Steam), исправляющая сетевые вылеты и рассинхроны без модификации `Synthetik2.exe` / `GameAssembly.dll` на диске, добавляющая поддержку переподключения после дисконнекта, **25 модификаторов сложности** (до **6 слотов** в лобби вместо 3), **30 событий сектора** на data-driven локальной логике и интеграцию во внутриигровую энциклопедию «БАЗА ДАННЫХ» (Compendium).
 
 ## Возможности
 - **Чистый рантайм-загрузчик (`version.dll` -> `S2CoopPlus.dll`)**:
@@ -65,13 +65,28 @@ bash scripts/verify_steam_headless.sh
 bash scripts/uninstall_linux.sh
 ```
 
+## Сбор логов и отчёт об ошибках
+При каждом запуске S2CoopPlus сохраняет предыдущий непустой `S2CoopPlus.log` в `S2CoopPlus-prev.log` (аналогично `Player.log` и `Player-prev.log` в Unity), поэтому логи вылета или дисконнекта не теряются после перезапуска игры.
+
+Чтобы собрать готовый диагностический архив (`S2CoopPlus.log`, `S2CoopPlus-prev.log`, `S2CoopPlus.ini`, `Player.log`, `Player-prev.log`, `DepotSelection.json` и `diagnostics.txt` — учётные данные Steam и посторонние личные файлы не включаются):
+- **Windows:** Запустите двойным кликом `collect_logs_windows.bat` в папке из `S2CoopPlus-Win64.zip` либо выполните:
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\collect_logs_windows.ps1
+  ```
+- **Linux / Proton:** Выполните в папке из `S2CoopPlus-Linux.tar.gz` (либо `bash scripts/collect_logs_linux.sh` из репозитория):
+  ```bash
+  bash ./collect_logs_linux.sh
+  ```
+
+Приложите полученный архив при создании [GitHub Issue](https://github.com/Alsrit/S2CoopPlus/issues/new/choose) (при проблемах в кооперативе желательно прикрепить архивы и хоста, и клиента).
+
 ## Структура проекта
 - `src/common/` — переносимый C17 код (`S2CP` протокол `0xF9`, политика netcode, INI-парсер, встроенный JSON-парсер `s2cp_json`, `SplitMix64` data-driven директор событий).
 - `src/native/` — `version.dll` прокси, `hook_x64` декодер/трамплин, IL2CPP-мост, сетевые и геймплейные хуки.
 - `depot/777001_1001/` — официальный формат Depot-мода (`S2CoopPlus_events.json`, `modifiers_spec.json`, `Configurations/` с модификаторами, действиями, волнами, вкладками энциклопедии и EN/RU локализацией).
-- `tools/` и `scripts/` — генераторы контента (`tools/build_events.py`, `scripts/gen_modifiers.py`), сборка, тесты, установка/откат Linux и тихая headless-проверка через `Xvfb`.
+- `tools/` и `scripts/` — генераторы контента (`tools/build_events.py`, `scripts/gen_modifiers.py`), сборка, тесты, установка/откат Linux, сбор логов (`scripts/collect_logs_linux.sh`) и тихая headless-проверка через `Xvfb`.
 - `assets/S2CoopPlus.ini` — настройки таймаутов, миникарты, событий и уровня логирования.
-- `packaging/windows/` — скрипты установки/удаления и памятка для Windows Steam.
+- `packaging/windows/` — скрипты установки/удаления, сборщик логов (`collect_logs_windows.ps1` / `.bat`) и памятка для Windows Steam.
 - `tests/` — модульные, схемные, статический аудит, SHA-256 паритет и Wine x64 тесты.
 
 ## Разработчики

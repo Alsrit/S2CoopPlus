@@ -74,6 +74,8 @@ cp -f "${WIN64_OUT}/S2CoopPlus.ini" "${WIN_STAGE}/game/S2CoopPlus.ini"
 cp -a "${REPO_ROOT}/depot/777001_1001/." "${WIN_STAGE}/Depots/777001_1001/"
 cp -f "${REPO_ROOT}/packaging/windows/install_windows.ps1" "${WIN_STAGE}/install_windows.ps1"
 cp -f "${REPO_ROOT}/packaging/windows/uninstall_windows.ps1" "${WIN_STAGE}/uninstall_windows.ps1"
+cp -f "${REPO_ROOT}/packaging/windows/collect_logs_windows.ps1" "${WIN_STAGE}/collect_logs_windows.ps1"
+cp -f "${REPO_ROOT}/packaging/windows/collect_logs_windows.bat" "${WIN_STAGE}/collect_logs_windows.bat"
 cp -f "${REPO_ROOT}/packaging/windows/INSTALL_WINDOWS.txt" "${WIN_STAGE}/INSTALL_WINDOWS.txt"
 if [[ -f "${REPO_ROOT}/docs/NETCODE_FIX_EXPLANATION.md" ]]; then
     cp -f "${REPO_ROOT}/docs/NETCODE_FIX_EXPLANATION.md" "${WIN_STAGE}/docs/NETCODE_FIX_EXPLANATION.md"
@@ -94,7 +96,8 @@ cp -f "${WIN64_OUT}/S2CoopPlus.ini" "${LIN_STAGE}/game/S2CoopPlus.ini"
 cp -a "${REPO_ROOT}/depot/777001_1001/." "${LIN_STAGE}/Depots/777001_1001/"
 cp -f "${REPO_ROOT}/scripts/install_linux.sh" "${LIN_STAGE}/install_linux.sh"
 cp -f "${REPO_ROOT}/scripts/uninstall_linux.sh" "${LIN_STAGE}/uninstall_linux.sh"
-chmod +x "${LIN_STAGE}/install_linux.sh" "${LIN_STAGE}/uninstall_linux.sh"
+cp -f "${REPO_ROOT}/scripts/collect_logs_linux.sh" "${LIN_STAGE}/collect_logs_linux.sh"
+chmod +x "${LIN_STAGE}/install_linux.sh" "${LIN_STAGE}/uninstall_linux.sh" "${LIN_STAGE}/collect_logs_linux.sh"
 if [[ -f "${REPO_ROOT}/docs/NETCODE_FIX_EXPLANATION.md" ]]; then
     cp -f "${REPO_ROOT}/docs/NETCODE_FIX_EXPLANATION.md" "${LIN_STAGE}/docs/NETCODE_FIX_EXPLANATION.md"
 fi

@@ -62,6 +62,19 @@ S2CoopPlus v1.3 — Установка для Windows Steam (кроссплей 
   - Скрипт удалит version.dll, S2CoopPlus.dll, S2CoopPlus.ini,
     Depots\777001_1001 и восстановит исходный DepotSelection.json из бэкапа.
 
+Сбор логов и отчёт об ошибках:
+  - При каждом запуске предыдущий непустой S2CoopPlus.log автоматически
+    сохраняется в S2CoopPlus-prev.log (как Player.log и Player-prev.log),
+    поэтому логи вылета или разрыва соединения не теряются при перезапуске.
+  - Чтобы собрать диагностический архив S2CoopPlus-Logs-YYYYMMDD-HHMMSS.zip,
+    дважды нажмите на collect_logs_windows.bat или выполните в PowerShell:
+      powershell -ExecutionPolicy Bypass -File .\collect_logs_windows.ps1
+    (поддерживаются параметры -GameDir, -OutPath и -DryRun).
+  - В архив попадают S2CoopPlus.log, S2CoopPlus-prev.log, S2CoopPlus.ini,
+    Player.log, Player-prev.log, DepotSelection.json и diagnostics.txt
+    (учётные данные Steam и личные файлы не собираются). Приложите архив к
+    отчёту об ошибке (для кооператива — по возможности от хоста и клиента).
+
 
 ========================================================================
 S2CoopPlus v1.3 — Windows Steam Installation (Crossplay with Linux Proton)
@@ -87,5 +100,16 @@ S2CoopPlus v1.3 — Windows Steam Installation (Crossplay with Linux Proton)
    package installed so Depot 777001_1001 (including S2CoopPlus_events.json)
    and the S2CP (0xF9) protocol match seamlessly. Events automatically pause once
    a floor is cleared until the next level transition.
-7. To uninstall / roll back cleanly:
+7. Collecting logs & reporting bugs:
+   - Each launch rotates the previous non-empty S2CoopPlus.log to
+     S2CoopPlus-prev.log so crash and disconnect logs are preserved.
+   - Double-click collect_logs_windows.bat or run:
+       powershell -ExecutionPolicy Bypass -File .\collect_logs_windows.ps1
+     (optional: -GameDir, -OutPath, -DryRun) to create a
+     S2CoopPlus-Logs-YYYYMMDD-HHMMSS.zip archive containing S2CoopPlus.log,
+     S2CoopPlus-prev.log, S2CoopPlus.ini, Player.log, Player-prev.log,
+     DepotSelection.json, and diagnostics.txt (no Steam credentials or
+     unrelated personal files). Attach it to your bug report (both Host and
+     Client archives for co-op issues if available).
+8. To uninstall / roll back cleanly:
      powershell -ExecutionPolicy Bypass -File .\uninstall_windows.ps1

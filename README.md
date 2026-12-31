@@ -2,7 +2,7 @@
 
 **English** | [Русский](README.ru.md)
 
-**S2CoopPlus v1.3.2** is a runtime and Depot mod for **Synthetik 2** (Steam, Linux Proton <-> Windows Steam crossplay) that fixes co-op disconnects and desyncs without modifying `Synthetik2.exe` or `GameAssembly.dll` on disk, adds post-disconnect rejoin support, **25 difficulty modifiers** (with up to **6 active lobby slots** instead of 3), **30 data-driven local sector events**, and full integration into the in-game **Compendium**.
+**S2CoopPlus v1.3.3** is a runtime and Depot mod for **Synthetik 2** (Steam, Linux Proton <-> Windows Steam crossplay) that fixes co-op disconnects and desyncs without modifying `Synthetik2.exe` or `GameAssembly.dll` on disk, adds post-disconnect rejoin support, **25 difficulty modifiers** (with up to **6 active lobby slots** instead of 3), **30 data-driven local sector events**, and full integration into the in-game **Compendium**.
 
 ## Features
 - **Clean runtime loader (`version.dll` -> `S2CoopPlus.dll`)**:
@@ -65,13 +65,28 @@ Uninstall on Linux:
 bash scripts/uninstall_linux.sh
 ```
 
+## Collecting Logs & Reporting Bugs
+On every launch, S2CoopPlus rotates any previous non-empty `S2CoopPlus.log` to `S2CoopPlus-prev.log` (matching Unity's `Player.log` / `Player-prev.log`), so crash and disconnect logs survive relaunching the game.
+
+To pack a ready-to-share diagnostic archive (`S2CoopPlus.log`, `S2CoopPlus-prev.log`, `S2CoopPlus.ini`, `Player.log`, `Player-prev.log`, `DepotSelection.json`, and `diagnostics.txt` — no Steam credentials or unrelated personal files):
+- **Windows:** Double-click `collect_logs_windows.bat` in the extracted `S2CoopPlus-Win64.zip` folder, or run:
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\collect_logs_windows.ps1
+  ```
+- **Linux / Proton:** Run from the extracted `S2CoopPlus-Linux.tar.gz` folder (or `bash scripts/collect_logs_linux.sh` from source):
+  ```bash
+  bash ./collect_logs_linux.sh
+  ```
+
+Attach the generated archive when opening a [GitHub Issue](https://github.com/Alsrit/S2CoopPlus/issues/new/choose) (for co-op issues, include both Host and Client archives when possible).
+
 ## Project Structure
 - `src/common/` — portable C17 code (`S2CP` `0xF9` protocol, netcode policies, INI parser, built-in `s2cp_json` parser, `SplitMix64` data-driven event director).
 - `src/native/` — `version.dll` proxy, `hook_x64` decoder/trampoline, IL2CPP bridge, netcode and gameplay hooks.
 - `depot/777001_1001/` — official Depot mod layout (`S2CoopPlus_events.json`, `modifiers_spec.json`, `Configurations/` with modifiers, actions, waves, Compendium tabs, and EN/RU localization).
-- `tools/` & `scripts/` — content generators (`tools/build_events.py`, `scripts/gen_modifiers.py`), build, test, Linux install/uninstall, and headless `Xvfb` verification scripts.
+- `tools/` & `scripts/` — content generators (`tools/build_events.py`, `scripts/gen_modifiers.py`), build, test, Linux install/uninstall, log collection (`scripts/collect_logs_linux.sh`), and headless `Xvfb` verification scripts.
 - `assets/S2CoopPlus.ini` — configurable timeouts, minimap lock, event intervals/toggles, and log verbosity.
-- `packaging/windows/` — Windows Steam install/uninstall scripts and guide.
+- `packaging/windows/` — Windows Steam install/uninstall scripts, log collector (`collect_logs_windows.ps1` / `.bat`), and guide.
 - `tests/` — unit, schema, static audit, 4-way SHA-256 parity, and Wine x64 tests.
 
 ## Developers
