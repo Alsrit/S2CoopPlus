@@ -2838,8 +2838,33 @@ typedef void *(*fn_steam_net_utils_get_t)(void);
 typedef uint8_t (*fn_steam_set_global_i32_t)(void *self, int32_t e_val, int32_t val);
 typedef uint8_t (*fn_steam_set_cfg_val_t)(void *self, int32_t e_val, int32_t e_scope,
                                           intptr_t scope_obj, int32_t e_type, const void *p_arg);
+typedef const char *(*fn_steam_get_cfg_info_t)(void *self, int32_t e_val, int32_t *out_type, int32_t *out_scope);
 
 static volatile LONG g_steam_sendbuf_configured = 0;
+
+static uint8_t set_steam_net_i32(void *utils,
+                                 fn_steam_set_global_i32_t fn_set_global,
+                                 fn_steam_set_cfg_val_t fn_set_cfg,
+                                 fn_steam_get_cfg_info_t fn_get_info,
+                                 int32_t e_val,
+                                 const char *expected_name,
+                                 int32_t val) {
+    if (fn_get_info && expected_name) {
+        int32_t dtype = 0, scope = 0;
+        const char *actual = fn_get_info(utils, e_val, &dtype, &scope);
+        if (!actual || strcmp(actual, expected_name) != 0) {
+            return 0u;
+        }
+    }
+    if (fn_set_global) {
+        return fn_set_global(utils, e_val, val);
+    }
+    if (fn_set_cfg) {
+        /* k_ESteamNetworkingConfig_Global = 1, k_ESteamNetworkingConfig_Int32 = 1 */
+        return fn_set_cfg(utils, e_val, 1, 0, 1, &val);
+    }
+    return 0u;
+}
 
 static void apply_steam_send_buffer_size_4mb(void) {
     if (!g_cfg.enable_netcode_fixes) return;
@@ -2860,32 +2885,40 @@ static void apply_steam_send_buffer_size_4mb(void) {
         (fn_steam_set_global_i32_t)(void *)GetProcAddress(hsteam, "SteamAPI_ISteamNetworkingUtils_SetGlobalConfigValueInt32");
     fn_steam_set_cfg_val_t fn_set_cfg =
         (fn_steam_set_cfg_val_t)(void *)GetProcAddress(hsteam, "SteamAPI_ISteamNetworkingUtils_SetConfigValue");
+    fn_steam_get_cfg_info_t fn_get_info =
+        (fn_steam_get_cfg_info_t)(void *)GetProcAddress(hsteam, "SteamAPI_ISteamNetworkingUtils_GetConfigValueInfo");
     if (!fn_set_global && !fn_set_cfg) return;
 
-    const int32_t k_send_buf_enum = 9; /* k_ESteamNetworkingConfig_SendBufferSize */
-    const int32_t k_send_buf_bytes = 4 * 1024 * 1024;
-    volatile uint8_t ok = 0u;
+    const int32_t k_buf_bytes      = 4 * 1024 * 1024;
+    const int32_t k_rate_min_bps   = 512 * 1024;
+    const int32_t k_rate_max_bps   = 4 * 1024 * 1024;
+    int32_t timeout_conn_ms = (int32_t)(g_cfg.reliable_failure_timeout_sec * 1000.0f);
+    if (timeout_conn_ms < 45000) timeout_conn_ms = 45000;
+    int32_t timeout_init_ms = (int32_t)(g_cfg.connect_attempt_timeout_sec * 1000.0f);
+    if (timeout_init_ms < 20000) timeout_init_ms = 20000;
+
+    volatile uint8_t ok_sbuf = 0u, ok_rbuf = 0u, ok_rmin = 0u, ok_rmax = 0u, ok_tconn = 0u, ok_tinit = 0u;
 
     s2cp_veh_guard_t guard;
     if (S2CP_VEH_TRY(&guard)) {
         void *utils = fn_get();
         if (utils) {
-            if (fn_set_global) {
-                ok = fn_set_global(utils, k_send_buf_enum, k_send_buf_bytes);
-            } else if (fn_set_cfg) {
-                /* k_ESteamNetworkingConfig_Global = 1, k_ESteamNetworkingConfig_Int32 = 1 */
-                ok = fn_set_cfg(utils, k_send_buf_enum, 1, 0, 1, &k_send_buf_bytes);
-            }
+            ok_sbuf  = set_steam_net_i32(utils, fn_set_global, fn_set_cfg, fn_get_info, 9,  "SendBufferSize",   k_buf_bytes);
+            ok_rmin  = set_steam_net_i32(utils, fn_set_global, fn_set_cfg, fn_get_info, 10, "SendRateMin",      k_rate_min_bps);
+            ok_rmax  = set_steam_net_i32(utils, fn_set_global, fn_set_cfg, fn_get_info, 11, "SendRateMax",      k_rate_max_bps);
+            ok_tinit = set_steam_net_i32(utils, fn_set_global, fn_set_cfg, fn_get_info, 24, "TimeoutInitial",   timeout_init_ms);
+            ok_tconn = set_steam_net_i32(utils, fn_set_global, fn_set_cfg, fn_get_info, 25, "TimeoutConnected", timeout_conn_ms);
+            ok_rbuf  = set_steam_net_i32(utils, fn_set_global, fn_set_cfg, fn_get_info, 47, "RecvBufferSize",   k_buf_bytes);
         }
         S2CP_VEH_END(&guard);
     } else {
         S2CP_VEH_END(&guard);
-        ok = 0u;
     }
 
-    if (ok && InterlockedCompareExchange(&g_steam_sendbuf_configured, 1, 0) == 0) {
-        s2cp_log(1, "SteamNetworkingUtils: raised k_ESteamNetworkingConfig_SendBufferSize -> %d bytes (4 MB)",
-                 (int)k_send_buf_bytes);
+    if ((ok_sbuf || ok_rmax || ok_tconn) && InterlockedCompareExchange(&g_steam_sendbuf_configured, 1, 0) == 0) {
+        s2cp_log(1, "SteamNetworkingUtils tuned: SendBuf=4MB(%u) RecvBuf=4MB(%u) RateMin=512KB/s(%u) RateMax=4MB/s(%u) TimeoutInit=%dms(%u) TimeoutConn=%dms(%u)",
+                 (unsigned)ok_sbuf, (unsigned)ok_rbuf, (unsigned)ok_rmin, (unsigned)ok_rmax,
+                 (int)timeout_init_ms, (unsigned)ok_tinit, (int)timeout_conn_ms, (unsigned)ok_tconn);
     }
 }
 

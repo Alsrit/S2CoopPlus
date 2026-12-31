@@ -336,7 +336,64 @@ try {
     # Copy mod binaries and config (never modifying Synthetik2.exe, GameAssembly.dll, or NetFix*)
     Copy-Item -LiteralPath (Join-Path $binDir "version.dll") -Destination (Join-Path $GameDir "version.dll") -Force
     Copy-Item -LiteralPath (Join-Path $binDir "S2CoopPlus.dll") -Destination (Join-Path $GameDir "S2CoopPlus.dll") -Force
-    Copy-Item -LiteralPath (Join-Path $binDir "S2CoopPlus.ini") -Destination (Join-Path $GameDir "S2CoopPlus.ini") -Force
+
+    # Install S2CoopPlus.ini while preserving user-customized values (and adding any new keys)
+    $iniSrc = Join-Path $binDir "S2CoopPlus.ini"
+    $iniDst = Join-Path $GameDir "S2CoopPlus.ini"
+    if (Test-LiteralExists $iniDst "Leaf") {
+        Copy-Item -LiteralPath $iniDst -Destination (Join-Path $snapDir "S2CoopPlus.ini") -Force
+        try {
+            $oldMap = @{}
+            $sec = ""
+            foreach ($line in (Get-Content -LiteralPath $iniDst -Encoding UTF8)) {
+                $t = $line.Trim()
+                if ($t -match '^\[([^\]]+)\]$') {
+                    $sec = $Matches[1].Trim().ToLowerInvariant()
+                } elseif ($t -match '^([^;#=\s]+)\s*=\s*(.*)$') {
+                    $k = $Matches[1].Trim().ToLowerInvariant()
+                    $oldMap["$sec|$k"] = $Matches[2].Trim()
+                }
+            }
+            $tplRaw = [System.IO.File]::ReadAllText($iniSrc, [System.Text.Encoding]::UTF8)
+            $eol = if ($tplRaw.Contains("`r`n")) { "`r`n" } else { "`n" }
+            $tplLines = $tplRaw -split "\r?\n"
+            $sec = ""
+            $merged = New-Object System.Collections.Generic.List[string]
+            $preservedCount = 0
+            for ($idx = 0; $idx -lt $tplLines.Length; $idx++) {
+                $line = $tplLines[$idx]
+                $t = $line.Trim()
+                if ($t -match '^\[([^\]]+)\]$') {
+                    $sec = $Matches[1].Trim().ToLowerInvariant()
+                    $merged.Add($line)
+                } elseif ($t -match '^([^;#=\s]+)\s*=\s*(.*)$') {
+                    $kOrig = $Matches[1].Trim()
+                    $kLow = $kOrig.ToLowerInvariant()
+                    $defVal = $Matches[2].Trim()
+                    $mapKey = "$sec|$kLow"
+                    if ($oldMap.ContainsKey($mapKey) -and $oldMap[$mapKey] -ne $defVal) {
+                        $merged.Add($kOrig + "=" + $oldMap[$mapKey])
+                        $preservedCount++
+                    } else {
+                        $merged.Add($line)
+                    }
+                } else {
+                    $merged.Add($line)
+                }
+            }
+            if ($preservedCount -gt 0) {
+                $utf8NoBomIni = New-Object System.Text.UTF8Encoding($false)
+                [System.IO.File]::WriteAllText($iniDst, ($merged -join $eol), $utf8NoBomIni)
+                Write-Host "[S2CoopPlus] Preserved $preservedCount custom setting(s) in S2CoopPlus.ini (backup in $snapDir)."
+            } else {
+                Copy-Item -LiteralPath $iniSrc -Destination $iniDst -Force
+            }
+        } catch {
+            Copy-Item -LiteralPath $iniSrc -Destination $iniDst -Force
+        }
+    } else {
+        Copy-Item -LiteralPath $iniSrc -Destination $iniDst -Force
+    }
 
     # Install Depot 777001_1001
     if (Test-LiteralExists $depotDst "Container") {

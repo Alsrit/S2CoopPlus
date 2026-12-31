@@ -111,7 +111,58 @@ fi
 # Install proxy + mod DLL + config (never touching Synthetik2.exe, GameAssembly.dll, or NetFix*)
 install -m 0755 "${BIN_DIR}/version.dll" "${S2_GAME_DIR}/version.dll"
 install -m 0755 "${BIN_DIR}/S2CoopPlus.dll" "${S2_GAME_DIR}/S2CoopPlus.dll"
-install -m 0644 "${BIN_DIR}/S2CoopPlus.ini" "${S2_GAME_DIR}/S2CoopPlus.ini"
+if [[ -f "${S2_GAME_DIR}/S2CoopPlus.ini" ]]; then
+    cp -p "${S2_GAME_DIR}/S2CoopPlus.ini" "${SNAP_DIR}/S2CoopPlus.ini"
+    python3 - "${BIN_DIR}/S2CoopPlus.ini" "${S2_GAME_DIR}/S2CoopPlus.ini" <<'PYEOF'
+import re, shutil, sys
+from pathlib import Path
+
+src, dst = Path(sys.argv[1]), Path(sys.argv[2])
+old_map = {}
+sec = ""
+for line in dst.read_text(encoding="utf-8", errors="replace").splitlines():
+    t = line.strip()
+    m_sec = re.match(r"^\[([^\]]+)\]$", t)
+    if m_sec:
+        sec = m_sec.group(1).strip().lower()
+    else:
+        m_kv = re.match(r"^([^;#=\s]+)\s*=\s*(.*)$", t)
+        if m_kv:
+            old_map[(sec, m_kv.group(1).strip().lower())] = m_kv.group(2).strip()
+
+tpl_raw = src.read_text(encoding="utf-8")
+eol = "\r\n" if "\r\n" in tpl_raw else "\n"
+sec = ""
+out_lines = []
+preserved = 0
+for line in tpl_raw.splitlines():
+    t = line.strip()
+    m_sec = re.match(r"^\[([^\]]+)\]$", t)
+    if m_sec:
+        sec = m_sec.group(1).strip().lower()
+        out_lines.append(line)
+        continue
+    m_kv = re.match(r"^([^;#=\s]+)\s*=\s*(.*)$", t)
+    if m_kv:
+        k_orig, def_val = m_kv.group(1).strip(), m_kv.group(2).strip()
+        prev = old_map.get((sec, k_orig.lower()))
+        if prev is not None and prev != def_val:
+            out_lines.append(f"{k_orig}={prev}")
+            preserved += 1
+            continue
+    out_lines.append(line)
+
+if preserved > 0:
+    trailing = eol if tpl_raw.endswith(("\n", "\r\n")) else ""
+    dst.write_text(eol.join(out_lines) + trailing, encoding="utf-8")
+    print(f"[install_linux] Preserved {preserved} custom setting(s) in S2CoopPlus.ini")
+else:
+    shutil.copyfile(src, dst)
+PYEOF
+    chmod 0644 "${S2_GAME_DIR}/S2CoopPlus.ini"
+else
+    install -m 0644 "${BIN_DIR}/S2CoopPlus.ini" "${S2_GAME_DIR}/S2CoopPlus.ini"
+fi
 
 # Install Depot 777001_1001 cleanly
 rm -rf "${DEPOT_DST}"
