@@ -1,0 +1,25 @@
+{
+  "$type": "FlowFire.Framework.AssetManagement.Depot, Framework",
+  "Name": "S2CoopPlus",
+  "Description": "Co-op link stabilization, six combat modifiers, and live sector hazards.",
+  "DepotID": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+    "CreatorID": 777001,
+    "ID": 1001
+  },
+  "DepotType": 3,
+  "GameVersion": {
+    "$type": "FlowFire.Framework.Meta.Environment.GameVersion, Framework",
+    "Minor": 21,
+    "Build": 499,
+    "MinorName": "",
+    "EstimatedByteSize": 20
+  },
+  "Dependencies": [
+    {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 0,
+      "ID": 0
+    }
+  ]
+}

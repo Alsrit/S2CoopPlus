@@ -1,0 +1,80 @@
+{
+  "$type": "FlowFire.Framework.AssetManagement.DifficultyModifierConfig, Framework",
+  "DebugName": "S2CP Mutator - Credits Economy",
+  "ResourceID": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 777001,
+      "ID": 1001
+    },
+    "_idInDepot": 204
+  },
+  "ConfigState": 1,
+  "Icon": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 0,
+      "ID": 0
+    },
+    "_idInDepot": 991851514
+  },
+  "UseDropMechanic": false,
+  "AddedExperienceGainMultiplier": 0.15,
+  "AddedOutgameCurrencyGainMultiplier": 0.15,
+  "AddedDifficultyMultiplier": 0.15,
+  "ActionsOnlyPlayers": [
+    {
+      "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+      "_depotID": {
+        "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+        "CreatorID": 777001,
+        "ID": 1001
+      },
+      "_idInDepot": 217
+    }
+  ],
+  "ActionsPlayerFriendlyTeams": [],
+  "ActionsPlayerHostileTeams": [
+    {
+      "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+      "_depotID": {
+        "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+        "CreatorID": 777001,
+        "ID": 1001
+      },
+      "_idInDepot": 218
+    }
+  ],
+  "ActionsAllTeams": [],
+  "Name": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 777001,
+      "ID": 1001
+    },
+    "_idInDepot": 310
+  },
+  "Description": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 777001,
+      "ID": 1001
+    },
+    "_idInDepot": 311
+  },
+  "SecondayDescription": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 777001,
+      "ID": 1001
+    },
+    "_idInDepot": 312
+  },
+  "Thumbnail": null,
+  "Categories": []
+}

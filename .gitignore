@@ -1,0 +1,6 @@
+build/
+dist/
+tests/__pycache__/
+*.pyc
+*.log
+.s2coopplus_backup/

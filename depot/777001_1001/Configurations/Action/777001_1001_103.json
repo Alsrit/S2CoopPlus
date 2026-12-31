@@ -1,0 +1,340 @@
+{
+  "$type": "FlowFire.Framework.AssetManagement.ActionConfiguration, Framework",
+  "DebugName": "S2CP Event - Orbital Lock",
+  "ResourceID": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 777001,
+      "ID": 1001
+    },
+    "_idInDepot": 103
+  },
+  "ConfigState": 1,
+  "Paths": [
+    {
+      "$type": "FlowFire.Framework.Gameplay.Actions.ActionPath, Framework",
+      "LHCondition": {
+        "$type": "FlowFire.Framework.Gameplay.Actions.Condition, Framework",
+        "LHOperand": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ConstantBoolOperand, Framework",
+          "IsConstantOperand": true,
+          "Value": true
+        },
+        "RHOperand": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ConstantBoolOperand, Framework",
+          "IsConstantOperand": true,
+          "Value": true
+        },
+        "Operator": {
+          "$type": "FlowFire.Framework.Gameplay.Actions.EqualsOperator, Framework"
+        },
+        "Negated": false
+      },
+      "FirstOperator": null,
+      "CenterCondition": null,
+      "SecondOperator": null,
+      "RHCondition": null,
+      "Results": [
+        {
+          "$type": "FlowFire.Framework.Gameplay.Actions.SpawnGameEntity, Framework",
+          "Entity": {
+            "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+            "_depotID": {
+              "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+              "CreatorID": 0,
+              "ID": 0
+            },
+            "_idInDepot": 835927792
+          },
+          "TeamAffiliation": 2,
+          "AdditionalRankupChanceInPercent": 0.0,
+          "FilterCategories": [],
+          "ActionsToSpawnOnEntities": [],
+          "Amount": 1,
+          "SpawnPosition": 5,
+          "MinDistance": 2.0,
+          "MaxDistance": 5.0,
+          "SnapToNavMesh": true,
+          "SkipNavMeshValidation": false,
+          "Fallback": 1,
+          "Duration": 0.0,
+          "Weight": 1,
+          "Targets": [
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.TargetTypeWithRange, Framework",
+              "TargetType": 0,
+              "UseRange": false,
+              "WithinRange": 0.0,
+              "UseDirection": false,
+              "Angle": 0.0,
+              "Direction": 0,
+              "ContainsCategoryValue": [],
+              "FilterForActionOnEntity": false,
+              "ActionOnEntity": null
+            }
+          ],
+          "RemoveResultOnActionDeletion": false
+        },
+        {
+          "$type": "FlowFire.Framework.Gameplay.Actions.SpawnGameEntity, Framework",
+          "Entity": {
+            "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+            "_depotID": {
+              "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+              "CreatorID": 0,
+              "ID": 0
+            },
+            "_idInDepot": 1128644252
+          },
+          "TeamAffiliation": 2,
+          "AdditionalRankupChanceInPercent": 0.0,
+          "FilterCategories": [],
+          "ActionsToSpawnOnEntities": [],
+          "Amount": 1,
+          "SpawnPosition": 5,
+          "MinDistance": 1.0,
+          "MaxDistance": 4.0,
+          "SkipNavMeshValidation": true,
+          "Fallback": 1,
+          "Duration": 0.0,
+          "Weight": 1,
+          "Targets": [
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.TargetTypeWithRange, Framework",
+              "TargetType": 0,
+              "UseRange": false,
+              "WithinRange": 0.0,
+              "UseDirection": false,
+              "Angle": 0.0,
+              "Direction": 0,
+              "ContainsCategoryValue": [],
+              "FilterForActionOnEntity": false,
+              "ActionOnEntity": null
+            }
+          ],
+          "RemoveResultOnActionDeletion": false
+        },
+        {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ActionResults.ShowParticles, Framework",
+          "ParticleSystem": {
+            "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+            "_depotID": {
+              "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+              "CreatorID": 0,
+              "ID": 0
+            },
+            "_idInDepot": 132651300
+          },
+          "RootTransformName": "",
+          "Duration": 2.0,
+          "Weight": 1,
+          "Targets": [
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.TargetTypeWithRange, Framework",
+              "TargetType": 0,
+              "UseRange": false,
+              "WithinRange": 0.0,
+              "UseDirection": false,
+              "Angle": 0.0,
+              "Direction": 0,
+              "ContainsCategoryValue": [],
+              "FilterForActionOnEntity": false,
+              "ActionOnEntity": null
+            }
+          ],
+          "RemoveResultOnActionDeletion": false
+        },
+        {
+          "$type": "FlowFire.Framework.Gameplay.Actions.ActionResults.PlaySound, Framework",
+          "AudioClip": [
+            {
+              "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+              "_depotID": {
+                "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+                "CreatorID": 0,
+                "ID": 0
+              },
+              "_idInDepot": 539791941
+            }
+          ],
+          "Volume": 1.1,
+          "MaxVoices": 3,
+          "MinimumDistance": 10.0,
+          "PitchMin": 1.0,
+          "PitchMax": 1.0,
+          "Duration": 0.0,
+          "Weight": 1,
+          "Targets": [
+            {
+              "$type": "FlowFire.Framework.Gameplay.Actions.TargetTypeWithRange, Framework",
+              "TargetType": 0,
+              "UseRange": false,
+              "WithinRange": 0.0,
+              "UseDirection": false,
+              "Angle": 0.0,
+              "Direction": 0,
+              "ContainsCategoryValue": [],
+              "FilterForActionOnEntity": false,
+              "ActionOnEntity": null
+            }
+          ],
+          "RemoveResultOnActionDeletion": false
+        }
+      ],
+      "Type": 0,
+      "InputButtonState": 1,
+      "IgnoreCharges": true,
+      "IgnoreCooldown": true,
+      "IgnoreMulticastChance": true,
+      "RandomResult": false,
+      "ChannelingDuration": 0.0,
+      "EditorPathExplanation": "Hostile orbital beams lock onto player sector",
+      "TooltipSectionHeadline": null,
+      "TooltipSectionDescription": null,
+      "PassiveApplied": false,
+      "PassiveConditionWasActiveBefore": false
+    }
+  ],
+  "ActionType": 4,
+  "Rarity": 2,
+  "IsDebuff": true,
+  "CooldownDuration": 0.0,
+  "MaxCharges": 1,
+  "Charges": 1,
+  "ChargesConsumedAmount": 0,
+  "ChargesRechargeTime": 0.0,
+  "ChargesRechargeTimeReduction": 0.0,
+  "ChargesGrantedPerRecharge": 1,
+  "ChargesFreeCostChance": 0.0,
+  "RechargeChargesWhileInCooldown": false,
+  "DestroyOnNoCharges": false,
+  "UseActionLifetime": true,
+  "ActionLifetime": 4.0,
+  "UseStacks": false,
+  "StartingStacks": 0,
+  "MaxStacks": 0,
+  "CanBeUsedWhileStunned": true,
+  "Icon": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 0,
+      "ID": 0
+    },
+    "_idInDepot": 1818575501
+  },
+  "IconBackground": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 0,
+      "ID": 0
+    },
+    "_idInDepot": 1034529390
+  },
+  "ActionTechnology": null,
+  "NoteDescription": null,
+  "TypeDescription": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 0,
+      "ID": 0
+    },
+    "_idInDepot": 1761897983
+  },
+  "FeedbackAction": null,
+  "IgnoreActionActivationUIEffects": false,
+  "IgnoreAnyPathActivationUIEffects": false,
+  "HideInActionBar": true,
+  "ShowPopupOnGranted": false,
+  "UniquePipeline": true,
+  "ShowTooltipOnGranted": false,
+  "HideInMainMenu": true,
+  "RemoveResultsOnEntityDeath": true,
+  "Placeable": false,
+  "PlaceablePrefabIndicator": null,
+  "IconUpgrade": null,
+  "Synergies": [],
+  "CustomResultDescription": null,
+  "AffectedActionsCategoriesText": null,
+  "AffectedActionsCategories": [],
+  "ActionStatScaling": [],
+  "HideBonusValues": false,
+  "MinicriticalChance": 0.0,
+  "CriticalChance": 0.0,
+  "DoubleOcurranceChance": 0.0,
+  "TripleOcurranceChance": 0.0,
+  "QuadrupleOcurranceChance": 0.0,
+  "MulticastChance": 0.0,
+  "NoCooldownChance": 0.0,
+  "CooldownReduction": 0.0,
+  "ActionResultDurationMultiplier": {
+    "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+    "Flat": 0.0,
+    "Mod": 0.0
+  },
+  "BuffEffectPower": {
+    "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+    "Flat": 0.0,
+    "Mod": 0.0
+  },
+  "DebuffEffectPower": {
+    "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+    "Flat": 0.0,
+    "Mod": 0.0
+  },
+  "BuffAmplification": {
+    "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+    "Flat": 0.0,
+    "Mod": 0.0
+  },
+  "BuffDuration": {
+    "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+    "Flat": 0.0,
+    "Mod": 0.0
+  },
+  "DebuffResistance": {
+    "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+    "Flat": 0.0,
+    "Mod": 0.0
+  },
+  "DebuffDuration": {
+    "$type": "FlowFire.Framework.Helper.ModValuePair, Framework",
+    "Flat": 0.0,
+    "Mod": 0.0
+  },
+  "AdditionalBuyingCostInShop": [],
+  "Name": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 777001,
+      "ID": 1001
+    },
+    "_idInDepot": 325
+  },
+  "Description": {
+    "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+    "_depotID": {
+      "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+      "CreatorID": 777001,
+      "ID": 1001
+    },
+    "_idInDepot": 326
+  },
+  "SecondayDescription": null,
+  "Thumbnail": null,
+  "Categories": [
+    {
+      "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
+      "_depotID": {
+        "$type": "FlowFire.Framework.AssetManagement.DepotID, Framework",
+        "CreatorID": 0,
+        "ID": 0
+      },
+      "_idInDepot": 1911625277
+    }
+  ]
+}

@@ -1,0 +1,149 @@
+#ifndef S2CP_PROTOCOL_H
+#define S2CP_PROTOCOL_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Transport-agnostic S2CoopPlus control frame tag and magic ('S','2','C','P' LE). */
+#define S2CP_WIRE_TAG          0xF9u
+#define S2CP_MAGIC             0x50433253u
+#define S2CP_PROTOCOL_VERSION  1u
+
+/* Wire header = 12 bytes, wire integrity trailer = 4 bytes (FNV-1a 32). */
+#define S2CP_HEADER_SIZE       12u
+#define S2CP_TRAILER_SIZE      4u
+#define S2CP_MAX_PAYLOAD_SIZE  64u
+#define S2CP_MAX_FRAME_SIZE    (S2CP_HEADER_SIZE + S2CP_MAX_PAYLOAD_SIZE + S2CP_TRAILER_SIZE)
+
+typedef enum s2cp_msg_type {
+    S2CP_MSG_HANDSHAKE     = 1,
+    S2CP_MSG_HEARTBEAT     = 2,
+    S2CP_MSG_EVENT_TRIGGER = 3,
+    S2CP_MSG_STATE_CHECKSUM = 4
+} s2cp_msg_type_t;
+
+typedef enum s2cp_platform {
+    S2CP_PLATFORM_UNKNOWN      = 0,
+    S2CP_PLATFORM_WINDOWS      = 1,
+    S2CP_PLATFORM_LINUX_PROTON = 2
+} s2cp_platform_t;
+
+typedef enum s2cp_status {
+    S2CP_OK                   = 0,
+    S2CP_ERR_INVALID_ARG      = -1,
+    S2CP_ERR_BUFFER_TOO_SMALL = -2,
+    S2CP_ERR_BAD_TAG          = -3,
+    S2CP_ERR_BAD_MAGIC        = -4,
+    S2CP_ERR_UNSUPPORTED_VER  = -5,
+    S2CP_ERR_BAD_TYPE         = -6,
+    S2CP_ERR_BAD_LENGTH       = -7,
+    S2CP_ERR_TRUNCATED        = -8,
+    S2CP_ERR_CHECKSUM_MISMATCH = -9
+} s2cp_status_t;
+
+typedef enum s2cp_handshake_compat {
+    S2CP_COMPAT_OK                 = 0,
+    S2CP_COMPAT_INVALID            = 1,
+    S2CP_COMPAT_PROTO_MISMATCH     = 2,
+    S2CP_COMPAT_MOD_HASH_MISMATCH  = 3,
+    S2CP_COMPAT_DEPOT_HASH_MISMATCH = 4
+} s2cp_handshake_compat_t;
+
+/* Fixed wire size: 24 bytes */
+typedef struct s2cp_handshake {
+    uint16_t proto_ver;
+    uint8_t  platform;
+    uint8_t  flags;
+    uint32_t mod_hash;
+    uint32_t depot_hash;
+    uint32_t game_build;
+    uint64_t session_nonce;
+} s2cp_handshake_t;
+
+/* Fixed wire size: 20 bytes */
+typedef struct s2cp_heartbeat {
+    uint32_t seq;
+    uint64_t timestamp_ms;
+    uint32_t rtt_ms;
+    uint32_t flags;
+} s2cp_heartbeat_t;
+
+/* Fixed wire size: 28 bytes */
+typedef struct s2cp_event_trigger {
+    uint32_t event_seq;
+    uint16_t event_id;
+    uint16_t intensity_bps;
+    uint32_t tick;
+    uint32_t target_entity_id;
+    uint32_t param;
+    uint64_t rng_seed;
+} s2cp_event_trigger_t;
+
+/* Fixed wire size: 24 bytes */
+typedef struct s2cp_state_checksum {
+    uint32_t tick;
+    uint32_t level_seed;
+    uint16_t player_count;
+    uint16_t flags;
+    uint32_t last_event_seq;
+    uint64_t state_hash64;
+} s2cp_state_checksum_t;
+
+typedef struct s2cp_frame {
+    uint8_t msg_type;
+    uint8_t flags;
+    union {
+        s2cp_handshake_t      handshake;
+        s2cp_heartbeat_t      heartbeat;
+        s2cp_event_trigger_t  event_trigger;
+        s2cp_state_checksum_t state_checksum;
+    } body;
+} s2cp_frame_t;
+
+/* FNV-1a 32-bit and 64-bit hashes (deterministic across all platforms). */
+uint32_t s2cp_fnv1a_32_init(void);
+uint32_t s2cp_fnv1a_32_update(uint32_t hash, const void *data, size_t len);
+uint32_t s2cp_fnv1a_32(const void *data, size_t len);
+
+uint64_t s2cp_fnv1a_64_init(void);
+uint64_t s2cp_fnv1a_64_update(uint64_t hash, const void *data, size_t len);
+uint64_t s2cp_fnv1a_64(const void *data, size_t len);
+
+/* Explicit little-endian serialization helpers. */
+void s2cp_write_u16_le(uint8_t *dst, uint16_t val);
+void s2cp_write_u32_le(uint8_t *dst, uint32_t val);
+void s2cp_write_u64_le(uint8_t *dst, uint64_t val);
+uint16_t s2cp_read_u16_le(const uint8_t *src);
+uint32_t s2cp_read_u32_le(const uint8_t *src);
+uint64_t s2cp_read_u64_le(const uint8_t *src);
+
+/* Quick check on raw network frame buffer before full decode. */
+bool s2cp_is_control_frame(const uint8_t *buf, size_t len);
+
+/* Encode/decode full S2CP control frame with zero struct-padding on the wire. */
+s2cp_status_t s2cp_encode_frame(const s2cp_frame_t *frame,
+                                uint8_t *out_buf,
+                                size_t out_cap,
+                                size_t *out_len);
+
+s2cp_status_t s2cp_decode_frame(const uint8_t *in_buf,
+                                size_t in_len,
+                                s2cp_frame_t *out_frame);
+
+/* Cross-platform Linux Proton <-> Windows Steam handshake compatibility check. */
+s2cp_handshake_compat_t s2cp_validate_handshake(const s2cp_handshake_t *local_hs,
+                                                const s2cp_handshake_t *remote_hs);
+
+const char *s2cp_platform_name(uint8_t platform);
+const char *s2cp_status_str(s2cp_status_t status);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* S2CP_PROTOCOL_H */
