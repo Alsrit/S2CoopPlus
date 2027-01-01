@@ -28,6 +28,7 @@ COMMON_SRCS=(
     "src/common/s2cp_json.c"
     "src/common/event_director.c"
     "src/common/chest_director.c"
+    "src/common/rival_contractor.c"
 )
 
 CFLAGS_COMMON=(-std=c17 -O2 -Wall -Wextra -Werror -Isrc/common)
@@ -40,6 +41,10 @@ echo "[build] Compiling host Linux test binaries with ${HOST_CC}..."
 "${HOST_CC}" "${CFLAGS_COMMON[@]}" \
     "${COMMON_SRCS[@]}" tests/test_event_director.c \
     -lm -o "${HOST_OUT}/test_event_director"
+
+"${HOST_CC}" "${CFLAGS_COMMON[@]}" \
+    src/common/config.c src/common/config_schema.c tests/test_config_editor.c \
+    -lm -o "${HOST_OUT}/test_config_editor"
 
 echo "[build] Compiling Windows PE64 DLLs via zig cc (x86_64-windows-gnu)..."
 if command -v zig >/dev/null 2>&1; then
@@ -60,10 +65,12 @@ fi
 
 "${ZIG_CC[@]}" "${CFLAGS_COMMON[@]}" -Isrc/native -shared \
     "${COMMON_SRCS[@]}" \
+    src/common/config_schema.c \
     src/native/hook_x64.c \
     src/native/il2cpp_bridge.c \
     src/native/net_hooks.c \
     src/native/gameplay_hooks.c \
+    src/native/config_ui.c \
     src/native/dllmain.c \
     -lm -o "${WIN64_OUT}/S2CoopPlus.dll"
 
@@ -143,6 +150,6 @@ for label, path in entries:
 PYEOF
 
 echo "[build] Done:"
-ls -lh "${HOST_OUT}/test_netcode_sim" "${HOST_OUT}/test_event_director" \
+ls -lh "${HOST_OUT}/test_netcode_sim" "${HOST_OUT}/test_event_director" "${HOST_OUT}/test_config_editor" \
        "${WIN64_OUT}/version.dll" "${WIN64_OUT}/S2CoopPlus.dll" "${WIN64_OUT}/S2CoopPlus.ini" \
        "${DIST_OUT}/S2CoopPlus-Win64.zip" "${DIST_OUT}/S2CoopPlus-Linux.tar.gz" "${DIST_OUT}/SHA256SUMS.txt"

@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier summary",
   "LanguagesValues": [
-    "Standing still exposes you. Moving boosts evasion.",
+    "Still >2s: +45% dmg taken, -12% shield. Moving: +8% speed/dodge.",
     null,
     null,
-    "Остановка опасна. Движение даёт скорость и уклонение.",
+    "Остановка >2 с: +45% к урону, -12% щита. Движение: +8% к скорости и уклонению.",
     null,
     null,
     null,

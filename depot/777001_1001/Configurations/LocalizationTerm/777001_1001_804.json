@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Hostiles deal higher weapon damage and extra damage against health.",
+    "+35% Weapon Damage, +35% Damage vs Health, +25% Max Health.",
     null,
     null,
-    "Враги наносят повышенный урон оружием и сильнее пробивают здоровье.",
+    "+35% к урону оружия, +35% к урону по здоровью, +25% к макс. здоровью.",
     null,
     null,
     null,

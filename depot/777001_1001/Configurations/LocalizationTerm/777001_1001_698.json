@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Staying within tether range boosts reload, shield regen, and damage. Breaking range raises damage taken.",
+    "Within 14m of an ally (or 10m of enemies solo): +10% Reload Speed, +10% Shield Regen, +8% Weapon Damage. Outside range: +35% Damage Taken and -35% Shield Regen.",
     null,
     null,
-    "В зоне связки растут перезарядка, регенерация щита и урон. Разрыв дистанции повышает получаемый урон.",
+    "В пределах 14 м от напарника (или 10 м от врагов в одиночку): +10% к скорости перезарядки, +10% к регенерации щита, +8% к урону оружия. Вне зоны: +35% к получаемому урону и -35% к регенерации щита.",
     null,
     null,
     null,

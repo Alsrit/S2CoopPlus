@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Hostiles deploy with higher max health and faster fire rate.",
+    "+35% Max Health, +30% Fire Rate, +20% Weapon Damage.",
     null,
     null,
-    "Враги выходят в бой с увеличенным здоровьем и повышенной скорострельностью.",
+    "+35% к макс. здоровью, +30% к скорострельности, +20% к урону оружия.",
     null,
     null,
     null,

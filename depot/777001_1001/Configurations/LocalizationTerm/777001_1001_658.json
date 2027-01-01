@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "Heavy recoil knockback pushes you back as you fire. High deflection ricochet chance on both sides, faster enemy shots, and bonus armor penetration.",
+    "Squad: +300% recoil push, +40% Recoil, +60% deflection ricochet, +10% moving accuracy, +10 Armor Pen. Hostiles: +60% ricochet, +25% projectile speed, +25% damage, +20% health.",
     null,
     null,
-    "Мощная отдача отбрасывает назад при стрельбе. Высокий шанс рикошета при отражении у отряда и врагов, быстрее пули врагов и бонус к бронебойности.",
+    "Отряд: +300% к откату, +40% к отдаче, +60% к рикошету от брони, +10% к точности на ходу, +10 к бронебойности. Враги: +60% к рикошету, +25% к скорости пуль, +25% к урону, +20% к здоровью.",
     null,
     null,
     null,

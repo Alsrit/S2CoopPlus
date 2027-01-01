@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "Normal Credit drops and healing are reduced. Weakpoint kills pay flat bonus Credits, while health hits deduct heavy Credits. Enemies hit harder with armor.",
+    "-35% Credits Gain, -35% Healing Gain. Weakpoint kills grant +8 Credits, unshielded health hits cost 45 Credits. Hostiles: +30% damage, +30 Armor, +25% health.",
     null,
     null,
-    "Добыча кредитов и лечение снижены. Убийства в уязвимую точку приносят премию кредитами, а урон по здоровью снимает крупный штраф. Враги сильнее и в броне.",
+    "-35% к добыче кредитов, -35% к лечению. Убийство в уязвимую точку даёт +8 кредитов, урон без щита снимает 45 кредитов. Враги: +30% к урону, +30 к броне, +25% к здоровью.",
     null,
     null,
     null,

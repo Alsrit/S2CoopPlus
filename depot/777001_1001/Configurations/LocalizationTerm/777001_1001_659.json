@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier summary",
   "LanguagesValues": [
-    "Heavy recoil pushback and frequent deflection ricochets.",
+    "+300% recoil push, +60% ricochet both sides, +10 Armor Pen.",
     null,
     null,
-    "Отдача отбрасывает стрелка. Частые рикошеты от брони.",
+    "+300% к откату, +60% к рикошету с обеих сторон, +10 к бронебойности.",
     null,
     null,
     null,

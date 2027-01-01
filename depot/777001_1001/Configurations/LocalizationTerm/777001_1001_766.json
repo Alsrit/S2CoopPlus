@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier summary",
   "LanguagesValues": [
-    "Fragile chassis, high ability and item power.",
+    "-30% HP, +45% shield delay. +15% ability, +12% item power, +10% CD.",
     null,
     null,
-    "Слабый корпус, но мощные модули и быстрый откат.",
+    "-30% здоровья, +45% к паузе щита. +15% к умениям, +12% к предметам, +10% откат.",
     null,
     null,
     null,

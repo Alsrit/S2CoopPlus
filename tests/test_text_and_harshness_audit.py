@@ -406,12 +406,250 @@ class TestTextAndHarshnessAudit(unittest.TestCase):
                             violations.append(
                                 f"mod_{mid} loc_{lid}[{lang}] repeats +15% badge with Currency: {sent!r}"
                             )
-                        if mid != 204 and has_badge_pct and has_curr:
+                        if mid == 257 and has_curr:
+                            if re.search(r"\+35%", sent) or (
+                                has_badge_pct and not re.search(r"(?<!\d)-35%", sent)
+                            ):
+                                violations.append(
+                                    f"mod_{mid} loc_{lid}[{lang}] pairs positive/badge % with Currency: {sent!r}"
+                                )
+                        if mid not in (204, 257) and has_badge_pct and has_curr:
                             violations.append(
                                 f"mod_{mid} loc_{lid}[{lang}] pairs badge % with Currency: {sent!r}"
                             )
 
         self.assertEqual(violations, [], "Badge duplication violations:\n" + "\n".join(violations))
+
+    def test_modifier_exact_percentages_and_action_sync(self):
+        """Every custom modifier (201..206, 251..270) and Action loc term (341..364, 681..714, 785..816) states exact numbers."""
+        self.assertEqual(len(self.modifiers), 26)
+
+        # Action loc IDs mapped by modifier ID (covering 201..206 and 251..268; 269/270 have no Action JSONs)
+        mod_action_locs = {
+            201: ([342], [344]),
+            202: ([346], [348]),
+            203: ([350], [352]),
+            204: ([354], [356]),
+            205: ([358], [360]),
+            206: ([362], [364]),
+        }
+        for mod in self.modifiers:
+            mid = mod["id"]
+            if mid >= 251:
+                p_locs = [a["desc_loc_id"] for a in mod.get("player_actions", [])]
+                h_locs = [a["desc_loc_id"] for a in mod.get("hostile_actions", [])]
+                mod_action_locs[mid] = (p_locs, h_locs)
+
+        expected_tokens = {
+            201: {
+                "desc": ["12%", "15%", "35%", "30%", "20%"],
+                "player": ["12%", "15%", "35%"],
+                "hostile": ["30%", "20%", "15%"],
+            },
+            202: {
+                "desc": ["15%", "35%", "45%", "25%"],
+                "player": ["15%", "35%"],
+                "hostile": ["45%", "25%"],
+            },
+            203: {
+                "desc": ["100%", "8%", "10%", "15%", "35%", "30%"],
+                "player": ["8%", "10%", "15%"],
+                "hostile": ["35%", "30%"],
+            },
+            204: {
+                "desc": ["35%", "25%", "10%", "15%"],
+                "player": ["35%", "25%", "10%", "15%"],
+                "hostile": ["35%", "25%"],
+            },
+            205: {
+                "desc": ["12%", "10%", "20%", "40%", "35%"],
+                "player": ["12%", "10%", "20%"],
+                "hostile": ["40%", "35%", "20%"],
+            },
+            206: {
+                "desc": ["45%", "40%", "5%", "+20", "10%"],
+                "player": ["+20", "10%"],
+                "hostile": ["45%", "40%", "5%"],
+            },
+            251: {
+                "desc": ["+45%", "-25%", "2", "35%", "+15%", "+8%", "30%", "6"],
+                "player": ["+45%", "-25%", "2", "35%", "+15%", "+8%", "30%", "6"],
+            },
+            252: {
+                "desc": ["+45%", "-30%", "60%", "+15%", "+12%", "9%", "6", "160"],
+                "player": ["+45%", "-30%", "60%", "+15%", "+12%", "9%", "6", "160"],
+            },
+            253: {
+                "desc": ["+300%", "+40%", "+60%", "+10%", "+10", "+25%", "+20%"],
+                "player": ["+300%", "+40%", "+60%", "+10%", "+10"],
+                "hostile": ["+60%", "+25%", "+20%"],
+            },
+            254: {
+                "desc": ["+45%", "+65%", "-12%", "+8%", "+15%", "+35%", "+25%"],
+                "player": ["+45%", "+65%", "12%", "+8%", "+15%"],
+                "hostile": ["+35%", "+25%"],
+            },
+            255: {
+                "desc": ["+25%", "+20%", "60%", "+35%", "5%", "25%"],
+                "player": ["5%", "25%"],
+                "hostile": ["+25%", "+20%", "60%", "+35%"],
+            },
+            256: {
+                "desc": ["14", "10", "+10%", "+8%", "+35%", "-35%", "+25%"],
+                "player": ["14", "10", "+10%", "+8%", "+35%", "-35%"],
+                "hostile": ["+35%", "+25%"],
+            },
+            257: {
+                "desc": ["-35%", "+8", "45", "+30%", "+30", "+25%"],
+                "player": ["-35%", "+8", "45"],
+                "hostile": ["+30%", "+30", "+25%"],
+            },
+            258: {
+                "desc": ["-65%", "-60%", "10%", "3.5%", "+8%", "+12%", "+10%", "+65%", "+35%", "+25%", "+20%"],
+                "player": ["-65%", "-60%", "10%", "3.5%", "8%", "+6%", "+5%", "+12%", "+10%"],
+                "hostile": ["+65%", "+35%", "+25%", "+20%"],
+            },
+            259: {
+                "desc": ["100%", "-60%", "+12%", "+10", "+8%", "+35%", "+25%", "-20%"],
+                "player": ["-100%", "-60%", "+12%", "+10", "+8%"],
+                "hostile": ["+35%", "+25%", "-20%"],
+            },
+            260: {
+                "desc": ["-35%", "-40%", "+12%", "+15%", "+40%", "+75%", "+50%"],
+                "player": ["-35%", "-40%", "+12%", "+15%", "40%", "+75%", "+50%"],
+            },
+            261: {
+                "desc": ["-45%", "-40%", "+1", "+10", "+35", "+35%", "+25%"],
+                "player": ["-45%", "-40%", "+1", "+10"],
+                "hostile": ["+35", "+35%", "+25%"],
+            },
+            262: {
+                "desc": ["-30%", "+45%", "+15%", "+12%", "+10%", "+4%", "+35%", "+20%"],
+                "player": ["-30%", "+45%", "+15%", "+12%", "+10%", "15%", "4%"],
+                "hostile": ["+35%", "+30%", "+20%"],
+            },
+            263: {
+                "desc": ["-25%", "+30%", "+20%", "+12%", "+8%", "+25%"],
+                "player": ["-25%", "+30%", "+20%", "+12%", "+8%"],
+                "hostile": ["+30%", "+25%", "+20%"],
+            },
+            264: {
+                "desc": ["+45%", "+35%", "+12%", "+8%", "+30%", "+20%"],
+                "player": ["+45%", "+35%", "+12%", "+8%"],
+                "hostile": ["+35%", "+30%", "+20%"],
+            },
+            265: {
+                "desc": ["-45%", "-35%", "50%", "+15%", "+12%", "+8%", "+25%"],
+                "player": ["-45%", "-35%", "50%", "+15%", "+12%", "+8%"],
+                "hostile": ["+35%", "+25%"],
+            },
+            266: {
+                "desc": ["-45%", "-25%", "+30%", "+15%", "+12%", "+35%", "+20%"],
+                "player": ["-45%", "-25%", "+30%", "+15%", "+12%"],
+                "hostile": ["+35%", "+30", "+20%"],
+            },
+            267: {
+                "desc": ["-30%", "+35%", "+12%", "+15%", "+40%"],
+                "player": ["-30%", "+35%", "+12%", "+15%"],
+                "hostile": ["+40%", "+30%", "+15%"],
+            },
+            268: {
+                "desc": ["+15%", "+10%", "+55%", "+50%", "-25%", "+45%", "+40%", "+25%"],
+                "player": ["+15%", "+10%", "+55%", "+50%", "-25%"],
+                "hostile": ["+45%", "+40%", "+25%"],
+            },
+            269: {
+                "desc": ["100%", "+0%"],
+                "secdesc": ["100%", "+0%"],
+            },
+            270: {
+                "desc": ["1-4", "+15%/+25%/+40%", "1-2", "150-700"],
+                "secdesc": ["1-4", "+15%/+25%/+40%", "150-700"],
+            },
+        }
+
+        errors = []
+        num_pct_re = re.compile(r"\d+(?:\.\d+)?%")
+
+        for mod in self.modifiers:
+            mid = mod["id"]
+            spec = expected_tokens.get(mid)
+            if spec is None:
+                errors.append(f"mod_{mid}: missing expected_tokens spec in audit")
+                continue
+
+            # Check modifier Description (EN & RU)
+            dlid = mod["desc_loc_id"]
+            d_lv = self.locs[dlid]["LanguagesValues"]
+            for lang, txt in (("EN", d_lv[0] or ""), ("RU", d_lv[3] or "")):
+                if not num_pct_re.search(txt):
+                    errors.append(f"mod_{mid} loc_{dlid}[{lang}] lacks percentage stats: {txt!r}")
+                for tok in spec["desc"]:
+                    if tok not in txt:
+                        errors.append(f"mod_{mid} loc_{dlid}[{lang}] missing exact value {tok!r}: {txt!r}")
+
+            # Check SecondayDescription tokens where specified (269, 270)
+            if "secdesc" in spec:
+                slid = mod["secdesc_loc_id"]
+                s_lv = self.locs[slid]["LanguagesValues"]
+                for lang, txt in (("EN", s_lv[0] or ""), ("RU", s_lv[3] or "")):
+                    for tok in spec["secdesc"]:
+                        if tok not in txt:
+                            errors.append(f"mod_{mid} loc_{slid}[{lang}] missing exact value {tok!r}: {txt!r}")
+
+            # Check [Squad] and [Hostiles] Action localization terms
+            p_locs, h_locs = mod_action_locs[mid]
+            for lid in p_locs:
+                a_lv = self.locs[lid]["LanguagesValues"]
+                for lang, txt in (("EN", a_lv[0] or ""), ("RU", a_lv[3] or "")):
+                    if not num_pct_re.search(txt):
+                        errors.append(f"mod_{mid} squad action loc_{lid}[{lang}] lacks percentage stats: {txt!r}")
+                    for tok in spec.get("player", []):
+                        if tok not in txt:
+                            errors.append(f"mod_{mid} squad action loc_{lid}[{lang}] missing {tok!r}: {txt!r}")
+            for lid in h_locs:
+                a_lv = self.locs[lid]["LanguagesValues"]
+                for lang, txt in (("EN", a_lv[0] or ""), ("RU", a_lv[3] or "")):
+                    if not num_pct_re.search(txt):
+                        errors.append(f"mod_{mid} hostile action loc_{lid}[{lang}] lacks percentage stats: {txt!r}")
+                    for tok in spec.get("hostile", []):
+                        if tok not in txt:
+                            errors.append(f"mod_{mid} hostile action loc_{lid}[{lang}] missing {tok!r}: {txt!r}")
+
+        # Semantic check for Mod 266 (Heavy Trigger): -45% is Firing Slowdown Reduction, NOT fire rate
+        false_fire_rate_re = re.compile(
+            r"(?:fire\s*rate|firing\s*(?:speed|rate)|скорострельност|темп\s*(?:огня|стрельбы))",
+            re.IGNORECASE,
+        )
+        for lid in (777, 778, 806):
+            lv = self.locs[lid]["LanguagesValues"]
+            en, ru = (lv[0] or ""), (lv[3] or "")
+            if false_fire_rate_re.search(en):
+                errors.append(f"mod_266 loc_{lid}[EN] falsely mentions fire rate: {en!r}")
+            if false_fire_rate_re.search(ru):
+                errors.append(f"mod_266 loc_{lid}[RU] falsely mentions fire rate: {ru!r}")
+            if not re.search(r"(?:slowdown|move\s+while\s+firing)", en, re.IGNORECASE):
+                errors.append(f"mod_266 loc_{lid}[EN] should explain firing slowdown/movement: {en!r}")
+            if not re.search(r"(?:замедлен|движен\w*\s+при\s+стрельбе)", ru, re.IGNORECASE):
+                errors.append(f"mod_266 loc_{lid}[RU] should explain firing slowdown/movement: {ru!r}")
+
+        # Gate-2 RU terminology precision checks:
+        # - loc_679/680 (Tactical Scarcity): "крит-урон" (not "к криту" or "крит.")
+        # - loc_665 (Volatile Reactors) & loc_765 (Glass Capacitor): "темпу" (not "к огню")
+        for lid in (679, 680):
+            ru = self.locs[lid]["LanguagesValues"][3] or ""
+            if "крит-урон" not in ru:
+                errors.append(f"loc_{lid}[RU] must use 'крит-урон': {ru!r}")
+            if "к криту" in ru or "крит." in ru:
+                errors.append(f"loc_{lid}[RU] must not use 'к криту' or 'крит.': {ru!r}")
+        for lid in (665, 765):
+            ru = self.locs[lid]["LanguagesValues"][3] or ""
+            if "темпу" not in ru:
+                errors.append(f"loc_{lid}[RU] must use 'темпу': {ru!r}")
+            if "к огню" in ru:
+                errors.append(f"loc_{lid}[RU] must not use 'к огню': {ru!r}")
+
+        self.assertEqual(errors, [], "Modifier percentage / Action sync violations:\n" + "\n".join(errors))
 
     def test_conciseness_bounds_and_sync(self):
         errors = []

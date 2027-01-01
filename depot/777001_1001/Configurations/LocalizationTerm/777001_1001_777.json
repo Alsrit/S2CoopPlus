@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "Heavier movement slowdown while firing, slower reloads, and longer bursts, traded for heavy weapon, crit, and elite damage. Tougher armored enemies.",
+    "Squad: -45% firing slowdown reduction, -25% Reload, +30% burst delay, +15% weapon and crit damage, +12% vs elites. Hostiles: +35% health, +30 Armor, +20% damage.",
     null,
     null,
-    "Сильнее замедление при стрельбе, дольше перезарядка и паузы очередей, но заметно выше урон оружия, крит и урон по элитным целям. Враги прочнее и в броне.",
+    "Отряд: -45% к защите от замедления при стрельбе, -25% к перезарядке, +30% к задержке очередей, +15% к урону и крит-урону, +12% по элитам. Враги: +35% к здоровью, +30 к броне, +20% к урону.",
     null,
     null,
     null,

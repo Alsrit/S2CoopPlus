@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Standing still exposes armor and drains shields. Constant movement grants speed, dodge, and accuracy.",
+    "Standing still >2s: +45% Damage Taken, +65% Shield Regen Delay, drains 12% shield every 2s. Moving: +8% Speed, +8% Dodge Chance, +15% Moving Accuracy.",
     null,
     null,
-    "Остановка снимает щит и повышает получаемый урон. Движение даёт скорость, уклонение и точность.",
+    "Остановка дольше 2 с: +45% к получаемому урону, +65% к паузе регенерации щита, потеря 12% щита каждые 2 с. В движении: +8% к скорости, +8% к уклонению, +15% к точности на ходу.",
     null,
     null,
     null,

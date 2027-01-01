@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier summary",
   "LanguagesValues": [
-    "Plating armor build. Kills replenish plating.",
+    "-45% shield, +1 max plating, +10 armor, +1/kill. +35 enemy armor.",
     null,
     null,
-    "Ставка на броню и пластины. Убийства восстанавливают пластины.",
+    "-45% щита, +1 пластина и +10 брони, +1 пластина за убийство. +35 брони врагам.",
     null,
     null,
     null,

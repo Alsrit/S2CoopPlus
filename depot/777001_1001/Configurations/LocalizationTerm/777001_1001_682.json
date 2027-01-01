@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Failed active reload locks firing for 2s and drains shield. Perfect reload boosts damage and vents heat.",
+    "+45% Jamming Chance, -25% Eject Speed. Failed active reload locks firing 2s and drains 35% shield. Perfect reload grants 6s +15% weapon damage, +8% crit chance, and vents 30% heat.",
     null,
     null,
-    "Провал активной перезарядки блокирует огонь на 2 с и снимает щит. Идеальная перезарядка усиливает урон и охлаждает ствол.",
+    "+45% к шансу клина, -25% к скорости выброса. Провал активной перезарядки блокирует стрельбу на 2 с и снимает 35% щита. Идеальная перезарядка даёт на 6 с +15% к урону оружия, +8% к шансу крита и сбрасывает 30% нагрева.",
     null,
     null,
     null,

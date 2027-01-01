@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier summary",
   "LanguagesValues": [
-    "Weak regen and combat drain. Kills sustain your squad.",
+    "-65% heal, -60% regen, -10% shield/4s. Kills: +3.5% HP, +8% shield.",
     null,
     null,
-    "Слабая регенерация и истощение. Восстановление за убийства.",
+    "-65% лечения, -60% регенерации щита. Убийства: +3.5% здоровья, +8% щита.",
     null,
     null,
     null,

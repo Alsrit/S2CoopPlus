@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Hostiles deal higher weapon damage but take heavier damage from blasts.",
+    "+35% Weapon Damage, +25% Max Health, -20% Blast Resistance.",
     null,
     null,
-    "Враги наносят повышенный урон оружием, но сильнее страдают от взрывов.",
+    "+35% к урону оружия, +25% к макс. здоровью, -20% к защите от взрывов.",
     null,
     null,
     null,

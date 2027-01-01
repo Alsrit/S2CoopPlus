@@ -89,7 +89,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Weakpoint kills restore 5% shield and vent weapon heat",
+      "EditorPathExplanation": "Weakpoint kills restore 5% shield and vent 25% weapon heat",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

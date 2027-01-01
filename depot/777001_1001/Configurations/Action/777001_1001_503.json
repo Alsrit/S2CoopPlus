@@ -153,7 +153,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Heavy recoil knockback, deflection ricochets, modest moving accuracy, and armor penetration",
+      "EditorPathExplanation": "Body Recoil +3.0 flat, Recoil +40%, Deflection Ricochet +60%, Moving Accuracy +10%, Armor Pen +10 flat",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

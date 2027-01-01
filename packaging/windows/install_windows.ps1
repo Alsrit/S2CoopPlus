@@ -464,6 +464,7 @@ try {
     [System.IO.File]::WriteAllText($depotSel, $jsonOut, $utf8NoBom)
 
     Write-Host "[S2CoopPlus] Installed successfully. Launch Synthetik 2 normally from Steam." -ForegroundColor Green
+    Write-Host "[S2CoopPlus] In-game settings menu: press [F8] (or click the corner button in menus) for the bilingual (RU / EN) S2CoopPlus.ini editor." -ForegroundColor Cyan
     Wait-IfInteractive -SkipPause:$NoPause
 } catch {
     Write-Host ""

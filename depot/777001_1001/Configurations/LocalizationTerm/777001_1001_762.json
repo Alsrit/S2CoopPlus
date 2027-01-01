@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "Lower max shield and shield regen, higher armor and max plating. Kills restore plating. Enemies have extra armor and shield penetration.",
+    "Squad: -45% Max Shield, -40% Shield Regen, +1 Max Plating, +10 Armor, and kills restore +1 plating. Hostiles: +35 Armor, +35% shield damage, +25% health.",
     null,
     null,
-    "Снижены макс. щит и его регенерация, но выше броня и предел пластин. Убийства восстанавливают пластины. У врагов больше брони и урона по щиту.",
+    "Отряд: -45% к макс. щиту, -40% к его регенерации, +1 к макс. пластинам, +10 к броне и +1 пластина за убийство. Враги: +35 к броне, +35% к урону по щитам, +25% к здоровью.",
     null,
     null,
     null,

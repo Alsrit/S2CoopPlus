@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Hostiles steal shields and deal increased damage against health.",
+    "+65% Shield Steal, +35% Health Damage, +25% Max Health, +20% Weapon Damage.",
     null,
     null,
-    "Враги вытягивают щит и наносят повышенный урон по здоровью.",
+    "+65% к краже щита, +35% к урону по здоровью, +25% к макс. здоровью, +20% к урону оружия.",
     null,
     null,
     null,

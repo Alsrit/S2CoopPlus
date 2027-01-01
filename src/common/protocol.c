@@ -1,5 +1,6 @@
 #include "protocol.h"
 
+#include <math.h>
 #include <string.h>
 
 #define S2CP_FNV1A_32_OFFSET 0x811C9DC5u
@@ -13,7 +14,7 @@
 #define S2CP_PAYLOAD_STATE_CHECKSUM_LEN 24u
 #define S2CP_PAYLOAD_RESYNC_LEN         60u
 #define S2CP_PAYLOAD_CHEST_EVENT_LEN    16u
-#define S2CP_PAYLOAD_RIVAL_EVENT_LEN    14u
+#define S2CP_PAYLOAD_RIVAL_EVENT_LEN    26u
 
 uint32_t s2cp_fnv1a_32_init(void) {
     return S2CP_FNV1A_32_OFFSET;
@@ -100,6 +101,76 @@ uint64_t s2cp_read_u64_le(const uint8_t *src) {
            ((uint64_t)src[7] << 56);
 }
 
+static uint32_t s2cp_float_to_bits(float v) {
+    if (v == 0.0f) {
+        v = 0.0f;
+    }
+    uint32_t bits = 0u;
+    memcpy(&bits, &v, sizeof(bits));
+    return bits;
+}
+
+static float s2cp_bits_to_float(uint32_t bits) {
+    float v = 0.0f;
+    memcpy(&v, &bits, sizeof(v));
+    return v;
+}
+
+static bool s2cp_cfg_sync_validate_values(const s2cp_config_sync_t *cs) {
+    if (!cs) {
+        return false;
+    }
+    if (cs->mimic_chest_chance_pct > 100u) {
+        return false;
+    }
+    if (!isfinite(cs->event_interval_sec) ||
+        cs->event_interval_sec < 10.0f || cs->event_interval_sec > 600.0f) {
+        return false;
+    }
+    if (!isfinite(cs->chaos_event_interval_sec) ||
+        cs->chaos_event_interval_sec < 5.0f || cs->chaos_event_interval_sec > 600.0f) {
+        return false;
+    }
+    if (!isfinite(cs->event_entry_delay_sec) ||
+        cs->event_entry_delay_sec < 0.0f || cs->event_entry_delay_sec > 120.0f) {
+        return false;
+    }
+    if (!isfinite(cs->chaos_scale) ||
+        cs->chaos_scale < 0.25f || cs->chaos_scale > 4.0f) {
+        return false;
+    }
+    if (!isfinite(cs->upgrade_kit_drop_scale) ||
+        cs->upgrade_kit_drop_scale < 0.0f || cs->upgrade_kit_drop_scale > 1.0f) {
+        return false;
+    }
+    if (!isfinite(cs->elite_power_scale) ||
+        cs->elite_power_scale < 0.0f || cs->elite_power_scale > 3.0f) {
+        return false;
+    }
+    if (!isfinite(cs->rival_squad_interval_sec) ||
+        cs->rival_squad_interval_sec < 60.0f || cs->rival_squad_interval_sec > 900.0f) {
+        return false;
+    }
+    return true;
+}
+
+uint32_t s2cp_config_sync_compute_hash(const s2cp_config_sync_t *sync) {
+    if (!sync) {
+        return 0u;
+    }
+    uint8_t canon[30];
+    canon[0] = (uint8_t)(sync->flags & S2CP_CFG_SYNC_CANONICAL_MASK);
+    canon[1] = sync->mimic_chest_chance_pct;
+    s2cp_write_u32_le(canon + 2,  s2cp_float_to_bits(sync->event_interval_sec));
+    s2cp_write_u32_le(canon + 6,  s2cp_float_to_bits(sync->chaos_event_interval_sec));
+    s2cp_write_u32_le(canon + 10, s2cp_float_to_bits(sync->event_entry_delay_sec));
+    s2cp_write_u32_le(canon + 14, s2cp_float_to_bits(sync->chaos_scale));
+    s2cp_write_u32_le(canon + 18, s2cp_float_to_bits(sync->upgrade_kit_drop_scale));
+    s2cp_write_u32_le(canon + 22, s2cp_float_to_bits(sync->elite_power_scale));
+    s2cp_write_u32_le(canon + 26, s2cp_float_to_bits(sync->rival_squad_interval_sec));
+    return s2cp_fnv1a_32(canon, sizeof(canon));
+}
+
 static uint16_t s2cp_expected_payload_len(uint8_t msg_type) {
     switch (msg_type) {
         case S2CP_MSG_HANDSHAKE:      return S2CP_PAYLOAD_HANDSHAKE_LEN;
@@ -109,6 +180,7 @@ static uint16_t s2cp_expected_payload_len(uint8_t msg_type) {
         case S2CP_MSG_RESYNC:         return S2CP_PAYLOAD_RESYNC_LEN;
         case S2CP_MSG_CHEST_EVENT:    return S2CP_PAYLOAD_CHEST_EVENT_LEN;
         case S2CP_MSG_RIVAL_EVENT:    return S2CP_PAYLOAD_RIVAL_EVENT_LEN;
+        case S2CP_MSG_CONFIG_SYNC:    return S2CP_PAYLOAD_CONFIG_SYNC_LEN;
         default:                      return 0u;
     }
 }
@@ -230,24 +302,69 @@ s2cp_status_t s2cp_encode_frame(const s2cp_frame_t *frame,
         }
         case S2CP_MSG_RIVAL_EVENT: {
             const s2cp_rival_event_t *re = &frame->body.rival_event;
-            if (re->event_kind > (uint8_t)S2CP_RIVAL_EVENT_ELIMINATED ||
-                re->squad_size < 1u || re->squad_size > 4u) {
+            if (re->event_kind > (uint8_t)S2CP_RIVAL_EVENT_EXPIRED ||
+                re->squad_size < 1u || re->squad_size > 4u ||
+                re->floor_tier < 1u || re->floor_tier > 3u ||
+                re->module_count < 1u || re->module_count > 2u) {
                 return S2CP_ERR_INVALID_ARG;
             }
             s2cp_write_u32_le(p + 0, re->level_seed);
             p[4] = re->event_kind;
             p[5] = re->squad_size;
+            p[6] = re->floor_tier;
+            p[7] = re->module_count;
+            s2cp_write_u16_le(p + 8, re->bounty_credits);
             for (uint32_t i = 0u; i < 4u; ++i) {
                 if (i < (uint32_t)re->squad_size) {
-                    if (re->roles[i] > 7u || re->perks[i] > 9u) {
+                    if (re->roles[i] > 7u ||
+                        re->perks_a[i] > 9u ||
+                        (re->perks_b[i] > 9u && re->perks_b[i] != (uint8_t)S2CP_RIVAL_PERK_NONE_WIRE) ||
+                        re->weapons[i] > 9u) {
                         return S2CP_ERR_INVALID_ARG;
                     }
-                    p[6u + i]  = re->roles[i];
-                    p[10u + i] = re->perks[i];
+                    p[10u + i] = re->roles[i];
+                    p[14u + i] = re->perks_a[i];
+                    p[18u + i] = re->perks_b[i];
+                    p[22u + i] = re->weapons[i];
                 } else {
-                    p[6u + i]  = 0u;
                     p[10u + i] = 0u;
+                    p[14u + i] = 0u;
+                    p[18u + i] = 0u;
+                    p[22u + i] = 0u;
                 }
+            }
+            break;
+        }
+        case S2CP_MSG_CONFIG_SYNC: {
+            const s2cp_config_sync_t *cs = &frame->body.config_sync;
+            uint8_t mode_bits = (uint8_t)(cs->flags &
+                (S2CP_CFG_SYNC_FLAG_AUTHORITATIVE | S2CP_CFG_SYNC_FLAG_REQUEST));
+            if (mode_bits == 0u ||
+                mode_bits == (uint8_t)(S2CP_CFG_SYNC_FLAG_AUTHORITATIVE | S2CP_CFG_SYNC_FLAG_REQUEST) ||
+                (cs->flags & S2CP_CFG_SYNC_RESERVED_MASK) != 0u) {
+                return S2CP_ERR_INVALID_ARG;
+            }
+            if (mode_bits == S2CP_CFG_SYNC_FLAG_REQUEST) {
+                if (cs->config_seq != 0u) {
+                    return S2CP_ERR_INVALID_ARG;
+                }
+                memset(p, 0, S2CP_PAYLOAD_CONFIG_SYNC_LEN);
+                p[2] = cs->flags;
+            } else {
+                if (cs->config_seq == 0u || !s2cp_cfg_sync_validate_values(cs)) {
+                    return S2CP_ERR_INVALID_ARG;
+                }
+                s2cp_write_u16_le(p + 0, cs->config_seq);
+                p[2] = cs->flags;
+                p[3] = cs->mimic_chest_chance_pct;
+                s2cp_write_u32_le(p + 4,  s2cp_float_to_bits(cs->event_interval_sec));
+                s2cp_write_u32_le(p + 8,  s2cp_float_to_bits(cs->chaos_event_interval_sec));
+                s2cp_write_u32_le(p + 12, s2cp_float_to_bits(cs->event_entry_delay_sec));
+                s2cp_write_u32_le(p + 16, s2cp_float_to_bits(cs->chaos_scale));
+                s2cp_write_u32_le(p + 20, s2cp_float_to_bits(cs->upgrade_kit_drop_scale));
+                s2cp_write_u32_le(p + 24, s2cp_float_to_bits(cs->elite_power_scale));
+                s2cp_write_u32_le(p + 28, s2cp_float_to_bits(cs->rival_squad_interval_sec));
+                s2cp_write_u32_le(p + 32, s2cp_config_sync_compute_hash(cs));
             }
             break;
         }
@@ -386,23 +503,76 @@ s2cp_status_t s2cp_decode_frame(const uint8_t *in_buf,
         }
         case S2CP_MSG_RIVAL_EVENT: {
             s2cp_rival_event_t *re = &out_frame->body.rival_event;
-            re->level_seed = s2cp_read_u32_le(p + 0);
-            re->event_kind = p[4];
-            re->squad_size = p[5];
-            if (re->event_kind > (uint8_t)S2CP_RIVAL_EVENT_ELIMINATED ||
-                re->squad_size < 1u || re->squad_size > 4u) {
+            re->level_seed     = s2cp_read_u32_le(p + 0);
+            re->event_kind     = p[4];
+            re->squad_size     = p[5];
+            re->floor_tier     = p[6];
+            re->module_count   = p[7];
+            re->bounty_credits = s2cp_read_u16_le(p + 8);
+            if (re->event_kind > (uint8_t)S2CP_RIVAL_EVENT_EXPIRED ||
+                re->squad_size < 1u || re->squad_size > 4u ||
+                re->floor_tier < 1u || re->floor_tier > 3u ||
+                re->module_count < 1u || re->module_count > 2u) {
                 return S2CP_ERR_BAD_LENGTH;
             }
             for (uint32_t i = 0u; i < 4u; ++i) {
                 if (i < (uint32_t)re->squad_size) {
-                    re->roles[i] = p[6u + i];
-                    re->perks[i] = p[10u + i];
-                    if (re->roles[i] > 7u || re->perks[i] > 9u) {
+                    re->roles[i]   = p[10u + i];
+                    re->perks_a[i] = p[14u + i];
+                    re->perks_b[i] = p[18u + i];
+                    re->weapons[i] = p[22u + i];
+                    if (re->roles[i] > 7u ||
+                        re->perks_a[i] > 9u ||
+                        (re->perks_b[i] > 9u && re->perks_b[i] != (uint8_t)S2CP_RIVAL_PERK_NONE_WIRE) ||
+                        re->weapons[i] > 9u) {
                         return S2CP_ERR_BAD_LENGTH;
                     }
                 } else {
-                    re->roles[i] = 0u;
-                    re->perks[i] = 0u;
+                    re->roles[i]   = 0u;
+                    re->perks_a[i] = 0u;
+                    re->perks_b[i] = 0u;
+                    re->weapons[i] = 0u;
+                }
+            }
+            break;
+        }
+        case S2CP_MSG_CONFIG_SYNC: {
+            s2cp_config_sync_t *cs = &out_frame->body.config_sync;
+            uint16_t seq = s2cp_read_u16_le(p + 0);
+            uint8_t flags = p[2];
+            uint8_t mode_bits = (uint8_t)(flags &
+                (S2CP_CFG_SYNC_FLAG_AUTHORITATIVE | S2CP_CFG_SYNC_FLAG_REQUEST));
+            if (mode_bits == 0u ||
+                mode_bits == (uint8_t)(S2CP_CFG_SYNC_FLAG_AUTHORITATIVE | S2CP_CFG_SYNC_FLAG_REQUEST) ||
+                (flags & S2CP_CFG_SYNC_RESERVED_MASK) != 0u) {
+                return S2CP_ERR_BAD_LENGTH;
+            }
+            cs->config_seq = seq;
+            cs->flags      = flags;
+            if (mode_bits == S2CP_CFG_SYNC_FLAG_REQUEST) {
+                if (seq != 0u) {
+                    return S2CP_ERR_BAD_LENGTH;
+                }
+                /* Settings payload bytes p[3..35] are ignored for REQUEST. */
+            } else {
+                if (seq == 0u) {
+                    return S2CP_ERR_BAD_LENGTH;
+                }
+                cs->mimic_chest_chance_pct   = p[3];
+                cs->event_interval_sec       = s2cp_bits_to_float(s2cp_read_u32_le(p + 4));
+                cs->chaos_event_interval_sec = s2cp_bits_to_float(s2cp_read_u32_le(p + 8));
+                cs->event_entry_delay_sec    = s2cp_bits_to_float(s2cp_read_u32_le(p + 12));
+                cs->chaos_scale              = s2cp_bits_to_float(s2cp_read_u32_le(p + 16));
+                cs->upgrade_kit_drop_scale   = s2cp_bits_to_float(s2cp_read_u32_le(p + 20));
+                cs->elite_power_scale        = s2cp_bits_to_float(s2cp_read_u32_le(p + 24));
+                cs->rival_squad_interval_sec = s2cp_bits_to_float(s2cp_read_u32_le(p + 28));
+                cs->config_hash              = s2cp_read_u32_le(p + 32);
+
+                if (!s2cp_cfg_sync_validate_values(cs)) {
+                    return S2CP_ERR_BAD_LENGTH;
+                }
+                if (cs->config_hash != s2cp_config_sync_compute_hash(cs)) {
+                    return S2CP_ERR_CHECKSUM_MISMATCH;
                 }
             }
             break;

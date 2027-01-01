@@ -1,6 +1,6 @@
 {
   "$type": "FlowFire.Framework.AssetManagement.ActionConfiguration, Framework",
-  "DebugName": "S2CP Compendium Mod - Rival Squad",
+  "DebugName": "S2CP Compendium Mod - Judge Contractor",
   "ResourceID": {
     "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
     "_depotID": {

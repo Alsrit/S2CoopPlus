@@ -390,7 +390,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Overheat damages chassis and releases a 6m thermal blast and pushback",
+      "EditorPathExplanation": "Overheat deals 40 + 9% max HP self-damage and releases a 6m 160-damage blast and pushback",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

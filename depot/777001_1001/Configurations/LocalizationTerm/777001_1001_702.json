@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Weakpoint kills pay flat Credits while unshielded health hits deduct Credits. Healing and base drops reduced.",
+    "-35% Credits Gain, -35% Healing Gain. Weakpoint kills pay +8 flat Credits, while unshielded health hits deduct 45 Credits.",
     null,
     null,
-    "Убийства в уязвимую точку дают премию кредитами, а ранения без щита списывают штраф. Лечение и добыча снижены.",
+    "-35% к получению кредитов, -35% к лечению. Убийства в уязвимую точку приносят +8 кредитов, а ранения без щита списывают 45 кредитов.",
     null,
     null,
     null,

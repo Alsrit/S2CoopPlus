@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier summary",
   "LanguagesValues": [
-    "High-heat power surge. Overheating burns and blasts.",
+    "+45% heat, >60% grants +15% dmg and +12% fire rate.",
     null,
     null,
-    "Высокий нагрев усиливает огонь. Перегрев бьёт по корпусу.",
+    "+45% к нагреву, при >60% даёт +15% урона и +12% к скорострельности.",
     null,
     null,
     null,

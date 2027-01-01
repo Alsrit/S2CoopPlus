@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Heavy recoil pushback, high deflection ricochet chance, moving accuracy, and flat armor penetration.",
+    "+300% Body Recoil knockback (+3.0 mult), +40% Recoil, +60% Deflection Ricochet Chance, +10% Moving Accuracy, +10 Armor Penetration.",
     null,
     null,
-    "Сильный откат при стрельбе, высокий шанс рикошета от брони, точность в движении и бронебойность.",
+    "+300% к отдаче корпуса (+3.0 множ.), +40% к отдаче, +60% к шансу рикошета от брони, +10% к точности в движении, +10 к бронебойности.",
     null,
     null,
     null,

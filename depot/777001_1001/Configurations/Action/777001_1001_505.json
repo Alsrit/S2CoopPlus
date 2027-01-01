@@ -360,7 +360,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Staying mobile grants modest speed, dodge, and moving accuracy",
+      "EditorPathExplanation": "Staying mobile (<0.25s still) grants +8% speed, +8 flat dodge, and +15% moving accuracy",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

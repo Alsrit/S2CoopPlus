@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "Lower max health and higher damage taken, rewarded with faster movement plus strong backstab and weakpoint damage. Enemies move faster and spot from afar.",
+    "Squad: -25% Health, +30% Damage Taken, +20% Backstab, +12% Weakpoint, +8% Speed. Hostiles: +30% speed, +30% detection, +25% damage, +20% health.",
     null,
     null,
-    "Ниже здоровье и выше получаемый урон, но растут скорость, урон в спину и по уязвимым точкам. Враги быстрее двигаются и замечают цель с большей дистанции.",
+    "Отряд: -25% к здоровью, +30% к урону по вам, +20% в спину, +12% по уязвимым точкам, +8% к скорости. Враги: +30% к скорости и обзору, +25% к урону, +20% к здоровью.",
     null,
     null,
     null,

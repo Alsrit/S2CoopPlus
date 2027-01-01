@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier summary",
   "LanguagesValues": [
-    "Slow, heavy gunfire with high weapon and elite damage.",
+    "-45% move while firing, -25% reload. +15% dmg/crit, +12% vs elites.",
     null,
     null,
-    "Медленнее стрельба и перезарядка. Выше урон по элите.",
+    "-45% к движению при стрельбе, -25% перезарядка. +15% урон, +12% по элитам.",
     null,
     null,
     null,

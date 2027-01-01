@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "Self and friendly explosions deal full lethal damage. Players gain weakpoint damage, armor penetration, and speed. Enemies hit harder but fear blasts too.",
+    "100% friendly blast damage (-100% friendly resist), -60% blast resist. Squad: +12% Weakpoint, +10 Armor Pen, +8% Speed. Hostiles: +35% damage, +25% health, -20% blast resist.",
     null,
     null,
-    "Свои и союзные взрывы наносят полный урон без защиты. Отряд получает бонус к урону по уязвимым точкам, бронебойности и скорости. Враги бьют сильнее, но уязвимы к взрывам.",
+    "100% урона от своих и союзных взрывов, -60% к защите от взрывов. Отряд: +12% по уязвимым точкам, +10 к бронебойности, +8% к скорости. Враги: +35% к урону, +25% к здоровью, -20% защиты от взрывов.",
     null,
     null,
     null,

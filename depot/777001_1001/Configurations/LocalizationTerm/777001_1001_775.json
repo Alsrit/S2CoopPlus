@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier summary",
   "LanguagesValues": [
-    "Low-HP frenzy. Reduced healing and max shield.",
+    "-45% heal, -35% shield. Below 50% HP: +15% dmg, +12% rate, +8% dodge.",
     null,
     null,
-    "Форсаж при малом здоровье. Слабее лечение и щит.",
+    "-45% лечения, -35% щита. Ниже 50% здоровья: +15% урона, +12% темпа.",
     null,
     null,
     null,

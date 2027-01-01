@@ -27,7 +27,8 @@ typedef enum s2cp_msg_type {
     S2CP_MSG_STATE_CHECKSUM = 4,
     S2CP_MSG_RESYNC         = 5,
     S2CP_MSG_CHEST_EVENT    = 6,
-    S2CP_MSG_RIVAL_EVENT    = 7
+    S2CP_MSG_RIVAL_EVENT    = 7,
+    S2CP_MSG_CONFIG_SYNC    = 8
 } s2cp_msg_type_t;
 
 /* Capability bits stored in s2cp_handshake_t.flags (backward-compatible with v1.1/v1.2 flags == 0). */
@@ -35,6 +36,7 @@ typedef enum s2cp_msg_type {
 #define S2CP_CAP_PING_PONG       (1u << 1)
 #define S2CP_CAP_RECONNECT_V1    (1u << 2)
 #define S2CP_CAP_6_MOD_SLOTS     (1u << 3)
+#define S2CP_CAP_CONFIG_SYNC     (1u << 4)
 
 /* Heartbeat flags stored in s2cp_heartbeat_t.flags. */
 #define S2CP_HB_FLAG_PING        0x01u
@@ -155,15 +157,54 @@ typedef struct s2cp_chest_event {
 /* Rival event kinds stored in s2cp_rival_event_t.event_kind. */
 #define S2CP_RIVAL_EVENT_DEPLOYED         0u
 #define S2CP_RIVAL_EVENT_ELIMINATED       1u
+#define S2CP_RIVAL_EVENT_EXPIRED          2u
+#define S2CP_RIVAL_PERK_NONE_WIRE         0xFFu
 
-/* Fixed wire size: 14 bytes */
+/* Fixed wire size: 26 bytes */
 typedef struct s2cp_rival_event {
     uint32_t level_seed;
     uint8_t  event_kind;
     uint8_t  squad_size;
+    uint8_t  floor_tier;
+    uint8_t  module_count;
+    uint16_t bounty_credits;
     uint8_t  roles[4];
-    uint8_t  perks[4];
+    uint8_t  perks_a[4];
+    uint8_t  perks_b[4];
+    uint8_t  weapons[4];
 } s2cp_rival_event_t;
+
+/* Config sync wire payload length and flags for S2CP_MSG_CONFIG_SYNC (36B payload / 52B frame). */
+#define S2CP_PAYLOAD_CONFIG_SYNC_LEN     36u
+#define S2CP_CFG_SYNC_FLAG_AUTHORITATIVE 0x01u
+#define S2CP_CFG_SYNC_FLAG_REQUEST       0x02u
+#define S2CP_CFG_SYNC_BIT_EVENT_DIR      0x04u
+#define S2CP_CFG_SYNC_BIT_VANILLA_BAL    0x08u
+#define S2CP_CFG_SYNC_BIT_FIX_PLATING    0x10u
+#define S2CP_CFG_SYNC_BIT_RIVAL_SQUAD    0x20u
+#define S2CP_CFG_SYNC_CANONICAL_MASK     0x3Cu
+#define S2CP_CFG_SYNC_RESERVED_MASK      0xC0u
+
+#if defined(__cplusplus)
+static_assert(S2CP_PAYLOAD_CONFIG_SYNC_LEN <= S2CP_MAX_PAYLOAD_SIZE, "CONFIG_SYNC exceeds 64B");
+#else
+_Static_assert(S2CP_PAYLOAD_CONFIG_SYNC_LEN <= S2CP_MAX_PAYLOAD_SIZE, "CONFIG_SYNC exceeds 64B");
+#endif
+
+/* Fixed wire size: 36 bytes (total frame 52 bytes <= S2CP_MAX_FRAME_SIZE 80) */
+typedef struct s2cp_config_sync {
+    uint16_t config_seq;
+    uint8_t  flags;
+    uint8_t  mimic_chest_chance_pct;
+    float    event_interval_sec;
+    float    chaos_event_interval_sec;
+    float    event_entry_delay_sec;
+    float    chaos_scale;
+    float    upgrade_kit_drop_scale;
+    float    elite_power_scale;
+    float    rival_squad_interval_sec;
+    uint32_t config_hash;
+} s2cp_config_sync_t;
 
 typedef struct s2cp_frame {
     uint8_t msg_type;
@@ -176,6 +217,7 @@ typedef struct s2cp_frame {
         s2cp_resync_msg_t     resync;
         s2cp_chest_event_t    chest_event;
         s2cp_rival_event_t    rival_event;
+        s2cp_config_sync_t    config_sync;
     } body;
 } s2cp_frame_t;
 
@@ -208,6 +250,9 @@ s2cp_status_t s2cp_encode_frame(const s2cp_frame_t *frame,
 s2cp_status_t s2cp_decode_frame(const uint8_t *in_buf,
                                 size_t in_len,
                                 s2cp_frame_t *out_frame);
+
+/* Canonical FNV-1a 32-bit hash over the 12 host-authoritative config values. */
+uint32_t s2cp_config_sync_compute_hash(const s2cp_config_sync_t *sync);
 
 /* Cross-platform Linux Proton <-> Windows Steam handshake compatibility check. */
 s2cp_handshake_compat_t s2cp_validate_handshake(const s2cp_handshake_t *local_hs,

@@ -1,9 +1,9 @@
 ========================================================================
-S2CoopPlus v1.3 — Установка для Windows Steam (кроссплей с Linux Proton)
+S2CoopPlus v1.6.0 — Установка для Windows Steam (кроссплей с Linux Proton)
 ========================================================================
 
 Что это:
-  S2CoopPlus v1.3 — модификация для клиента Synthetik 2 в Steam:
+  S2CoopPlus v1.6.0 — модификация для клиента Synthetik 2 в Steam:
   - Исправляет и усиливает сетевой код (адаптивные таймауты P2P 3с -> 15с,
     фильтр сбоев keepalive, очередь отложенных пикапов/магазинов/действий,
     стабилизация миникарты, кроссплейный протокол S2CP 0xF9 Linux <-> Windows
@@ -12,8 +12,9 @@ S2CoopPlus v1.3 — Установка для Windows Steam (кроссплей 
     хост резервирует слот (ReconnectGraceSeconds=90.0), клиент выполняет
     автоповтор при транзиентном обрыве и получает снимок текущего состояния
     уровня без зависания экрана загрузки.
-  - Добавляет 25 модификаторов сложности и увеличивает лимит выбираемых
-    модификаторов в лобби с 3 до 6 слотов (с автообновлением профиля).
+  - Добавляет 26 модификаторов сложности (включая добровольный контракт
+    "Судья-контрактник" (270) с точными числами и процентами в описаниях)
+    и увеличивает лимит выбираемых модификаторов в лобби с 3 до 6 слотов.
   - Добавляет 30 событий сектора (внешний реестр
     Depots\777001_1001\S2CoopPlus_events.json, локальная условная логика,
     анти-спам ротация, нативный спавн волн и EN/RU баннеры в HUD).
@@ -40,7 +41,26 @@ S2CoopPlus v1.3 — Установка для Windows Steam (кроссплей 
        powershell -ExecutionPolicy Bypass -File .\install_windows.ps1 -GameDir "D:\Games\Steam\steamapps\common\SYNTHETIK 2"
   5. Запускайте Synthetik 2 как обычно через Steam.
 
-Настройка S2CoopPlus.ini (рядом с Synthetik2.exe):
+Внутриигровое меню настроек [F8] (RU / EN) и кооп-синхронизация:
+  - Нажмите клавишу F8 в любой момент (в главном меню, лобби, меню паузы
+    или во время забега) либо нажмите кнопку "Настройки S2CoopPlus [F8]" в углу
+    экрана в меню, лобби или на паузе (работает на Windows Steam и Linux Proton).
+  - В меню можно мгновенно переключать язык RU / EN и редактировать 32
+    параметра S2CoopPlus.ini на вкладках «Сеть», «Геймплей» и «Диагностика».
+  - Кооп-синхронизация: при подключении к хосту его 12 геймплейных правил
+    отображаются клиенту в режиме только чтения без перезаписи локального
+    S2CoopPlus.ini (и возвращаются к локальным после выхода из лобби).
+  - Режим доступа: геймплейные правила редактируются только в главном меню и
+    в отряде/лобби до старта (хостом), а во время активного забега
+    блокируются в режиме просмотра. Локальные настройки HUD, диагностики и
+    клиентской сети (HudBannerPosition, LockMinimapNorth, LogLevel и [Netcode])
+    остаются редактируемыми всегда.
+  - Кнопка «Сохранить и применить» записывает доступные локальные изменения
+    в S2CoopPlus.ini и применяет 30 параметров сразу на лету (а хост в лобби
+    рассылает обновления клиентам); параметры EnableNetcodeFixes и
+    UnlockAllModifiersInLobby отмечены значком [Перезапуск].
+
+Настройка S2CoopPlus.ini вручную (рядом с Synthetik2.exe):
   - EnableEventDirector=0        — полностью отключить события сектора.
   - EventIntervalSeconds=120.0   — интервал между событиями сектора (с).
   - ChaosEventIntervalSeconds=60.0 — интервал при «Протоколе хаоса» (203).
@@ -49,10 +69,11 @@ S2CoopPlus v1.3 — Установка для Windows Steam (кроссплей 
 
 Совместная игра (кроссплей Linux + Windows):
   - У всех игроков (и на Linux Proton, и на Windows Steam) должен быть
-    установлен один и тот же архив S2CoopPlus v1.3 (включая Depot 777001_1001
+    установлен один и тот же архив S2CoopPlus v1.6.0 (включая Depot 777001_1001
     и файл S2CoopPlus_events.json).
   - При соединении хост и клиент автоматически обмениваются S2CP-рукопожатием,
-    сверяют хэш депо и синхронно запускают события сектора по общему зерну уровня.
+    сверяют хэш депо и синхронизируют 12 геймплейных правил хоста без
+    перезаписи локального S2CoopPlus.ini клиента.
   - После запуска проверьте файл S2CoopPlus.log в папке игры — там должно
     появиться сообщение "S2CoopPlus READY" с "events=30".
 
@@ -77,7 +98,7 @@ S2CoopPlus v1.3 — Установка для Windows Steam (кроссплей 
 
 
 ========================================================================
-S2CoopPlus v1.3 — Windows Steam Installation (Crossplay with Linux Proton)
+S2CoopPlus v1.6.0 — Windows Steam Installation (Crossplay with Linux Proton)
 ========================================================================
 
 1. Close Synthetik 2 if it is currently running.
@@ -87,20 +108,36 @@ S2CoopPlus v1.3 — Windows Steam Installation (Crossplay with Linux Proton)
    (If Steam is in a custom location, pass -GameDir "C:\Path\To\SYNTHETIK 2".)
 4. Launch Synthetik 2 normally via Steam.
    Check S2CoopPlus.log in the game folder for "S2CoopPlus READY" and "events=30".
-5. New in v1.3:
+5. In-game [F8] Configuration Editor (RU / EN) & Co-op Sync:
+   - Press F8 at any time (Main Menu, Lobby, Pause Menu, or mid-run) or click
+     the corner "S2CoopPlus [F8]" button in menus/lobby/pause (works on both
+     Windows Steam and Linux Proton Experimental).
+   - Switch between EN and RU in the header and view/edit all 32
+     S2CoopPlus.ini options across Netcode, Gameplay, and Diagnostics tabs.
+   - Co-op Host Sync: When connected to a host, the host's 12 gameplay-rule
+     settings display in read-only mode without overwriting your local
+     S2CoopPlus.ini (reverting to your local values upon leaving the lobby).
+   - Active-Run Lock: Gameplay rules are editable in the Main Menu and pre-run
+     Squad/Lobby (host only), and lock to view-only during active runs while
+     local UX/diagnostics/client netcode (HudBannerPosition, LockMinimapNorth,
+     LogLevel, [Netcode]) remain editable.
+   - "Save & Apply" writes editable local changes to S2CoopPlus.ini, applies
+     30 options live (and broadcasts to clients if saved by the lobby host);
+     EnableNetcodeFixes and UnlockAllModifiersInLobby carry a [Restart] badge.
+6. Key features:
    - Compendium tabs "Sector Events" and "Sector Modifiers" (unlocked right away).
-   - Lobby difficulty modifier limit raised from 3 to 6 slots (25 modifiers total).
+   - Lobby difficulty modifier limit raised from 3 to 6 slots (26 modifiers total).
    - Disable sector events anytime via the +0% "Quiet Sector" modifier or
      EnableEventDirector=0 in S2CoopPlus.ini.
    - Configure event cadence via EventIntervalSeconds=120.0 (normal) and
      ChaosEventIntervalSeconds=60.0 (Chaos Protocol 203) in S2CoopPlus.ini.
    - Hardened netcode and Reconnect/Rejoin support after disconnect
      (ReconnectGraceSeconds, AutoReconnectAttempts in S2CoopPlus.ini).
-6. All co-op players (Linux and Windows) should have the same S2CoopPlus v1.3
+7. All co-op players (Linux and Windows) should have the same S2CoopPlus
    package installed so Depot 777001_1001 (including S2CoopPlus_events.json)
    and the S2CP (0xF9) protocol match seamlessly. Events automatically pause once
    a floor is cleared until the next level transition.
-7. Collecting logs & reporting bugs:
+8. Collecting logs & reporting bugs:
    - Each launch rotates the previous non-empty S2CoopPlus.log to
      S2CoopPlus-prev.log so crash and disconnect logs are preserved.
    - Double-click collect_logs_windows.bat or run:
@@ -111,5 +148,5 @@ S2CoopPlus v1.3 — Windows Steam Installation (Crossplay with Linux Proton)
      DepotSelection.json, and diagnostics.txt (no Steam credentials or
      unrelated personal files). Attach it to your bug report (both Host and
      Client archives for co-op issues if available).
-8. To uninstall / roll back cleanly:
+9. To uninstall / roll back cleanly:
      powershell -ExecutionPolicy Bypass -File .\uninstall_windows.ps1

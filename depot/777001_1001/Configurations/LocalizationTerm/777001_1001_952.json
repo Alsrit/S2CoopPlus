@@ -1,6 +1,6 @@
 {
   "$type": "FlowFire.Framework.AssetManagement.Depots.ConfigurationTypes.Localization.LocalizationTermConfiguration, Framework",
-  "DebugName": "S2CP Mutator - Rival Squad Name",
+  "DebugName": "S2CP Mod - Judge Contractor Name",
   "ResourceID": {
     "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
     "_depotID": {
@@ -11,14 +11,14 @@
     "_idInDepot": 952
   },
   "ConfigState": 1,
-  "EditorDisplayName": "S2CP Mutator - Rival Squad Name",
+  "EditorDisplayName": "S2CP Mod - Judge Contractor Name",
   "LocalizationUsage": 1,
-  "TermContextDescription": "Difficulty modifier title",
+  "TermContextDescription": "Modifier title",
   "LanguagesValues": [
-    "Rival Squad",
+    "Judge Contractor",
     null,
     null,
-    "Вражеский отряд",
+    "Судья-контрактник",
     null,
     null,
     null,

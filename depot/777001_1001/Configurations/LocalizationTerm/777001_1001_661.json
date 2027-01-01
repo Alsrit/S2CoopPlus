@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "Standing still for 2s drains shield and increases damage taken. Staying mobile grants speed, dodge, and moving accuracy. Enemies spot you from afar.",
+    "Still >2s: +45% Damage Taken, +65% shield delay, -12% shield/2s. Moving: +8% Speed, +8% Dodge, +15% moving accuracy. Hostiles: +35% detection, +25% speed, damage, and health.",
     null,
     null,
-    "Остановка на 2 с снимает щит и повышает получаемый урон. Движение даёт скорость, уклонение и точность на ходу. Враги замечают вас с большего расстояния.",
+    "Остановка >2 с: +45% к урону по вам, +65% к паузе регенерации щита, -12% щита/2 с. В движении: +8% к скорости и уклонению, +15% к точности. Враги: +35% к обзору, +25% к скорости, урону и здоровью.",
     null,
     null,
     null,

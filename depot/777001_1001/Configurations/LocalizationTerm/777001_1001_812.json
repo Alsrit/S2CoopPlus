@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Hostiles gain higher max health and increased weapon damage.",
+    "+40% Max Health, +30% Weapon Damage, +15% Fire Rate.",
     null,
     null,
-    "Враги получают повышенный запас здоровья и усиленный урон оружием.",
+    "+40% к макс. здоровью, +30% к урону оружия, +15% к скорострельности.",
     null,
     null,
     null,

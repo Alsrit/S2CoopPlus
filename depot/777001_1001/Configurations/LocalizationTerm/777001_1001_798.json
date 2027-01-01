@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Higher recoil and deviation, offset by extra shot chance, no-ammo-cost chance, and bonus damage against armor.",
+    "+45% Recoil, +35% Deviation, +12% Extra Shot Chance, +8% No Ammo Cost Chance, +12% Damage vs Armor.",
     null,
     null,
-    "Растут отдача и разброс, но выше шанс лишнего выстрела, экономии боезапаса и урон по броне.",
+    "+45% к отдаче, +35% к разбросу, +12% к шансу дополнительного выстрела, +8% к шансу не тратить патрон, +12% к урону по броне.",
     null,
     null,
     null,

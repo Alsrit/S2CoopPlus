@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier summary",
   "LanguagesValues": [
-    "Hold tether range for buffs. Breaking range punishes.",
+    "In 14m/10m range: +8% dmg, +10% regen. Outside: +35% dmg taken.",
     null,
     null,
-    "Бонус в зоне связки. Разрыв дистанции повышает уязвимость.",
+    "В зоне 14/10 м: +8% к урону, +10% к щиту. Вне: +35% к урону по вам.",
     null,
     null,
     null,

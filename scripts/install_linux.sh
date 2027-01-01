@@ -120,7 +120,7 @@ from pathlib import Path
 src, dst = Path(sys.argv[1]), Path(sys.argv[2])
 old_map = {}
 sec = ""
-for line in dst.read_text(encoding="utf-8", errors="replace").splitlines():
+for line in dst.read_text(encoding="utf-8-sig", errors="replace").splitlines():
     t = line.strip()
     m_sec = re.match(r"^\[([^\]]+)\]$", t)
     if m_sec:
@@ -267,3 +267,4 @@ PYEOF
 
 echo "[install_linux] S2CoopPlus installed successfully."
 echo "[install_linux] You can now launch Synthetik 2 normally from Steam."
+echo "[install_linux] In-game settings menu: press [F8] (or click the corner settings button in menus) for the bilingual (RU / EN) S2CoopPlus.ini editor."

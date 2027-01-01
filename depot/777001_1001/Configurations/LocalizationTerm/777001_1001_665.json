@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier summary",
   "LanguagesValues": [
-    "Machines explode on death and enrage nearby units.",
+    "60% enemy death blasts, +35% fire rate frenzy. Weakpoint: +5% shield.",
     null,
     null,
-    "Враги взрываются при гибели и усиливают соседей.",
+    "60% взрывов врагов, форсаж +35% к темпу. Уязвимая точка: +5% щита, -25% нагрева.",
     null,
     null,
     null,

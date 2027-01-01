@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Hostiles deploy with higher max health and bonus armor.",
+    "+35% Max Health, +30 Armor, +20% Weapon Damage.",
     null,
     null,
-    "Враги выходят в бой с повышенным запасом здоровья и дополнительной бронёй.",
+    "+35% к макс. здоровью, +30 к броне, +20% к урону оружия.",
     null,
     null,
     null,

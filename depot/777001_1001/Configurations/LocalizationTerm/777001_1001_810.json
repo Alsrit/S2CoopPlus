@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Lower max shield and higher recoil, compensated by boss, elite, and loot bonuses plus flat Credits on multikills.",
+    "-30% Max Shield, +35% Recoil, +12% Boss Damage, +12% Elite Damage, +15% Pickup Find Chance. Multikills award +12 flat Credits.",
     null,
     null,
-    "Ниже макс. щит и сильнее отдача, но выше урон по боссам и элитам, шанс добычи и фиксированные кредиты за серии убийств.",
+    "-30% к макс. щиту, +35% к отдаче, +12% к урону по боссам и элитам, +15% к шансу добычи. Серии убийств приносят +12 кредитов.",
     null,
     null,
     null,

@@ -1,6 +1,6 @@
 {
   "$type": "FlowFire.Framework.AssetManagement.Depots.ConfigurationTypes.Localization.LocalizationTermConfiguration, Framework",
-  "DebugName": "S2CP Mutator - Rival Squad SecDesc",
+  "DebugName": "S2CP Mod - Judge Contractor SecDesc",
   "ResourceID": {
     "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
     "_depotID": {
@@ -11,14 +11,14 @@
     "_idInDepot": 954
   },
   "ConfigState": 1,
-  "EditorDisplayName": "S2CP Mutator - Rival Squad SecDesc",
+  "EditorDisplayName": "S2CP Mod - Judge Contractor SecDesc",
   "LocalizationUsage": 1,
-  "TermContextDescription": "Difficulty modifier short summary",
+  "TermContextDescription": "Modifier summary",
   "LanguagesValues": [
-    "Every 5 minutes a geared rival squad hunts you. Bounty on wipe.",
+    "1 squad/floor (1-4 units, +15%/+25%/+40% HP). 150-700 Credits.",
     null,
     null,
-    "Каждые 5 минут наступает отряд соперников с модулями. Награда за зачистку.",
+    "1 отряд/этаж (1-4 бойца, +15%/+25%/+40% здоровья). 150-700 кредитов.",
     null,
     null,
     null,

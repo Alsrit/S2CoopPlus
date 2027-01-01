@@ -1,6 +1,8 @@
 #include "il2cpp_api.h"
 #include "hook_x64.h"
 #include "chest_runtime.h"
+#include "config_ui.h"
+#include "../common/rival_contractor.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -12,6 +14,8 @@ static CRITICAL_SECTION      g_gp_cs;
 static bool                  g_gp_cs_init = false;
 static s2cp_event_director_t g_director;
 static s2cp_chest_director_t g_chest_dir;
+static s2cp_config_t         g_startup_cfg;
+static bool                  g_startup_cfg_init = false;
 
 static Il2CppObject * volatile g_entity_mgr      = NULL;
 static Il2CppObject * volatile g_sys_msg_mgr     = NULL;
@@ -91,15 +95,9 @@ static size_t                 g_pending_remote_chest_count = 0u;
 static s2cp_floor_chest_ref_t g_floor_chests[S2CP_CHEST_MAX_TRACKED];
 static size_t                 g_floor_chests_count = 0u;
 
-/* v1.5.0 Rival Squad Director state (Modifier 777001_1001_270) */
-#define S2CP_RIVAL_ROLE_COUNT         8u
-#define S2CP_RIVAL_PERK_COUNT         10u
-#define S2CP_RIVAL_WEAPON_COUNT       8u
-#define S2CP_RIVAL_MAX_SQUAD          4u
+/* v1.6.0 Judge Contractor Director state (Modifier 777001_1001_270) */
 #define S2CP_RIVAL_TRIGGER_ACT_BASE   1011u
 #define S2CP_RIVAL_PERK_ACT_BASE      941u
-#define S2CP_RIVAL_BOUNTY_ACT_ID      951u
-#define S2CP_RIVAL_WEAPON_ACT_BASE    1051u
 
 typedef struct s2cp_rival_role_def {
     uint32_t    trigger_action_id;
@@ -149,7 +147,13 @@ typedef struct s2cp_rival_slot {
     uint64_t entity_key;
 } s2cp_rival_slot_t;
 
-static float              g_rival_timer_sec           = 0.0f;
+static bool               g_rival_spawned_this_floor  = false;
+static bool               g_rival_expired             = false;
+static uint8_t            g_rival_floor_tier          = 1u;
+static uint8_t            g_rival_module_count        = 1u;
+static uint16_t           g_rival_bounty_credits      = 0u;
+static uint32_t           g_rival_bounty_action_id    = 0u;
+static float              g_rival_hp_bonus_mod        = 0.15f;
 static float              g_rival_hostile_poll_sec    = 0.0f;
 static float              g_rival_arm_window_sec      = 0.0f;
 static bool               g_rival_active              = false;
@@ -305,6 +309,7 @@ static const MethodInfo *g_mi_tm_get_ml_team   = NULL;
 static const MethodInfo *g_mi_camp_is_ended    = NULL;
 static const MethodInfo *g_mi_camp_is_mainmenu = NULL;
 static const MethodInfo *g_mi_camp_is_tutorial = NULL;
+static const MethodInfo *g_mi_fw_get_campaign  = NULL;
 static const MethodInfo *g_mi_sysmsg_add       = NULL;
 static const MethodInfo *g_mi_loca_update_str  = NULL;
 static const MethodInfo *g_mi_loca_clear_chg   = NULL;
@@ -1546,18 +1551,33 @@ static void show_rival_hud_banner(const s2cp_rival_event_t *evt) {
         return;
     }
 
-    char title_en[96];
-    char title_ru[96];
-    char desc_en[240];
-    char desc_ru[240];
+    char title_en[128];
+    char title_ru[128];
+    char desc_en[256];
+    char desc_ru[256];
+    uint16_t bounty = (evt->bounty_credits > 0u)
+                          ? evt->bounty_credits
+                          : s2cp_rival_bounty_credits(evt->floor_tier, evt->squad_size);
+
+    if (evt->event_kind == (uint8_t)S2CP_RIVAL_EVENT_EXPIRED) {
+        snprintf(title_en, sizeof(title_en), "CONTRACT EXPIRED");
+        snprintf(title_ru, sizeof(title_ru),
+                 "\xD0\x9A\xD0\x9E\xD0\x9D\xD0\xA2\xD0\xA0\xD0\x90\xD0\x9A\xD0\xA2 \xD0\x98\xD0\xA1\xD0\xA2\xD0\x81\xD0\x9A");
+        snprintf(desc_en, sizeof(desc_en), "Squad skipped before teleport. No penalty.");
+        snprintf(desc_ru, sizeof(desc_ru),
+                 "\xD0\x9E\xD1\x82\xD1\x80\xD1\x8F\xD0\xB4 \xD0\xBF\xD1\x80\xD0\xBE\xD0\xBF\xD1\x83\xD1\x89\xD0\xB5\xD0\xBD \xD0\xB4\xD0\xBE \xD1\x82\xD0\xB5\xD0\xBB\xD0\xB5\xD0\xBF\xD0\xBE\xD1\x80\xD1\x82\xD0\xB0. \xD0\x91\xD0\xB5\xD0\xB7 \xD1\x88\xD1\x82\xD1\x80\xD0\xB0\xD1\x84\xD0\xB0.");
+        enqueue_hud_banner_text(title_en, desc_en, title_ru, desc_ru);
+        return;
+    }
 
     if (evt->event_kind == (uint8_t)S2CP_RIVAL_EVENT_ELIMINATED) {
-        snprintf(title_en, sizeof(title_en), "RIVAL SQUAD ELIMINATED");
+        snprintf(title_en, sizeof(title_en), "CONTRACT COMPLETED");
         snprintf(title_ru, sizeof(title_ru),
-                 "\xD0\x92\xD0\xA0\xD0\x90\xD0\x96\xD0\x95\xD0\xA1\xD0\x9A\xD0\x98\xD0\x99 \xD0\x9E\xD0\xA2\xD0\xA0\xD0\xAF\xD0\x94 \xD0\x9B\xD0\x98\xD0\x9A\xD0\x92\xD0\x98\xD0\x94\xD0\x98\xD0\xA0\xD0\x9E\xD0\x92\xD0\x90\xD0\x9D");
-        snprintf(desc_en, sizeof(desc_en), "Bounty paid: +250 Credits each.");
+                 "\xD0\x9A\xD0\x9E\xD0\x9D\xD0\xA2\xD0\xA0\xD0\x90\xD0\x9A\xD0\xA2 \xD0\x92\xD0\xAB\xD0\x9F\xD0\x9E\xD0\x9B\xD0\x9D\xD0\x95\xD0\x9D");
+        snprintf(desc_en, sizeof(desc_en), "Bounty paid: +%u Credits each.", (unsigned)bounty);
         snprintf(desc_ru, sizeof(desc_ru),
-                 "\xD0\x9D\xD0\xB0\xD0\xB3\xD1\x80\xD0\xB0\xD0\xB4\xD0\xB0: +250 \xD0\xBA\xD1\x80\xD0\xB5\xD0\xB4\xD0\xB8\xD1\x82\xD0\xBE\xD0\xB2 \xD0\xBA\xD0\xB0\xD0\xB6\xD0\xB4\xD0\xBE\xD0\xBC\xD1\x83.");
+                 "\xD0\x9D\xD0\xB0\xD0\xB3\xD1\x80\xD0\xB0\xD0\xB4\xD0\xB0: +%u \xD0\xBA\xD1\x80\xD0\xB5\xD0\xB4\xD0\xB8\xD1\x82\xD0\xBE\xD0\xB2 \xD0\xBA\xD0\xB0\xD0\xB6\xD0\xB4\xD0\xBE\xD0\xBC\xD1\x83.",
+                 (unsigned)bounty);
         enqueue_hud_banner_text(title_en, desc_en, title_ru, desc_ru);
         return;
     }
@@ -1578,72 +1598,80 @@ static void show_rival_hud_banner(const s2cp_rival_event_t *evt) {
         snprintf(roles_ru + len_ru, sizeof(roles_ru) - len_ru, "%s%s",
                  (i > 0u) ? ", " : "", kRivalRoles[r].name_ru);
 
-        uint8_t p = (evt->perks[i] < S2CP_RIVAL_PERK_COUNT) ? evt->perks[i] : 0u;
-        if (perk_shown < 3u && (seen_perks & (1u << p)) == 0u) {
-            seen_perks |= (1u << p);
-            size_t plen_en = strlen(perks_en);
-            snprintf(perks_en + plen_en, sizeof(perks_en) - plen_en, "%s%s",
-                     (perk_shown > 0u) ? ", " : "", kRivalPerks[p].name_en);
-            size_t plen_ru = strlen(perks_ru);
-            snprintf(perks_ru + plen_ru, sizeof(perks_ru) - plen_ru, "%s%s",
-                     (perk_shown > 0u) ? ", " : "", kRivalPerks[p].name_ru);
-            ++perk_shown;
+        const uint8_t slot_perks[2] = {
+            (evt->perks_a[i] < S2CP_RIVAL_PERK_COUNT) ? evt->perks_a[i] : 0u,
+            evt->perks_b[i]
+        };
+        for (size_t k = 0u; k < 2u; ++k) {
+            uint8_t p = slot_perks[k];
+            if (p >= S2CP_RIVAL_PERK_COUNT) {
+                continue;
+            }
+            if (perk_shown < 3u && (seen_perks & (1u << p)) == 0u) {
+                seen_perks |= (1u << p);
+                size_t plen_en = strlen(perks_en);
+                snprintf(perks_en + plen_en, sizeof(perks_en) - plen_en, "%s%s",
+                         (perk_shown > 0u) ? ", " : "", kRivalPerks[p].name_en);
+                size_t plen_ru = strlen(perks_ru);
+                snprintf(perks_ru + plen_ru, sizeof(perks_ru) - plen_ru, "%s%s",
+                         (perk_shown > 0u) ? ", " : "", kRivalPerks[p].name_ru);
+                ++perk_shown;
+            }
         }
     }
 
-    snprintf(title_en, sizeof(title_en), "RIVAL SQUAD (%u)", (unsigned)evt->squad_size);
+    snprintf(title_en, sizeof(title_en), "JUDGE CONTRACT (%u)", (unsigned)evt->squad_size);
     snprintf(title_ru, sizeof(title_ru),
-             "\xD0\x92\xD0\xA0\xD0\x90\xD0\x96\xD0\x95\xD0\xA1\xD0\x9A\xD0\x98\xD0\x99 \xD0\x9E\xD0\xA2\xD0\xA0\xD0\xAF\xD0\x94 (%u)",
+             "\xD0\x9A\xD0\x9E\xD0\x9D\xD0\xA2\xD0\xA0\xD0\x90\xD0\x9A\xD0\xA2 \xD0\xA1\xD0\xA3\xD0\x94\xD0\xAC\xD0\x98 (%u)",
              (unsigned)evt->squad_size);
-    snprintf(desc_en, sizeof(desc_en), "%s advancing from far edge. Gear: %s.",
-             roles_en, perks_en);
+    snprintf(desc_en, sizeof(desc_en), "%s advancing. Gear: %s. Bounty: +%u Credits.",
+             roles_en, perks_en, (unsigned)bounty);
     snprintf(desc_ru, sizeof(desc_ru),
-             "%s \xD0\xBD\xD0\xB0 \xD0\xBF\xD0\xBE\xD0\xB4\xD1\x85\xD0\xBE\xD0\xB4\xD0\xB5. \xD0\x9C\xD0\xBE\xD0\xB4\xD1\x83\xD0\xBB\xD0\xB8: %s.",
-             roles_ru, perks_ru);
+             "%s \xD0\xBD\xD0\xB0 \xD0\xBF\xD0\xBE\xD0\xB4\xD1\x85\xD0\xBE\xD0\xB4\xD0\xB5. \xD0\x9C\xD0\xBE\xD0\xB4\xD1\x83\xD0\xBB\xD0\xB8: %s. \xD0\x9D\xD0\xB0\xD0\xB3\xD1\x80\xD0\xB0\xD0\xB4\xD0\xB0: +%u \xD0\xBA\xD1\x80\xD0\xB5\xD0\xB4\xD0\xB8\xD1\x82\xD0\xBE\xD0\xB2.",
+             roles_ru, perks_ru, (unsigned)bounty);
     enqueue_hud_banner_text(title_en, desc_en, title_ru, desc_ru);
-}
-
-static uint64_t rival_rng_next_u64(void) {
-    uint64_t z;
-    EnterCriticalSection(&g_gp_cs);
-    g_rival_rng_state += 0x9E3779B97F4A7C15ULL;
-    z = g_rival_rng_state;
-    LeaveCriticalSection(&g_gp_cs);
-    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
-    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
-    return z ^ (z >> 31);
-}
-
-static bool rival_squad_has_living_locked(void) {
-    if (!g_rival_active) return false;
-    if (g_rival_arm_window_sec > 0.0f) return true;
-    for (uint8_t i = 0u; i < g_rival_squad_size && i < S2CP_RIVAL_MAX_SQUAD; ++i) {
-        if (g_rival_slots[i].armed && !g_rival_slots[i].dead) {
-            return true;
-        }
-    }
-    return false;
 }
 
 static void complete_rival_squad_elimination_host(void) {
     s2cp_rival_event_t evt;
+    uint32_t bounty_act_id = 0u;
     memset(&evt, 0, sizeof(evt));
 
     EnterCriticalSection(&g_gp_cs);
-    if (!g_rival_active || g_rival_bounty_paid) {
+    if (!g_rival_active || g_teleporter_triggered || g_rival_expired || g_rival_bounty_paid) {
         LeaveCriticalSection(&g_gp_cs);
         return;
     }
-    g_rival_active      = false;
-    g_rival_bounty_paid = true;
+    g_rival_active         = false;
+    g_rival_bounty_paid    = true;
     g_rival_arm_window_sec = 0.0f;
-    evt.level_seed      = g_level_seed;
-    evt.event_kind      = (uint8_t)S2CP_RIVAL_EVENT_ELIMINATED;
-    evt.squad_size      = (g_rival_squad_size >= 1u && g_rival_squad_size <= S2CP_RIVAL_MAX_SQUAD)
-                              ? g_rival_squad_size : 1u;
-    for (uint8_t i = 0u; i < evt.squad_size; ++i) {
-        evt.roles[i] = g_rival_slots[i].role;
-        evt.perks[i] = g_rival_slots[i].perk_a;
+
+    uint8_t sq = (g_rival_squad_size >= 1u && g_rival_squad_size <= S2CP_RIVAL_MAX_SQUAD)
+                     ? g_rival_squad_size : 1u;
+    uint8_t tier = (g_rival_floor_tier >= 1u && g_rival_floor_tier <= 3u)
+                       ? g_rival_floor_tier : s2cp_rival_floor_to_tier(g_floor_index);
+    uint8_t mod_cnt = (g_rival_module_count >= 1u && g_rival_module_count <= 2u)
+                          ? g_rival_module_count : 1u;
+    uint16_t bounty_credits = (g_rival_bounty_credits > 0u)
+                                  ? g_rival_bounty_credits
+                                  : s2cp_rival_bounty_credits(tier, sq);
+    bounty_act_id = (g_rival_bounty_action_id >= 1081u && g_rival_bounty_action_id <= 1092u)
+                        ? g_rival_bounty_action_id
+                        : s2cp_rival_bounty_action_id(tier, sq);
+
+    evt.level_seed     = g_level_seed;
+    evt.event_kind     = (uint8_t)S2CP_RIVAL_EVENT_ELIMINATED;
+    evt.squad_size     = sq;
+    evt.floor_tier     = tier;
+    evt.module_count   = mod_cnt;
+    evt.bounty_credits = bounty_credits;
+    for (uint8_t i = 0u; i < sq; ++i) {
+        evt.roles[i]   = g_rival_slots[i].role;
+        evt.perks_a[i] = g_rival_slots[i].perk_a;
+        evt.perks_b[i] = (g_rival_slots[i].perk_b == S2CP_RIVAL_PERK_NONE)
+                             ? (uint8_t)S2CP_RIVAL_PERK_NONE_WIRE
+                             : g_rival_slots[i].perk_b;
+        evt.weapons[i] = g_rival_slots[i].weapon_idx;
     }
     LeaveCriticalSection(&g_gp_cs);
 
@@ -1653,7 +1681,7 @@ static void complete_rival_squad_elimination_host(void) {
     for (size_t i = 0u; i < pcount; ++i) {
         Il2CppObject *st = read_ptr_at(players[i], g_off_ent_stats);
         if (get_stats_health_pct(st) > 0.01f) {
-            if (apply_depot_action_to_entity(S2CP_RIVAL_BOUNTY_ACT_ID, players[i])) {
+            if (apply_depot_action_to_entity(bounty_act_id, players[i])) {
                 ++rewarded;
             }
         }
@@ -1662,11 +1690,28 @@ static void complete_rival_squad_elimination_host(void) {
     if (s2cp_net_is_multiplayer() && s2cp_net_is_host()) {
         (void)s2cp_net_broadcast_rival_event(&evt);
     }
-    s2cp_log(1, "Rival Squad eliminated: bounty 777001_1001_%u (+250 Credits) granted to %zu/%zu living players",
-             (unsigned)S2CP_RIVAL_BOUNTY_ACT_ID, rewarded, pcount);
+    s2cp_log(1, "Judge Contract eliminated: bounty 777001_1001_%u (+%u Credits) granted to %zu/%zu living players",
+             (unsigned)bounty_act_id, (unsigned)evt.bounty_credits, rewarded, pcount);
 }
 
 static void drain_remote_rival_events(void) {
+    bool has_pending = false;
+    EnterCriticalSection(&g_gp_cs);
+    has_pending = (g_pending_remote_rival_count > 0u);
+    LeaveCriticalSection(&g_gp_cs);
+    if (!has_pending) {
+        return;
+    }
+
+    if (s2cp_net_is_multiplayer() && !s2cp_net_is_host()) {
+        bool hud_ready = g_cfg.hud_banner_right
+                             ? (get_local_player_entity_for_hud() != NULL)
+                             : (g_sys_msg_mgr != NULL);
+        if (!hud_ready) {
+            return;
+        }
+    }
+
     s2cp_rival_event_t batch[S2CP_PENDING_REMOTE_CAP];
     size_t n = 0u;
 
@@ -1696,18 +1741,23 @@ static void drain_remote_rival_events(void) {
         LeaveCriticalSection(&g_gp_cs);
         if (!dup) {
             show_rival_hud_banner(re);
-            s2cp_log(1, "Client processed remote Rival Squad event (kind=%u squad=%u seed=%u)",
-                     (unsigned)re->event_kind, (unsigned)re->squad_size, (unsigned)re->level_seed);
+            s2cp_log(1, "Client processed remote Judge Contract event (kind=%u squad=%u tier=%u bounty=%u seed=%u)",
+                     (unsigned)re->event_kind, (unsigned)re->squad_size,
+                     (unsigned)re->floor_tier, (unsigned)re->bounty_credits,
+                     (unsigned)re->level_seed);
         }
     }
 }
 
 static void step_host_rival_squad_director(float step_dt, const s2cp_game_snapshot_t *snap) {
+    if (s2cp_net_is_multiplayer() && !s2cp_net_is_host()) {
+        return;
+    }
     if (!snap || g_cfg.vanilla_balance || !g_cfg.enable_rival_squad) {
         return;
     }
 
-    /* Advance arming window if a squad was recently deployed. */
+    /* Advance arming window if a contract squad was recently deployed. */
     bool check_post_arm_clear = false;
     bool arm_expired_empty    = false;
     EnterCriticalSection(&g_gp_cs);
@@ -1726,7 +1776,7 @@ static void step_host_rival_squad_director(float step_dt, const s2cp_game_snapsh
             if (armed_n == 0u) {
                 g_rival_active = false;
                 arm_expired_empty = true;
-            } else if (dead_n == armed_n) {
+            } else if (dead_n == armed_n && !g_teleporter_triggered && !g_rival_expired && !g_rival_bounty_paid) {
                 check_post_arm_clear = true;
             }
         }
@@ -1734,17 +1784,25 @@ static void step_host_rival_squad_director(float step_dt, const s2cp_game_snapsh
     LeaveCriticalSection(&g_gp_cs);
 
     if (arm_expired_empty) {
-        s2cp_log(1, "Rival Squad arming window expired with 0 matched spawns; timer re-armed");
+        s2cp_log(1, "Judge Contract arming window expired with 0 matched spawns; contract closed for this floor");
     }
     if (check_post_arm_clear) {
         complete_rival_squad_elimination_host();
         return;
     }
 
-    /* Strict gating: ONLY when modifier 270 is active, not Quiet Sector, not cleared/suspended,
-     * past floor entry delay, with living hostiles on the floor, and no active Rival Squad alive. */
+    /* Strict once-per-floor gating: ONLY when modifier 270 is active, not Quiet Sector,
+     * not cleared/teleporter/suspended, past floor entry delay, with living hostiles on the floor. */
     if (!is_rival_squad_mod_active() || is_quiet_sector_active() ||
         g_floor_cleared || g_teleporter_triggered || snap->suspend_triggers) {
+        return;
+    }
+
+    bool already_handled = false;
+    EnterCriticalSection(&g_gp_cs);
+    already_handled = (g_rival_spawned_this_floor || g_rival_active || g_rival_bounty_paid || g_rival_expired);
+    LeaveCriticalSection(&g_gp_cs);
+    if (already_handled) {
         return;
     }
 
@@ -1777,25 +1835,6 @@ static void step_host_rival_squad_director(float step_dt, const s2cp_game_snapsh
         return;
     }
 
-    float effective_interval = snap->chaos_protocol_active
-        ? fmaxf(60.0f, g_cfg.rival_squad_interval_sec * 0.6f)
-        : g_cfg.rival_squad_interval_sec;
-
-    bool should_deploy = false;
-    EnterCriticalSection(&g_gp_cs);
-    if (!rival_squad_has_living_locked()) {
-        g_rival_timer_sec += step_dt;
-        if (g_rival_timer_sec >= effective_interval) {
-            g_rival_timer_sec = 0.0f;
-            should_deploy = true;
-        }
-    }
-    LeaveCriticalSection(&g_gp_cs);
-
-    if (!should_deploy) {
-        return;
-    }
-
     Il2CppObject *players[8];
     size_t pcount = collect_players(players);
     Il2CppObject *primary = (pcount > 0u) ? players[0] : NULL;
@@ -1812,53 +1851,62 @@ static void step_host_rival_squad_director(float step_dt, const s2cp_game_snapsh
         return;
     }
 
-    uint32_t raw_n = (snap->living_player_count > 0u)
-                         ? (uint32_t)snap->living_player_count
-                         : ((pcount > 0u) ? (uint32_t)pcount : 1u);
-    uint8_t squad_n = (raw_n < 1u) ? 1u : ((raw_n > S2CP_RIVAL_MAX_SQUAD) ? (uint8_t)S2CP_RIVAL_MAX_SQUAD : (uint8_t)raw_n);
+    uint32_t living_players = (snap->living_player_count > 0u)
+                                  ? (uint32_t)snap->living_player_count
+                                  : ((pcount > 0u) ? (uint32_t)pcount : 1u);
 
-    /* Fisher-Yates partial shuffle over 0..7 so every Rival fighter has a distinct tactical role. */
-    uint8_t role_pool[S2CP_RIVAL_ROLE_COUNT];
-    for (uint8_t i = 0u; i < S2CP_RIVAL_ROLE_COUNT; ++i) {
-        role_pool[i] = i;
-    }
-    for (uint8_t i = 0u; i < squad_n; ++i) {
-        uint8_t j = (uint8_t)(i + (rival_rng_next_u64() % (uint64_t)(S2CP_RIVAL_ROLE_COUNT - i)));
-        uint8_t tmp = role_pool[i];
-        role_pool[i] = role_pool[j];
-        role_pool[j] = tmp;
-    }
-
+    s2cp_rival_contract_plan_t plan;
     s2cp_rival_event_t evt;
     memset(&evt, 0, sizeof(evt));
-    evt.level_seed = g_level_seed;
-    evt.event_kind = (uint8_t)S2CP_RIVAL_EVENT_DEPLOYED;
-    evt.squad_size = squad_n;
 
     EnterCriticalSection(&g_gp_cs);
+    if (g_rival_spawned_this_floor || g_rival_active || g_rival_bounty_paid || g_rival_expired) {
+        LeaveCriticalSection(&g_gp_cs);
+        return;
+    }
+    s2cp_rival_roll_contract(&g_rival_rng_state, g_floor_index, living_players, &plan);
+
     memset(g_rival_slots, 0, sizeof(g_rival_slots));
-    g_rival_squad_size     = squad_n;
-    g_rival_active         = true;
-    g_rival_bounty_paid    = false;
-    g_rival_arm_window_sec = 8.0f;
+    g_rival_spawned_this_floor = true;
+    g_rival_active             = true;
+    g_rival_bounty_paid        = false;
+    g_rival_expired            = false;
+    g_rival_arm_window_sec     = 8.0f;
     if (g_recent_spawn_grace_sec < 12.0f) {
         g_recent_spawn_grace_sec = 12.0f;
     }
-    for (uint8_t i = 0u; i < squad_n; ++i) {
-        uint8_t pa  = (uint8_t)(rival_rng_next_u64() % S2CP_RIVAL_PERK_COUNT);
-        uint8_t pb  = (uint8_t)((pa + 1u + (rival_rng_next_u64() % (S2CP_RIVAL_PERK_COUNT - 1u))) % S2CP_RIVAL_PERK_COUNT);
-        uint8_t wpn = (uint8_t)(rival_rng_next_u64() % S2CP_RIVAL_WEAPON_COUNT);
-        g_rival_slots[i].role       = role_pool[i];
-        g_rival_slots[i].perk_a     = pa;
-        g_rival_slots[i].perk_b     = pb;
-        g_rival_slots[i].weapon_idx = wpn;
-        evt.roles[i] = role_pool[i];
-        evt.perks[i] = pa;
+
+    g_rival_squad_size       = plan.squad_size;
+    g_rival_floor_tier       = plan.floor_tier;
+    g_rival_module_count     = plan.module_count;
+    g_rival_bounty_credits   = plan.bounty_credits;
+    g_rival_bounty_action_id = plan.bounty_action_id;
+    g_rival_hp_bonus_mod     = plan.hp_bonus_mod;
+
+    evt.level_seed     = g_level_seed;
+    evt.event_kind     = (uint8_t)S2CP_RIVAL_EVENT_DEPLOYED;
+    evt.squad_size     = plan.squad_size;
+    evt.floor_tier     = plan.floor_tier;
+    evt.module_count   = plan.module_count;
+    evt.bounty_credits = plan.bounty_credits;
+
+    for (uint8_t i = 0u; i < plan.squad_size && i < S2CP_RIVAL_MAX_SQUAD; ++i) {
+        g_rival_slots[i].role       = plan.roles[i];
+        g_rival_slots[i].perk_a     = plan.perks_a[i];
+        g_rival_slots[i].perk_b     = plan.perks_b[i];
+        g_rival_slots[i].weapon_idx = plan.weapons[i];
+
+        evt.roles[i]   = plan.roles[i];
+        evt.perks_a[i] = plan.perks_a[i];
+        evt.perks_b[i] = (plan.perks_b[i] == S2CP_RIVAL_PERK_NONE)
+                             ? (uint8_t)S2CP_RIVAL_PERK_NONE_WIRE
+                             : plan.perks_b[i];
+        evt.weapons[i] = plan.weapons[i];
     }
     LeaveCriticalSection(&g_gp_cs);
 
     uint8_t triggered = 0u;
-    for (uint8_t i = 0u; i < squad_n; ++i) {
+    for (uint8_t i = 0u; i < plan.squad_size && i < S2CP_RIVAL_MAX_SQUAD; ++i) {
         uint32_t act_id = S2CP_RIVAL_TRIGGER_ACT_BASE + (uint32_t)evt.roles[i];
         if (apply_depot_action_to_entity(act_id, primary)) {
             ++triggered;
@@ -1870,7 +1918,7 @@ static void step_host_rival_squad_director(float step_dt, const s2cp_game_snapsh
         g_rival_active = false;
         g_rival_arm_window_sec = 0.0f;
         LeaveCriticalSection(&g_gp_cs);
-        s2cp_log(1, "WARN: Rival Squad deploy failed to trigger any 1011..1018 wave action");
+        s2cp_log(1, "WARN: Judge Contract deploy failed to trigger any 1011..1018 wave action");
         return;
     }
 
@@ -1878,9 +1926,11 @@ static void step_host_rival_squad_director(float step_dt, const s2cp_game_snapsh
     if (s2cp_net_is_multiplayer() && s2cp_net_is_host()) {
         (void)s2cp_net_broadcast_rival_event(&evt);
     }
-    s2cp_log(1, "Rival Squad deployed (size=%u/%u triggered=%u interval=%.1fs chaos=%d roles=%u,%u,%u,%u)",
-             (unsigned)squad_n, (unsigned)raw_n, (unsigned)triggered,
-             effective_interval, snap->chaos_protocol_active ? 1 : 0,
+    s2cp_log(1, "Judge Contract deployed (floor=%u tier=%u size=%u/%u mods=%u bounty=%u[act=%u] triggered=%u roles=%u,%u,%u,%u)",
+             (unsigned)g_floor_index, (unsigned)plan.floor_tier,
+             (unsigned)plan.squad_size, (unsigned)living_players,
+             (unsigned)plan.module_count, (unsigned)plan.bounty_credits,
+             (unsigned)plan.bounty_action_id, (unsigned)triggered,
              (unsigned)evt.roles[0], (unsigned)evt.roles[1],
              (unsigned)evt.roles[2], (unsigned)evt.roles[3]);
 }
@@ -2568,7 +2618,7 @@ static void hk_set_seed(Il2CppObject *self, int32_t seed, const MethodInfo *mi) 
     if (orig_set_seed) orig_set_seed(self, seed, mi);
 
     EnterCriticalSection(&g_gp_cs);
-    bool is_next_floor = (g_floor_cleared && g_floor_index < UINT16_MAX);
+    bool is_next_floor = (g_teleporter_triggered && g_floor_index < UINT16_MAX);
     if (is_next_floor) {
         ++g_floor_index;
     } else {
@@ -2586,16 +2636,33 @@ static void hk_set_seed(Il2CppObject *self, int32_t seed, const MethodInfo *mi) 
     g_last_event_seq             = 0u;
     g_pending_remote_count       = 0u;
     g_pending_remote_chest_count = 0u;
-    g_pending_remote_rival_count = 0u;
+
+    size_t kept_rivals = 0u;
+    for (size_t i = 0u; i < g_pending_remote_rival_count; ++i) {
+        if (g_pending_remote_rivals[i].level_seed == (uint32_t)seed) {
+            if (kept_rivals != i) {
+                g_pending_remote_rivals[kept_rivals] = g_pending_remote_rivals[i];
+            }
+            ++kept_rivals;
+        }
+    }
+    g_pending_remote_rival_count = kept_rivals;
+
     g_floor_chests_count         = 0u;
     g_rival_active               = false;
     g_rival_bounty_paid          = false;
+    g_rival_expired              = false;
+    g_rival_spawned_this_floor   = false;
     g_rival_arm_window_sec       = 0.0f;
     g_rival_hostile_poll_sec     = 0.0f;
     g_rival_squad_size           = 0u;
+    g_rival_floor_tier           = 1u;
+    g_rival_module_count         = 1u;
+    g_rival_bounty_credits       = 0u;
+    g_rival_bounty_action_id     = 0u;
+    g_rival_hp_bonus_mod         = 0.15f;
     memset(g_rival_slots, 0, sizeof(g_rival_slots));
     if (!is_next_floor) {
-        g_rival_timer_sec           = 0.0f;
         g_has_last_client_rival_evt = false;
         g_rival_rng_state = ((uint64_t)g_level_seed ^ 0x736263705249564Cull)
                             + (s2cp_now_ms() * 0xD6E8FEB86659FD93ULL);
@@ -2687,14 +2754,61 @@ static void hk_set_seed(Il2CppObject *self, int32_t seed, const MethodInfo *mi) 
 
 static void hk_teleporter_triggered(Il2CppObject *self, Il2CppObject *entity, const MethodInfo *mi) {
     if (orig_teleporter_triggered) orig_teleporter_triggered(self, entity, mi);
+
+    bool expired_now = false;
+    s2cp_rival_event_t exp_evt;
+    memset(&exp_evt, 0, sizeof(exp_evt));
+
     EnterCriticalSection(&g_gp_cs);
     g_teleporter_triggered = true;
     g_floor_cleared = true;
     bool need_log = !g_floor_cleared_logged;
     g_floor_cleared_logged = true;
+
+    if ((!s2cp_net_is_multiplayer() || s2cp_net_is_host()) &&
+        g_rival_active && !g_rival_bounty_paid && !g_rival_expired) {
+        g_rival_active         = false;
+        g_rival_expired        = true;
+        g_rival_arm_window_sec = 0.0f;
+        expired_now            = true;
+
+        uint8_t sq = (g_rival_squad_size >= 1u && g_rival_squad_size <= S2CP_RIVAL_MAX_SQUAD)
+                         ? g_rival_squad_size : 1u;
+        uint8_t tier = (g_rival_floor_tier >= 1u && g_rival_floor_tier <= 3u)
+                           ? g_rival_floor_tier : s2cp_rival_floor_to_tier(g_floor_index);
+        uint8_t mod_cnt = (g_rival_module_count >= 1u && g_rival_module_count <= 2u)
+                              ? g_rival_module_count : 1u;
+        uint16_t bounty_credits = (g_rival_bounty_credits > 0u)
+                                      ? g_rival_bounty_credits
+                                      : s2cp_rival_bounty_credits(tier, sq);
+
+        exp_evt.level_seed     = g_level_seed;
+        exp_evt.event_kind     = (uint8_t)S2CP_RIVAL_EVENT_EXPIRED;
+        exp_evt.squad_size     = sq;
+        exp_evt.floor_tier     = tier;
+        exp_evt.module_count   = mod_cnt;
+        exp_evt.bounty_credits = bounty_credits;
+        for (uint8_t i = 0u; i < sq; ++i) {
+            exp_evt.roles[i]   = g_rival_slots[i].role;
+            exp_evt.perks_a[i] = g_rival_slots[i].perk_a;
+            exp_evt.perks_b[i] = (g_rival_slots[i].perk_b == S2CP_RIVAL_PERK_NONE)
+                                     ? (uint8_t)S2CP_RIVAL_PERK_NONE_WIRE
+                                     : g_rival_slots[i].perk_b;
+            exp_evt.weapons[i] = g_rival_slots[i].weapon_idx;
+        }
+    }
     LeaveCriticalSection(&g_gp_cs);
+
     if (need_log) {
         s2cp_log(1, "LevelEndTeleporter triggered; EventDirector suspended until next level");
+    }
+    if (expired_now) {
+        show_rival_hud_banner(&exp_evt);
+        if (s2cp_net_is_multiplayer() && s2cp_net_is_host()) {
+            (void)s2cp_net_broadcast_rival_event(&exp_evt);
+        }
+        s2cp_log(1, "Judge Contract expired cleanly at teleporter (floor=%u, tier=%u, squad=%u, no penalty)",
+                 (unsigned)g_floor_index, (unsigned)exp_evt.floor_tier, (unsigned)exp_evt.squad_size);
     }
 }
 
@@ -2840,7 +2954,7 @@ static void hk_sim_update(Il2CppObject *self, float dt, const MethodInfo *mi) {
             execute_native_event(&evt, is_mp, is_host);
         }
 
-        /* v1.5.0 Rival Squad Director (Modifier 270, 5-min continuous active-combat cadence). */
+        /* v1.6.0 Judge Contractor Director (Modifier 270, strictly once per floor). */
         step_host_rival_squad_director(step_dt, &snap);
 
         /* Periodic N6 deterministic state checksum sync in co-op (every 5s) */
@@ -2875,7 +2989,7 @@ static void hk_roguelite_died(Il2CppObject *self, Il2CppObject *entity, const Me
         if (g_kill_ts_count < 64u) ++g_kill_ts_count;
         if (is_boss) g_boss_just_killed = true;
 
-        if (g_rival_active && !g_rival_bounty_paid) {
+        if (g_rival_active && !g_rival_bounty_paid && !g_rival_expired && !g_teleporter_triggered) {
             bool matched = false;
             uint8_t armed_n = 0u;
             uint8_t dead_n  = 0u;
@@ -4090,7 +4204,13 @@ static void maybe_apply_host_entity_balance(Il2CppObject *entity) {
     if (s2cp_net_is_multiplayer() && !s2cp_net_is_host()) {
         return;
     }
-    if (g_cfg.elite_power_scale <= 0.001f && !g_cfg.fix_shield_drone_plating) {
+    bool rival_arming = false;
+    if (g_gp_cs_init) {
+        EnterCriticalSection(&g_gp_cs);
+        rival_arming = (g_rival_active && g_rival_arm_window_sec > 0.0f);
+        LeaveCriticalSection(&g_gp_cs);
+    }
+    if (g_cfg.elite_power_scale <= 0.001f && !g_cfg.fix_shield_drone_plating && !rival_arming) {
         return;
     }
     if (!is_hostile_nonboss_entity(entity)) {
@@ -4236,10 +4356,11 @@ static void maybe_apply_host_entity_balance(Il2CppObject *entity) {
         }
     }
 
-    /* v1.5.0 Rival Squad: arm newly spawned rival fighters matching expected role sub_ids during arming window. */
-    if (has_sub_id && g_rival_active && g_rival_arm_window_sec > 0.0f) {
+    /* v1.6.0 Judge Contractor: arm newly spawned contract fighters matching expected role sub_ids. */
+    if (has_sub_id && rival_arming) {
         int matched_slot = -1;
-        uint8_t role_idx = 0u, perk_a = 0u, perk_b = 0u, wpn_idx = 0u, sq_sz = 0u;
+        uint8_t role_idx = 0u, perk_a = 0u, perk_b = S2CP_RIVAL_PERK_NONE, wpn_idx = 0u, sq_sz = 0u;
+        float hp_bonus = 0.15f;
 
         EnterCriticalSection(&g_gp_cs);
         if (g_rival_active && g_rival_arm_window_sec > 0.0f) {
@@ -4266,6 +4387,7 @@ static void maybe_apply_host_entity_balance(Il2CppObject *entity) {
                         perk_b       = g_rival_slots[i].perk_b;
                         wpn_idx      = g_rival_slots[i].weapon_idx;
                         sq_sz        = g_rival_squad_size;
+                        hp_bonus     = g_rival_hp_bonus_mod;
                         break;
                     }
                 }
@@ -4275,22 +4397,25 @@ static void maybe_apply_host_entity_balance(Il2CppObject *entity) {
 
         if (matched_slot >= 0) {
             bool ok_a = apply_depot_action_to_entity(S2CP_RIVAL_PERK_ACT_BASE + (uint32_t)perk_a, entity);
-            bool ok_b = apply_depot_action_to_entity(S2CP_RIVAL_PERK_ACT_BASE + (uint32_t)perk_b, entity);
-            /* Equip 1 random cross-class weapon (1051..1058) on ALL 8/8 ranged humanoid roles. */
-            uint32_t wpn_act = S2CP_RIVAL_WEAPON_ACT_BASE + (uint32_t)(wpn_idx % S2CP_RIVAL_WEAPON_COUNT);
+            bool ok_b = false;
+            if (perk_b != S2CP_RIVAL_PERK_NONE && perk_b < S2CP_RIVAL_PERK_COUNT) {
+                ok_b = apply_depot_action_to_entity(S2CP_RIVAL_PERK_ACT_BASE + (uint32_t)perk_b, entity);
+            }
+            uint32_t wpn_act = s2cp_rival_weapon_action_id(wpn_idx);
             bool ok_w = apply_depot_action_to_entity(wpn_act, entity);
 
+            float hp_mult = 1.0f + hp_bonus;
             float old_cur_hp = 0.0f;
             bool has_cur_hp = invoke_get_f32(g_mi_stats_get_cur_hp, stats, &old_cur_hp);
-            if (scale_mvp_stat(stats, g_mi_stats_get_max_hp, g_mi_stats_set_max_hp, 1.35f, 0.0f) &&
+            if (scale_mvp_stat(stats, g_mi_stats_get_max_hp, g_mi_stats_set_max_hp, hp_mult, 0.0f) &&
                 has_cur_hp && old_cur_hp > 0.0f) {
-                (void)invoke_set_f32(g_mi_stats_set_cur_hp, stats, old_cur_hp * 1.35f);
+                (void)invoke_set_f32(g_mi_stats_set_cur_hp, stats, old_cur_hp * hp_mult);
             }
 
-            s2cp_log(1, "Rival Squad member armed (slot=%d/%u eid=%u role=%u sub_id=%d perks=%u[%d],%u[%d] wpn=%u[%d] hp=1.35x)",
+            s2cp_log(1, "Judge Contract member armed (slot=%d/%u eid=%u role=%u sub_id=%d perks=%u[%d],%u[%d] wpn=%u[%d] hp=%.2fx)",
                      matched_slot + 1, (unsigned)sq_sz, (unsigned)eid, (unsigned)role_idx, (int)sub_id,
                      (unsigned)perk_a, ok_a ? 1 : 0, (unsigned)perk_b, ok_b ? 1 : 0,
-                     (unsigned)wpn_act, ok_w ? 1 : 0);
+                     (unsigned)wpn_act, ok_w ? 1 : 0, hp_mult);
         }
     }
 }
@@ -4913,6 +5038,7 @@ bool s2cp_gameplay_hooks_install(void) {
     g_mi_camp_is_ended    = s2cp_il2cpp_find_method(g_cls_campaign, "get_IsEnded", 0);
     g_mi_camp_is_mainmenu = s2cp_il2cpp_find_method(g_cls_campaign, "get_IsMainMenuCampaign", 0);
     g_mi_camp_is_tutorial = s2cp_il2cpp_find_method(g_cls_campaign, "get_IsTutorialCampaign", 0);
+    g_mi_fw_get_campaign  = s2cp_il2cpp_find_method(g_cls_fw_env, "get_Campaign", 0);
     g_mi_sysmsg_add       = s2cp_il2cpp_find_method(g_cls_sys_msg_mgr, "AddMessage", 1);
     g_mi_loca_update_str  = s2cp_il2cpp_find_method(g_cls_loca_str_evt, "UpdateString", 1);
     g_mi_loca_clear_chg   = s2cp_il2cpp_find_method(g_cls_loca_str_evt, "ClearChangeHandler", 0);
@@ -5295,8 +5421,14 @@ bool s2cp_gameplay_hooks_install(void) {
 
     ensure_switchable_slots_six();
 
-    s2cp_log(1, "Gameplay hooks installed: %d active (VanillaBalance=%d UpgradeKitDropScale=%.2f ElitePowerScale=%.2f FixShieldDronePlating=%d HudBannerPosition=%s)",
+    g_startup_cfg = g_cfg;
+    g_startup_cfg_init = true;
+
+    bool ui_ok = s2cp_config_ui_install();
+
+    s2cp_log(1, "Gameplay hooks installed: %d active (config_ui=%s VanillaBalance=%d UpgradeKitDropScale=%.2f ElitePowerScale=%.2f FixShieldDronePlating=%d HudBannerPosition=%s)",
              installed,
+             ui_ok ? "OK" : "PARTIAL",
              g_cfg.vanilla_balance ? 1 : 0,
              g_cfg.upgrade_kit_drop_scale,
              g_cfg.elite_power_scale,
@@ -5306,6 +5438,7 @@ bool s2cp_gameplay_hooks_install(void) {
 }
 
 void s2cp_gameplay_hooks_shutdown(void) {
+    s2cp_config_ui_shutdown();
     if (g_gp_cs_init) {
         DeleteCriticalSection(&g_gp_cs);
         g_gp_cs_init = false;
@@ -5519,6 +5652,7 @@ bool s2cp_gameplay_apply_resync_state(const s2cp_resync_snapshot_t *snap) {
     g_floor_cleared                      = g_director.floor_cleared;
     g_last_suspend_triggers              = ((snap->flags & 0x02u) != 0u);
     g_quiet_sector_logged                = false;
+    g_has_last_client_rival_evt          = false;
     InterlockedExchange(&g_desync_reconcile_pending, 0);
     LeaveCriticalSection(&g_gp_cs);
 
@@ -5549,4 +5683,196 @@ bool s2cp_gameplay_consume_desync_reconcile(uint32_t *out_last_event_seq) {
         *out_last_event_seq = seq;
     }
     return true;
+}
+
+bool s2cp_gameplay_export_active_rival_event(s2cp_rival_event_t *out_evt) {
+    if (!out_evt || !g_gp_cs_init) {
+        return false;
+    }
+    memset(out_evt, 0, sizeof(*out_evt));
+
+    EnterCriticalSection(&g_gp_cs);
+    if (!g_rival_active || g_rival_bounty_paid || g_rival_expired ||
+        g_teleporter_triggered || g_rival_squad_size < 1u ||
+        g_rival_squad_size > S2CP_RIVAL_MAX_SQUAD) {
+        LeaveCriticalSection(&g_gp_cs);
+        return false;
+    }
+
+    uint8_t sq = g_rival_squad_size;
+    uint8_t tier = (g_rival_floor_tier >= 1u && g_rival_floor_tier <= 3u)
+                       ? g_rival_floor_tier : s2cp_rival_floor_to_tier(g_floor_index);
+    uint8_t mod_cnt = (g_rival_module_count >= 1u && g_rival_module_count <= 2u)
+                          ? g_rival_module_count : 1u;
+    uint16_t bounty_credits = (g_rival_bounty_credits > 0u)
+                                  ? g_rival_bounty_credits
+                                  : s2cp_rival_bounty_credits(tier, sq);
+
+    out_evt->level_seed     = g_level_seed;
+    out_evt->event_kind     = (uint8_t)S2CP_RIVAL_EVENT_DEPLOYED;
+    out_evt->squad_size     = sq;
+    out_evt->floor_tier     = tier;
+    out_evt->module_count   = mod_cnt;
+    out_evt->bounty_credits = bounty_credits;
+    for (uint8_t i = 0u; i < sq; ++i) {
+        out_evt->roles[i]   = g_rival_slots[i].role;
+        out_evt->perks_a[i] = g_rival_slots[i].perk_a;
+        out_evt->perks_b[i] = (g_rival_slots[i].perk_b == S2CP_RIVAL_PERK_NONE)
+                                  ? (uint8_t)S2CP_RIVAL_PERK_NONE_WIRE
+                                  : g_rival_slots[i].perk_b;
+        out_evt->weapons[i] = g_rival_slots[i].weapon_idx;
+    }
+    LeaveCriticalSection(&g_gp_cs);
+    return true;
+}
+
+bool s2cp_ui_use_russian(void) {
+    return use_russian_ui();
+}
+
+static bool read_campaign_bool_prop(const MethodInfo *mi, Il2CppObject *camp, bool *out_val) {
+    if (!mi || !camp || !out_val || !g_il2cpp.object_unbox || !s2cp_is_readable_ptr(camp, 32u)) {
+        return false;
+    }
+    bool ok = false;
+    Il2CppObject *res = s2cp_il2cpp_invoke_safe(mi, camp, NULL, &ok);
+    if (!ok || !res) {
+        return false;
+    }
+    const uint8_t *b = (const uint8_t *)g_il2cpp.object_unbox(res);
+    if (!b || !s2cp_is_readable_ptr(b, 1u)) {
+        return false;
+    }
+    *out_val = (*b != 0u);
+    return true;
+}
+
+bool s2cp_gameplay_is_in_active_run(void) {
+    if (!g_il2cpp.ready) {
+        return false;
+    }
+
+    if (g_mi_fw_get_campaign) {
+        bool ok_camp = false;
+        Il2CppObject *camp = s2cp_il2cpp_invoke_safe(g_mi_fw_get_campaign, NULL, NULL, &ok_camp);
+        if (ok_camp) {
+            if (!camp || !s2cp_is_readable_ptr(camp, 32u)) {
+                return false;
+            }
+            bool flag = false;
+            if (read_campaign_bool_prop(g_mi_camp_is_mainmenu, camp, &flag) && flag) {
+                return false;
+            }
+            if (read_campaign_bool_prop(g_mi_camp_is_ended, camp, &flag) && flag) {
+                return false;
+            }
+
+            /* Campaign is active (!IsMainMenuCampaign && !IsEnded).
+             * During floor transitions, hk_set_seed and hk_entmgr_destroy intentionally clear
+             * g_active_gamemode / g_entity_mgr; treat that transient window as active run. */
+            Il2CppObject *em = g_entity_mgr;
+            Il2CppObject *gm = g_active_gamemode;
+            if (!em || !gm || !s2cp_is_readable_ptr(em, 32u) || !s2cp_is_readable_ptr(gm, 64u)) {
+                return true;
+            }
+            if (g_mi_gm_get_state && g_il2cpp.object_unbox) {
+                bool ok_st = false;
+                Il2CppObject *st_res = s2cp_il2cpp_invoke_safe(g_mi_gm_get_state, gm, NULL, &ok_st);
+                if (ok_st && st_res) {
+                    const int32_t *st_ptr = (const int32_t *)g_il2cpp.object_unbox(st_res);
+                    if (st_ptr && s2cp_is_readable_ptr(st_ptr, sizeof(int32_t))) {
+                        int32_t gm_state = *st_ptr;
+                        /* GameModeState: PreGame=0, Loading=1, WaitingToStart=2, Running=3, WaitingToEnd=4, Finished=5, Abort=6 */
+                        return (gm_state >= 1 && gm_state <= 4);
+                    }
+                }
+            }
+            return true;
+        }
+    }
+
+    /* Fallback if FrameworkEnvironment.get_Campaign could not be resolved */
+    Il2CppObject *em = g_entity_mgr;
+    Il2CppObject *gm = g_active_gamemode;
+    if (!em || !gm || !s2cp_is_readable_ptr(em, 32u) || !s2cp_is_readable_ptr(gm, 64u)) {
+        return false;
+    }
+    if (g_off_gm_campaign >= 0) {
+        Il2CppObject *camp = read_ptr_at(gm, g_off_gm_campaign);
+        if (camp && s2cp_is_readable_ptr(camp, 32u)) {
+            bool flag = false;
+            if (read_campaign_bool_prop(g_mi_camp_is_mainmenu, camp, &flag) && flag) {
+                return false;
+            }
+            if (read_campaign_bool_prop(g_mi_camp_is_ended, camp, &flag) && flag) {
+                return false;
+            }
+        }
+    }
+    if (g_mi_gm_get_state && g_il2cpp.object_unbox) {
+        bool ok_st = false;
+        Il2CppObject *st_res = s2cp_il2cpp_invoke_safe(g_mi_gm_get_state, gm, NULL, &ok_st);
+        if (ok_st && st_res) {
+            const int32_t *st_ptr = (const int32_t *)g_il2cpp.object_unbox(st_res);
+            if (st_ptr && s2cp_is_readable_ptr(st_ptr, sizeof(int32_t))) {
+                int32_t gm_state = *st_ptr;
+                return (gm_state >= 1 && gm_state <= 4);
+            }
+        }
+    }
+    return false;
+}
+
+void s2cp_gameplay_get_startup_config(s2cp_config_t *out_cfg) {
+    if (!out_cfg) {
+        return;
+    }
+    if (g_startup_cfg_init) {
+        *out_cfg = g_startup_cfg;
+    } else {
+        *out_cfg = g_cfg;
+    }
+}
+
+void s2cp_gameplay_apply_live_config(const s2cp_config_t *cfg) {
+    if (!cfg) {
+        return;
+    }
+    s2cp_config_t clean = *cfg;
+    s2cp_config_sanitize(&clean);
+
+    if (g_gp_cs_init) {
+        EnterCriticalSection(&g_gp_cs);
+        g_cfg = clean;
+        g_director.enabled = clean.enable_event_director;
+        if (clean.enable_event_director) {
+            g_ini_disabled_logged = false;
+        }
+        s2cp_event_director_set_intervals(&g_director,
+                                          clean.event_interval_sec,
+                                          clean.chaos_event_interval_sec);
+        s2cp_event_director_set_entry_delay(&g_director, clean.event_entry_delay_sec);
+        g_chest_dir.mimic_chance_pct = (clean.mimic_chest_chance_pct <= 100u)
+                                           ? clean.mimic_chest_chance_pct
+                                           : 100u;
+        LeaveCriticalSection(&g_gp_cs);
+    } else {
+        g_cfg = clean;
+    }
+
+    s2cp_log(1, "ConfigUI: applied live gameplay config (events=%d interval=%.1fs/%.1fs entry=%.1fs mimic=%u%% chaos=%.2f vanilla=%d kit=%.2f elite=%.2f plating=%d banner=%s rival=%d rivalInt=%.0fs log=%d)",
+             clean.enable_event_director ? 1 : 0,
+             clean.event_interval_sec,
+             clean.chaos_event_interval_sec,
+             clean.event_entry_delay_sec,
+             (unsigned)clean.mimic_chest_chance_pct,
+             clean.chaos_scale,
+             clean.vanilla_balance ? 1 : 0,
+             clean.upgrade_kit_drop_scale,
+             clean.elite_power_scale,
+             clean.fix_shield_drone_plating ? 1 : 0,
+             clean.hud_banner_right ? "right" : "top",
+             clean.enable_rival_squad ? 1 : 0,
+             clean.rival_squad_interval_sec,
+             (int)clean.log_level);
 }

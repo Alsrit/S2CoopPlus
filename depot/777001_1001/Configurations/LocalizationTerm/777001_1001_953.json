@@ -1,6 +1,6 @@
 {
   "$type": "FlowFire.Framework.AssetManagement.Depots.ConfigurationTypes.Localization.LocalizationTermConfiguration, Framework",
-  "DebugName": "S2CP Mutator - Rival Squad Desc",
+  "DebugName": "S2CP Mod - Judge Contractor Desc",
   "ResourceID": {
     "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
     "_depotID": {
@@ -11,14 +11,14 @@
     "_idInDepot": 953
   },
   "ConfigState": 1,
-  "EditorDisplayName": "S2CP Mutator - Rival Squad Desc",
+  "EditorDisplayName": "S2CP Mod - Judge Contractor Desc",
   "LocalizationUsage": 1,
-  "TermContextDescription": "Difficulty modifier description",
+  "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "Every 5 minutes a rival hunting squad matching team size advances from the far edge with random combat modules. Clear the squad for 250 Credits each.",
+    "1 geared squad per floor (1-4 units, +15%/+25%/+40% HP by tier, 1-2 modules, max 1 heavy weapon on Floor 3+). Eliminate before teleport for 150-700 Credits, or skip freely.",
     null,
     null,
-    "Каждые 5 минут с дальнего края карты наступает вражеский отряд по числу игроков со случайными модулями. За полную зачистку 250 кредитов каждому.",
+    "1 отряд на этаж (1-4 бойца, +15%/+25%/+40% здоровья по уровню, 1-2 модуля, до 1 тяжёлого на 3+ этаже). Устраните до телепорта за 150-700 кредитов или пропустите без штрафа.",
     null,
     null,
     null,

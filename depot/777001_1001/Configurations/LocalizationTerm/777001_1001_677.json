@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier summary",
   "LanguagesValues": [
-    "Lethal friendly blasts. Bonus weakpoint and armor pen.",
+    "100% friendly blast dmg, -60% blast resist. +12% weakpoint, +10 pen.",
     null,
     null,
-    "Смертельные союзные взрывы. Бонус к уязвимым точкам и бронебойности.",
+    "100% урона союзных взрывов, -60% защиты. +12% по уязвимым, +10 бронебойность.",
     null,
     null,
     null,

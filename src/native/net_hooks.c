@@ -40,6 +40,31 @@ static volatile LONG g_is_host             = 0;
 static volatile LONG g_is_multiplayer      = 0;
 static uint64_t      g_last_cli_tick_ms    = 0ULL;
 
+typedef enum s2cp_lobby_role {
+    S2CP_LOBBY_ROLE_NONE = 0,
+    S2CP_LOBBY_ROLE_HOST = 1,
+    S2CP_LOBBY_ROLE_CLIENT = 2
+} s2cp_lobby_role_t;
+
+/* Local vs host-authoritative config isolation & dual-path sync state (guarded by g_net_cs) */
+static s2cp_config_t     g_local_cfg;
+static bool              g_local_cfg_init          = false;
+static s2cp_config_t     g_remote_host_cfg;
+static bool              g_has_remote_host_cfg     = false;
+static uint16_t          g_remote_host_seq         = 0u;
+static uint32_t          g_remote_host_hash        = 0u;
+static uint16_t          g_host_config_seq         = 1u;
+static s2cp_lobby_role_t g_lobby_role              = S2CP_LOBBY_ROLE_NONE;
+static bool              g_lobby_is_host           = false;
+static uint64_t          g_last_lobby_poll_ms      = 0ULL;
+static uint64_t          g_last_lobby_req_ms       = 0ULL;
+static uint64_t          g_last_pushed_lobby_id    = 0ULL;
+static uint16_t          g_last_pushed_seq         = 0u;
+static uint32_t          g_last_pushed_cfg_hash    = 0u;
+static uint64_t          g_last_pushed_peers_sig   = 0ULL;
+static uint64_t          g_client_cfg_req_last_ms  = 0ULL;
+static uint32_t          g_client_cfg_req_retries  = 0u;
+
 /* Client-side anti-replay & peer capabilities */
 static uint32_t      g_client_last_event_seq    = 0u;
 static uint64_t      g_client_replay_bitmap64   = 0ULL;
@@ -118,6 +143,7 @@ static Il2CppClass *g_cls_actions_ser_cli  = NULL;
 static Il2CppClass *g_cls_iactions_ser     = NULL;
 static Il2CppClass *g_cls_shops_ser        = NULL;
 static Il2CppClass *g_cls_lobby_mgr        = NULL;
+static Il2CppClass *g_cls_s2_steam_mgr     = NULL;
 static Il2CppClass *g_cls_loading_mgr      = NULL;
 static Il2CppClass *g_cls_fw_env           = NULL;
 static Il2CppClass *g_cls_campaign         = NULL;
@@ -233,6 +259,7 @@ static int32_t g_off_s2net_gamemanager     = -1;
 static int32_t g_off_shops_recv_ids        = -1;
 static int32_t g_off_lobby_mgr_lobby       = -1;
 static int32_t g_off_lobby_mgr_state       = -1;
+static int32_t g_off_steam_mgr_lobby       = -1;
 
 static int32_t g_off_list_items            = -1;
 static int32_t g_off_list_size             = -1;
@@ -284,6 +311,10 @@ static const MethodInfo *g_mi_ds_write_byte         = NULL;
 static const MethodInfo *g_mi_lobby_clear_mismatch  = NULL;
 static const MethodInfo *g_mi_lobby_join_other      = NULL;
 static const MethodInfo *g_mi_lobby_leave_ffg       = NULL;
+static const MethodInfo *g_mi_lobby_my_part         = NULL;
+static const MethodInfo *g_mi_lobby_parts           = NULL;
+static const MethodInfo *g_mi_lobby_open_sp         = NULL;
+static const MethodInfo *g_mi_steam_mgr_update      = NULL;
 static const MethodInfo *g_mi_loading_disable       = NULL;
 static const MethodInfo *g_mi_fw_get_campaign       = NULL;
 static const MethodInfo *g_mi_campaign_end_2        = NULL;
@@ -399,6 +430,7 @@ typedef void (*fn_void_i32_obj_t)(Il2CppObject *self, int32_t a1, Il2CppObject *
 typedef void (*fn_void_f32_t)(Il2CppObject *self, float arg, const MethodInfo *mi);
 typedef void (*fn_void_u8_t)(Il2CppObject *self, uint8_t arg, const MethodInfo *mi);
 typedef void (*fn_void_obj_u8_t)(Il2CppObject *self, Il2CppObject *a1, uint8_t a2, const MethodInfo *mi);
+typedef uint8_t (*fn_lobby_open_sp_t)(Il2CppObject *self, Il2CppObject *in_campaign, uint8_t in_hot_start, const MethodInfo *mi);
 typedef struct s2cp_quat {
     float x;
     float y;
@@ -500,6 +532,8 @@ static s2cp_hook_t g_hk_lobby_leave_ffg;
 static s2cp_hook_t g_hk_lobby_leave;
 static s2cp_hook_t g_hk_lobby_leave_mp;
 static s2cp_hook_t g_hk_lobby_removed;
+static s2cp_hook_t g_hk_lobby_open_sp;
+static s2cp_hook_t g_hk_steam_mgr_update;
 
 static s2cp_hook_t g_hk_loading_show3;
 static s2cp_hook_t g_hk_loading_disable;
@@ -594,6 +628,8 @@ static fn_sret_obj1_t        orig_lobby_leave_ffg       = NULL;
 static fn_sret_bool2_t       orig_lobby_leave           = NULL;
 static fn_sret_void0_t       orig_lobby_leave_mp        = NULL;
 static fn_void_i32_t         orig_lobby_removed         = NULL;
+static fn_lobby_open_sp_t    orig_lobby_open_sp         = NULL;
+static fn_void0_t            orig_steam_mgr_update      = NULL;
 
 static fn_sret_loading3_t    orig_loading_show3         = NULL;
 static fn_sret_void0_t       orig_loading_disable       = NULL;
@@ -887,6 +923,16 @@ static Il2CppClass *find_nested_class(Il2CppClass *parent, const char *nested_na
         if (nm && strcmp(nm, nested_name) == 0) {
             return nt;
         }
+    }
+    return NULL;
+}
+
+static const MethodInfo *find_method_hier(Il2CppClass *cls, const char *name, int argc) {
+    Il2CppClass *cur = cls;
+    for (int depth = 0; depth < 16 && cur; ++depth) {
+        const MethodInfo *m = s2cp_il2cpp_find_method(cur, name, argc);
+        if (m) return m;
+        cur = g_il2cpp.class_get_parent ? g_il2cpp.class_get_parent(cur) : NULL;
     }
     return NULL;
 }
@@ -1924,12 +1970,778 @@ static void send_local_handshake(bool as_server, Il2CppObject *target_session, i
     frame.body.handshake.flags         = (uint8_t)(S2CP_CAP_HARDENED_N1_N6 |
                                                    S2CP_CAP_PING_PONG |
                                                    S2CP_CAP_RECONNECT_V1 |
-                                                   S2CP_CAP_6_MOD_SLOTS);
+                                                   S2CP_CAP_6_MOD_SLOTS |
+                                                   S2CP_CAP_CONFIG_SYNC);
     frame.body.handshake.mod_hash      = g_mod_hash;
     frame.body.handshake.depot_hash    = g_depot_hash;
     frame.body.handshake.game_build    = g_game_build;
     frame.body.handshake.session_nonce = g_session_nonce;
     (void)send_s2cp_frame_targeted(as_server, target_session, target_conn_id, &frame);
+}
+
+/* ---------------- Dual-Path Host-Authoritative Config Sync (0xF9 + Steam Lobby) ---------------- */
+
+#define S2CP_STEAM_LOBBY_CFG_KEY     "S2CP_CFG"
+#define S2CP_STEAM_LOBBY_CFG_PREFIX  "S2CP1:"
+#define S2CP_STEAM_MSG_CFG_CHANNEL   777
+#define S2CP_STEAM_SEND_RELIABLE     8
+#define S2CP_STEAM_IDENTITY_BYTES    136u
+#define S2CP_STEAM_LOBBY_POLL_MS     350ULL
+#define S2CP_CLIENT_CFG_RETRY_MS     1500ULL
+#define S2CP_CLIENT_CFG_MAX_RETRIES  5u
+
+typedef void *(*fn_steam_mm_get_t)(void);
+typedef uint8_t (*fn_steam_mm_set_lobby_data_t)(void *self, uint64_t steam_lobby_id, const char *key, const char *val);
+typedef const char *(*fn_steam_mm_get_lobby_data_t)(void *self, uint64_t steam_lobby_id, const char *key);
+typedef uint8_t (*fn_steam_mm_req_lobby_data_t)(void *self, uint64_t steam_lobby_id);
+typedef void *(*fn_steam_snm_get_t)(void);
+typedef int32_t (*fn_steam_snm_send_t)(void *self, const void *identity, const void *data, uint32_t size, int32_t send_flags, int32_t channel);
+typedef int32_t (*fn_steam_snm_recv_t)(void *self, int32_t channel, void **out_msgs, int32_t max_msgs);
+typedef uint8_t (*fn_steam_snm_accept_t)(void *self, const void *identity);
+typedef void *(*fn_steam_user_get_t)(void);
+typedef uint64_t (*fn_steam_user_get_id_t)(void *self);
+typedef void (*fn_steam_ident_set_id64_t)(void *identity, uint64_t steam_id);
+typedef void (*fn_steam_msg_release_t)(void *msg);
+
+typedef struct s2cp_steam_cfg_api {
+    fn_steam_mm_get_t            mm_get;
+    fn_steam_mm_set_lobby_data_t mm_set_data;
+    fn_steam_mm_get_lobby_data_t mm_get_data;
+    fn_steam_mm_req_lobby_data_t mm_req_data;
+    fn_steam_snm_get_t           snm_get;
+    fn_steam_snm_send_t          snm_send;
+    fn_steam_snm_recv_t          snm_recv;
+    fn_steam_snm_accept_t        snm_accept;
+    fn_steam_user_get_t          user_get;
+    fn_steam_user_get_id_t       user_get_id;
+    fn_steam_ident_set_id64_t    ident_set_id64;
+    fn_steam_msg_release_t       msg_release;
+} s2cp_steam_cfg_api_t;
+
+static void resolve_steam_cfg_api(s2cp_steam_cfg_api_t *api) {
+    memset(api, 0, sizeof(*api));
+    HMODULE hsteam = GetModuleHandleW(L"steam_api64.dll");
+    if (!hsteam) {
+        return;
+    }
+    api->mm_get         = (fn_steam_mm_get_t)(void *)GetProcAddress(hsteam, "SteamAPI_SteamMatchmaking_v009");
+    api->mm_set_data    = (fn_steam_mm_set_lobby_data_t)(void *)GetProcAddress(hsteam, "SteamAPI_ISteamMatchmaking_SetLobbyData");
+    api->mm_get_data    = (fn_steam_mm_get_lobby_data_t)(void *)GetProcAddress(hsteam, "SteamAPI_ISteamMatchmaking_GetLobbyData");
+    api->mm_req_data    = (fn_steam_mm_req_lobby_data_t)(void *)GetProcAddress(hsteam, "SteamAPI_ISteamMatchmaking_RequestLobbyData");
+    api->snm_get        = (fn_steam_snm_get_t)(void *)GetProcAddress(hsteam, "SteamAPI_SteamNetworkingMessages_SteamAPI_v002");
+    if (!api->snm_get) {
+        api->snm_get    = (fn_steam_snm_get_t)(void *)GetProcAddress(hsteam, "SteamAPI_SteamNetworkingMessages_v002");
+    }
+    api->snm_send       = (fn_steam_snm_send_t)(void *)GetProcAddress(hsteam, "SteamAPI_ISteamNetworkingMessages_SendMessageToUser");
+    api->snm_recv       = (fn_steam_snm_recv_t)(void *)GetProcAddress(hsteam, "SteamAPI_ISteamNetworkingMessages_ReceiveMessagesOnChannel");
+    api->snm_accept     = (fn_steam_snm_accept_t)(void *)GetProcAddress(hsteam, "SteamAPI_ISteamNetworkingMessages_AcceptSessionWithUser");
+    api->user_get       = (fn_steam_user_get_t)(void *)GetProcAddress(hsteam, "SteamAPI_SteamUser_v023");
+    api->user_get_id    = (fn_steam_user_get_id_t)(void *)GetProcAddress(hsteam, "SteamAPI_ISteamUser_GetSteamID");
+    api->ident_set_id64 = (fn_steam_ident_set_id64_t)(void *)GetProcAddress(hsteam, "SteamAPI_SteamNetworkingIdentity_SetSteamID64");
+    api->msg_release    = (fn_steam_msg_release_t)(void *)GetProcAddress(hsteam, "SteamAPI_SteamNetworkingMessage_t_Release");
+}
+
+static uint64_t get_local_steam_id64(const s2cp_steam_cfg_api_t *api) {
+    if (!api || !api->user_get || !api->user_get_id) {
+        return 0ULL;
+    }
+    volatile uint64_t sid = 0ULL;
+    s2cp_veh_guard_t guard;
+    if (S2CP_VEH_TRY(&guard)) {
+        void *u = api->user_get();
+        if (u) {
+            sid = api->user_get_id(u);
+        }
+        S2CP_VEH_END(&guard);
+    } else {
+        S2CP_VEH_END(&guard);
+        sid = 0ULL;
+    }
+    return sid;
+}
+
+static uint64_t get_current_steam_lobby_id(void) {
+    if (!g_il2cpp.ready || !g_cls_s2_steam_mgr || !g_il2cpp.object_get_class) {
+        return 0ULL;
+    }
+    Il2CppObject *plat_mgr = get_fw_static_obj(g_fld_fw_platform_mgr);
+    if (!plat_mgr || !s2cp_is_readable_ptr(plat_mgr, 32u)) {
+        return 0ULL;
+    }
+    /* Strict class identity guard: never touch currentSteamLobby on StandAlonePlatformManager / ServerPlatformManager */
+    if (g_il2cpp.object_get_class(plat_mgr) != g_cls_s2_steam_mgr) {
+        return 0ULL;
+    }
+    uint64_t lobby_id = 0ULL;
+    if (g_off_steam_mgr_lobby >= 0) {
+        (void)read_u64_field(plat_mgr, g_off_steam_mgr_lobby, &lobby_id);
+    }
+    return lobby_id;
+}
+
+static uint64_t extract_participant_steam_id(Il2CppObject *part) {
+    if (!part || !s2cp_is_readable_ptr(part, 32u) || !g_il2cpp.object_get_class) {
+        return 0ULL;
+    }
+    Il2CppClass *pcls = g_il2cpp.object_get_class(part);
+    const MethodInfo *mi_sid = pcls ? find_method_hier(pcls, "get_SteamId", 0) : NULL;
+    if (!mi_sid) {
+        return 0ULL;
+    }
+    bool sok = false;
+    Il2CppObject *sres = s2cp_il2cpp_invoke_safe(mi_sid, part, NULL, &sok);
+    if (!sok || !sres || !s2cp_is_readable_ptr(sres, 24u)) {
+        return 0ULL;
+    }
+    uint32_t slen = 0u;
+    const uint8_t *sdata = s2cp_il2cpp_get_array_data((Il2CppArray *)sres, &slen);
+    if (!sdata || slen < 8u || !s2cp_is_readable_ptr(sdata, 8u)) {
+        return 0ULL;
+    }
+    uint8_t sbytes[8];
+    volatile bool got = false;
+    s2cp_veh_guard_t guard;
+    if (S2CP_VEH_TRY(&guard)) {
+        memcpy(sbytes, sdata, 8u);
+        got = true;
+        S2CP_VEH_END(&guard);
+    } else {
+        S2CP_VEH_END(&guard);
+    }
+    return got ? s2cp_read_u64_le(sbytes) : 0ULL;
+}
+
+static bool extract_participant_is_leader(Il2CppObject *part, bool *out_leader) {
+    if (!part || !out_leader || !s2cp_is_readable_ptr(part, 32u) || !g_il2cpp.object_get_class) {
+        return false;
+    }
+    Il2CppClass *pcls = g_il2cpp.object_get_class(part);
+    const MethodInfo *mi_ldr = pcls ? find_method_hier(pcls, "get_Leader", 0) : NULL;
+    if (!mi_ldr) {
+        return false;
+    }
+    bool lok = false;
+    Il2CppObject *lres = s2cp_il2cpp_invoke_safe(mi_ldr, part, NULL, &lok);
+    if (!lok || !lres || !g_il2cpp.object_unbox) {
+        return false;
+    }
+    const uint8_t *b = (const uint8_t *)g_il2cpp.object_unbox(lres);
+    if (!b || !s2cp_is_readable_ptr(b, 1u)) {
+        return false;
+    }
+    *out_leader = (*b != 0u);
+    return true;
+}
+
+static Il2CppObject *get_active_lobby_mgr_obj(void) {
+    Il2CppObject *lm = g_active_lobby_mgr;
+    if (lm && s2cp_is_readable_ptr(lm, 32u)) {
+        return lm;
+    }
+    lm = get_fw_static_obj(g_fld_fw_lobby_mgr);
+    if (lm && s2cp_is_readable_ptr(lm, 32u)) {
+        return lm;
+    }
+    return NULL;
+}
+
+static Il2CppObject *get_lobby_participants_list(Il2CppObject *lm, Il2CppObject *lobby_obj) {
+    if (lobby_obj && s2cp_is_readable_ptr(lobby_obj, 32u) && g_il2cpp.object_get_class) {
+        Il2CppClass *lcls = g_il2cpp.object_get_class(lobby_obj);
+        const MethodInfo *mi_parts = lcls ? find_method_hier(lcls, "get_LobbyParticipants", 0) : NULL;
+        if (mi_parts) {
+            bool ok = false;
+            Il2CppObject *plist = s2cp_il2cpp_invoke_safe(mi_parts, lobby_obj, NULL, &ok);
+            if (ok && plist && s2cp_is_readable_ptr(plist, 32u)) {
+                return plist;
+            }
+        }
+    }
+    if (lm && g_mi_lobby_parts && s2cp_is_readable_ptr(lm, 32u)) {
+        bool ok = false;
+        Il2CppObject *plist = s2cp_il2cpp_invoke_safe(g_mi_lobby_parts, lm, NULL, &ok);
+        if (ok && plist && s2cp_is_readable_ptr(plist, 32u)) {
+            return plist;
+        }
+    }
+    return NULL;
+}
+
+static bool check_is_singleplayer_lobby(Il2CppObject *lobby_obj, bool *out_known) {
+    if (out_known) *out_known = false;
+    if (!g_il2cpp.ready) {
+        return false;
+    }
+    if (lobby_obj && s2cp_is_readable_ptr(lobby_obj, 24u) && g_il2cpp.object_get_class) {
+        Il2CppClass *lcls = g_il2cpp.object_get_class(lobby_obj);
+        if (lcls) {
+            /* FrameworkLobby defines get_IsSingleplayer (lowercase 'p') */
+            const MethodInfo *mi_sp = find_method_hier(lcls, "get_IsSingleplayer", 0);
+            if (mi_sp && g_il2cpp.object_unbox) {
+                bool ok = false;
+                Il2CppObject *res = s2cp_il2cpp_invoke_safe(mi_sp, lobby_obj, NULL, &ok);
+                if (ok && res) {
+                    const uint8_t *b = (const uint8_t *)g_il2cpp.object_unbox(res);
+                    if (b && s2cp_is_readable_ptr(b, 1u)) {
+                        if (out_known) *out_known = true;
+                        return (*b != 0u);
+                    }
+                }
+            }
+            /* FrameworkLobby.get_Type(): LobbyType { None=0, SinglePlayer=1, Multiplayer=2 } */
+            const MethodInfo *mi_type = find_method_hier(lcls, "get_Type", 0);
+            if (mi_type && g_il2cpp.object_unbox) {
+                bool ok = false;
+                Il2CppObject *res = s2cp_il2cpp_invoke_safe(mi_type, lobby_obj, NULL, &ok);
+                if (ok && res) {
+                    const int32_t *t = (const int32_t *)g_il2cpp.object_unbox(res);
+                    if (t && s2cp_is_readable_ptr(t, sizeof(int32_t))) {
+                        if (*t == 1) {
+                            if (out_known) *out_known = true;
+                            return true;
+                        }
+                        if (*t == 2) {
+                            if (out_known) *out_known = true;
+                            return false;
+                        }
+                    }
+                }
+            }
+            if (g_il2cpp.class_get_name) {
+                const char *cname = g_il2cpp.class_get_name(lcls);
+                if (cname && (strstr(cname, "SinglePlayer") != NULL || strstr(cname, "Singleplayer") != NULL)) {
+                    if (out_known) *out_known = true;
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+static bool detect_mp_lobby_state(Il2CppObject *opt_lobby_obj, bool *out_is_host) {
+    if (out_is_host) *out_is_host = false;
+    if (!g_il2cpp.ready) {
+        return false;
+    }
+
+    Il2CppObject *lm = get_active_lobby_mgr_obj();
+    Il2CppObject *lm_lobby = (lm && g_off_lobby_mgr_lobby >= 0) ? read_obj_field(lm, g_off_lobby_mgr_lobby) : NULL;
+    Il2CppObject *lobby_obj = opt_lobby_obj ? opt_lobby_obj : lm_lobby;
+    if (!lm || !lobby_obj || !s2cp_is_readable_ptr(lobby_obj, 24u)) {
+        return false;
+    }
+
+    /* Inspect lm->_lobby (S2Lobby : FrameworkLobby) when available, because opt_lobby_obj
+     * from UpdateMultiplayerLobby may be S2LobbyInfo which lacks get_IsSingleplayer/get_Type. */
+    Il2CppObject *type_probe = (lm_lobby && s2cp_is_readable_ptr(lm_lobby, 24u)) ? lm_lobby : lobby_obj;
+    bool sp_known = false;
+    if (check_is_singleplayer_lobby(type_probe, &sp_known)) {
+        return false;
+    }
+
+    s2cp_lobby_role_t role = S2CP_LOBBY_ROLE_NONE;
+    bool fallback_host = false;
+    if (g_net_cs_init) {
+        EnterCriticalSection(&g_net_cs);
+        role = g_lobby_role;
+        fallback_host = g_lobby_is_host;
+        LeaveCriticalSection(&g_net_cs);
+    } else {
+        role = g_lobby_role;
+        fallback_host = g_lobby_is_host;
+    }
+
+    if (!sp_known && role == S2CP_LOBBY_ROLE_NONE) {
+        return false;
+    }
+    if (sp_known && role == S2CP_LOBBY_ROLE_NONE) {
+        /* If _state == 0 (Idle) and no MP role recorded, treat as not in MP lobby. */
+        int32_t lm_state = -1;
+        if (g_off_lobby_mgr_state >= 0 && read_i32_field(lm, g_off_lobby_mgr_state, &lm_state) && lm_state == 0) {
+            return false;
+        }
+    }
+
+    /* Determine host/leader via MyLobbyParticipant.get_Leader() first */
+    if (g_mi_lobby_my_part) {
+        bool ok_mp = false;
+        Il2CppObject *my_part = s2cp_il2cpp_invoke_safe(g_mi_lobby_my_part, lm, NULL, &ok_mp);
+        bool leader_flag = false;
+        if (ok_mp && my_part && extract_participant_is_leader(my_part, &leader_flag)) {
+            if (out_is_host) *out_is_host = leader_flag;
+            return true;
+        }
+    }
+
+    /* Fallback: compare LobbyParticipants leader SteamID against local SteamID */
+    s2cp_steam_cfg_api_t api;
+    resolve_steam_cfg_api(&api);
+    uint64_t my_steam = get_local_steam_id64(&api);
+    Il2CppObject *plist = get_lobby_participants_list(lm, lobby_obj);
+    if (plist && my_steam != 0ULL) {
+        int32_t cnt = get_list_size(plist);
+        for (int32_t i = 0; i < cnt && i < 16; ++i) {
+            Il2CppObject *part = get_list_elem(plist, i);
+            bool leader_flag = false;
+            if (part && extract_participant_is_leader(part, &leader_flag) && leader_flag) {
+                uint64_t leader_steam = extract_participant_steam_id(part);
+                if (leader_steam != 0ULL) {
+                    if (out_is_host) *out_is_host = (leader_steam == my_steam);
+                    return true;
+                }
+                break;
+            }
+        }
+    }
+
+    if (out_is_host) {
+        *out_is_host = (role == S2CP_LOBBY_ROLE_HOST) ||
+                       (role != S2CP_LOBBY_ROLE_CLIENT && fallback_host);
+    }
+    return true;
+}
+
+static uint64_t get_lobby_leader_steam_id(Il2CppObject *lm, Il2CppObject *opt_lobby_obj) {
+    Il2CppObject *lobby_obj = opt_lobby_obj;
+    if (!lobby_obj && lm && g_off_lobby_mgr_lobby >= 0) {
+        lobby_obj = read_obj_field(lm, g_off_lobby_mgr_lobby);
+    }
+    Il2CppObject *plist = get_lobby_participants_list(lm, lobby_obj);
+    if (plist) {
+        int32_t cnt = get_list_size(plist);
+        for (int32_t i = 0; i < cnt && i < 16; ++i) {
+            Il2CppObject *part = get_list_elem(plist, i);
+            bool leader_flag = false;
+            if (part && extract_participant_is_leader(part, &leader_flag) && leader_flag) {
+                uint64_t sid = extract_participant_steam_id(part);
+                if (sid != 0ULL) {
+                    return sid;
+                }
+            }
+        }
+    }
+    uint64_t bm_host = 0ULL;
+    if (g_net_cs_init) {
+        EnterCriticalSection(&g_net_cs);
+        bm_host = g_reconnect_fsm.bookmark.host_steam_id;
+        LeaveCriticalSection(&g_net_cs);
+    }
+    return bm_host;
+}
+
+static void apply_remote_config_sync_msg(const s2cp_config_sync_t *sync, const char *via_label) {
+    if (!sync || (sync->flags & S2CP_CFG_SYNC_FLAG_AUTHORITATIVE) == 0u || sync->config_seq == 0u) {
+        return;
+    }
+
+    s2cp_config_t effective;
+    bool applied = false;
+
+    if (g_net_cs_init) {
+        EnterCriticalSection(&g_net_cs);
+        bool skip = false;
+        if (g_has_remote_host_cfg) {
+            if (sync->config_seq == g_remote_host_seq && sync->config_hash == g_remote_host_hash) {
+                skip = true;
+            } else if (sync->config_seq != g_remote_host_seq) {
+                uint16_t forward_delta = (uint16_t)(sync->config_seq - g_remote_host_seq);
+                if (forward_delta >= 0x8000u) {
+                    skip = true;
+                }
+            }
+        }
+        if (!skip) {
+            s2cp_config_t local_base = g_local_cfg_init ? g_local_cfg : g_cfg;
+            s2cp_config_sanitize(&local_base);
+            s2cp_config_t merged = local_base;
+            s2cp_config_apply_host_gameplay(&merged, sync);
+            g_remote_host_cfg        = merged;
+            g_has_remote_host_cfg    = true;
+            g_remote_host_seq        = sync->config_seq;
+            g_remote_host_hash       = sync->config_hash;
+            g_client_cfg_req_retries = 0u;
+
+            effective = local_base;
+            s2cp_config_copy_host_gameplay(&effective, &g_remote_host_cfg);
+            g_cfg = effective;
+            applied = true;
+        }
+        LeaveCriticalSection(&g_net_cs);
+    } else {
+        effective = g_cfg;
+        s2cp_config_apply_host_gameplay(&effective, sync);
+        g_remote_host_cfg     = effective;
+        g_has_remote_host_cfg = true;
+        g_remote_host_seq     = sync->config_seq;
+        g_remote_host_hash    = sync->config_hash;
+        g_cfg                 = effective;
+        applied               = true;
+    }
+
+    if (applied) {
+        s2cp_gameplay_apply_live_config(&effective);
+        s2cp_net_apply_live_config(&effective);
+        s2cp_log(1, "ConfigSync: applied host config via %s (seq=%u hash=0x%08X events=%d interval=%.1fs/%.1fs entry=%.1fs mimic=%u%% chaos=%.2f vanilla=%d kit=%.2f elite=%.2f plating=%d rival=%d)",
+                 via_label ? via_label : "?",
+                 (unsigned)sync->config_seq,
+                 (unsigned)sync->config_hash,
+                 effective.enable_event_director ? 1 : 0,
+                 effective.event_interval_sec,
+                 effective.chaos_event_interval_sec,
+                 effective.event_entry_delay_sec,
+                 (unsigned)effective.mimic_chest_chance_pct,
+                 effective.chaos_scale,
+                 effective.vanilla_balance ? 1 : 0,
+                 effective.upgrade_kit_drop_scale,
+                 effective.elite_power_scale,
+                 effective.fix_shield_drone_plating ? 1 : 0,
+                 effective.enable_rival_squad ? 1 : 0);
+    }
+}
+
+static void encode_hex_lower(const uint8_t *src, size_t len, char *dst) {
+    static const char kHex[] = "0123456789abcdef";
+    for (size_t i = 0u; i < len; ++i) {
+        dst[i * 2u]      = kHex[(src[i] >> 4) & 0x0Fu];
+        dst[i * 2u + 1u] = kHex[src[i] & 0x0Fu];
+    }
+    dst[len * 2u] = '\0';
+}
+
+static int hex_nibble(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return 10 + (c - 'a');
+    if (c >= 'A' && c <= 'F') return 10 + (c - 'A');
+    return -1;
+}
+
+static bool decode_lobby_cfg_hex(const char *str, s2cp_frame_t *out_frame) {
+    if (!str || !out_frame) {
+        return false;
+    }
+    size_t prefix_len = sizeof(S2CP_STEAM_LOBBY_CFG_PREFIX) - 1u;
+    if (strncmp(str, S2CP_STEAM_LOBBY_CFG_PREFIX, prefix_len) != 0) {
+        return false;
+    }
+    const char *hex = str + prefix_len;
+    const size_t expected_wire_len = S2CP_HEADER_SIZE + S2CP_PAYLOAD_CONFIG_SYNC_LEN + S2CP_TRAILER_SIZE;
+    if (strlen(hex) != expected_wire_len * 2u) {
+        return false;
+    }
+    uint8_t wire[S2CP_MAX_FRAME_SIZE];
+    for (size_t i = 0u; i < expected_wire_len; ++i) {
+        int hi = hex_nibble(hex[i * 2u]);
+        int lo = hex_nibble(hex[i * 2u + 1u]);
+        if (hi < 0 || lo < 0) {
+            return false;
+        }
+        wire[i] = (uint8_t)((hi << 4) | lo);
+    }
+    if (s2cp_decode_frame(wire, expected_wire_len, out_frame) != S2CP_OK) {
+        return false;
+    }
+    return out_frame->msg_type == S2CP_MSG_CONFIG_SYNC &&
+           (out_frame->body.config_sync.flags & S2CP_CFG_SYNC_FLAG_AUTHORITATIVE) != 0u;
+}
+
+static void push_host_config_to_steam_lobby(const s2cp_config_t *host_cfg,
+                                            uint16_t seq,
+                                            Il2CppObject *opt_lobby_obj,
+                                            bool force_msg_push) {
+    if (!host_cfg) {
+        return;
+    }
+    uint64_t steam_lobby_id = get_current_steam_lobby_id();
+    if (steam_lobby_id == 0ULL) {
+        return;
+    }
+
+    s2cp_steam_cfg_api_t api;
+    resolve_steam_cfg_api(&api);
+    if (!api.mm_get || !api.mm_set_data) {
+        return;
+    }
+
+    s2cp_frame_t frame;
+    memset(&frame, 0, sizeof(frame));
+    frame.msg_type = S2CP_MSG_CONFIG_SYNC;
+    s2cp_config_extract_sync(host_cfg, seq, &frame.body.config_sync);
+
+    uint8_t wire[S2CP_MAX_FRAME_SIZE];
+    size_t wire_len = 0u;
+    if (s2cp_encode_frame(&frame, wire, sizeof(wire), &wire_len) != S2CP_OK || wire_len == 0u) {
+        return;
+    }
+
+    char hex_val[128];
+    size_t prefix_len = sizeof(S2CP_STEAM_LOBBY_CFG_PREFIX) - 1u;
+    memcpy(hex_val, S2CP_STEAM_LOBBY_CFG_PREFIX, prefix_len);
+    encode_hex_lower(wire, wire_len, hex_val + prefix_len);
+
+    uint64_t remote_ids[16];
+    size_t remote_cnt = 0u;
+    uint64_t peers_sig = s2cp_fnv1a_64_init();
+    uint64_t my_steam = get_local_steam_id64(&api);
+
+    Il2CppObject *lm = get_active_lobby_mgr_obj();
+    Il2CppObject *lobby_obj = opt_lobby_obj;
+    if (!lobby_obj && lm && g_off_lobby_mgr_lobby >= 0) {
+        lobby_obj = read_obj_field(lm, g_off_lobby_mgr_lobby);
+    }
+    Il2CppObject *plist = get_lobby_participants_list(lm, lobby_obj);
+    if (plist) {
+        int32_t cnt = get_list_size(plist);
+        for (int32_t i = 0; i < cnt && i < 16; ++i) {
+            Il2CppObject *part = get_list_elem(plist, i);
+            uint64_t sid = part ? extract_participant_steam_id(part) : 0ULL;
+            if (sid != 0ULL && sid != my_steam && remote_cnt < 16u) {
+                remote_ids[remote_cnt++] = sid;
+                peers_sig = s2cp_fnv1a_64_update(peers_sig, &sid, sizeof(sid));
+            }
+        }
+    }
+
+    bool need_lobby_data = false;
+    bool need_msg_push = false;
+    uint32_t cfg_hash = frame.body.config_sync.config_hash;
+
+    if (g_net_cs_init) {
+        EnterCriticalSection(&g_net_cs);
+        if (g_last_pushed_lobby_id != steam_lobby_id ||
+            g_last_pushed_seq != frame.body.config_sync.config_seq ||
+            g_last_pushed_cfg_hash != cfg_hash) {
+            need_lobby_data = true;
+            g_last_pushed_lobby_id = steam_lobby_id;
+            g_last_pushed_seq      = frame.body.config_sync.config_seq;
+            g_last_pushed_cfg_hash = cfg_hash;
+        }
+        if (remote_cnt > 0u &&
+            (force_msg_push || need_lobby_data || g_last_pushed_peers_sig != peers_sig)) {
+            need_msg_push = true;
+            g_last_pushed_peers_sig = peers_sig;
+        }
+        LeaveCriticalSection(&g_net_cs);
+    } else {
+        need_lobby_data = true;
+        need_msg_push = force_msg_push && (remote_cnt > 0u);
+    }
+
+    if (need_lobby_data) {
+        s2cp_veh_guard_t guard;
+        if (S2CP_VEH_TRY(&guard)) {
+            void *mm = api.mm_get();
+            if (mm) {
+                (void)api.mm_set_data(mm, steam_lobby_id, S2CP_STEAM_LOBBY_CFG_KEY, hex_val);
+            }
+            S2CP_VEH_END(&guard);
+        } else {
+            S2CP_VEH_END(&guard);
+        }
+        s2cp_log(1, "ConfigSync: published host config to Steam Lobby Data (lobby=%llu seq=%u hash=0x%08X)",
+                 (unsigned long long)steam_lobby_id,
+                 (unsigned)frame.body.config_sync.config_seq,
+                 (unsigned)cfg_hash);
+    }
+
+    if (need_msg_push && api.snm_get && api.snm_send && api.ident_set_id64) {
+        s2cp_veh_guard_t guard;
+        if (S2CP_VEH_TRY(&guard)) {
+            void *snm = api.snm_get();
+            if (snm) {
+                for (size_t i = 0u; i < remote_cnt; ++i) {
+                    uint8_t identity[S2CP_STEAM_IDENTITY_BYTES];
+                    memset(identity, 0, sizeof(identity));
+                    api.ident_set_id64(identity, remote_ids[i]);
+                    (void)api.snm_send(snm,
+                                       identity,
+                                       wire,
+                                       (uint32_t)wire_len,
+                                       S2CP_STEAM_SEND_RELIABLE,
+                                       S2CP_STEAM_MSG_CFG_CHANNEL);
+                }
+            }
+            S2CP_VEH_END(&guard);
+        } else {
+            S2CP_VEH_END(&guard);
+        }
+        s2cp_log(2, "ConfigSync: pushed host config to %zu lobby peer(s) via SteamNetworkingMessages ch=%d (seq=%u)",
+                 remote_cnt, S2CP_STEAM_MSG_CFG_CHANNEL,
+                 (unsigned)frame.body.config_sync.config_seq);
+    }
+}
+
+static void poll_steam_lobby_config_if_client(bool force_now, Il2CppObject *opt_lobby_obj) {
+    if (!g_il2cpp.ready || s2cp_gameplay_is_in_active_run()) {
+        return;
+    }
+
+    bool is_host = false;
+    if (!detect_mp_lobby_state(opt_lobby_obj, &is_host) || is_host) {
+        return;
+    }
+
+    uint64_t now_ms = s2cp_now_ms();
+    bool has_remote = false;
+    bool req_due = false;
+    if (g_net_cs_init) {
+        EnterCriticalSection(&g_net_cs);
+        if (!force_now && now_ms >= g_last_lobby_poll_ms &&
+            (now_ms - g_last_lobby_poll_ms) < S2CP_STEAM_LOBBY_POLL_MS) {
+            LeaveCriticalSection(&g_net_cs);
+            return;
+        }
+        g_last_lobby_poll_ms = now_ms;
+        has_remote = g_has_remote_host_cfg;
+        if (force_now || (!has_remote && now_ms >= g_last_lobby_req_ms &&
+                          (now_ms - g_last_lobby_req_ms) >= 2000ULL)) {
+            g_last_lobby_req_ms = now_ms;
+            req_due = true;
+        }
+        LeaveCriticalSection(&g_net_cs);
+    }
+
+    s2cp_steam_cfg_api_t api;
+    resolve_steam_cfg_api(&api);
+
+    uint64_t steam_lobby_id = get_current_steam_lobby_id();
+    char lobby_val[160];
+    lobby_val[0] = '\0';
+
+    if (steam_lobby_id != 0ULL && api.mm_get && api.mm_get_data) {
+        s2cp_veh_guard_t guard;
+        if (S2CP_VEH_TRY(&guard)) {
+            void *mm = api.mm_get();
+            if (mm) {
+                const char *val = api.mm_get_data(mm, steam_lobby_id, S2CP_STEAM_LOBBY_CFG_KEY);
+                if (val && val[0] != '\0') {
+                    snprintf(lobby_val, sizeof(lobby_val), "%s", val);
+                } else if (req_due && api.mm_req_data) {
+                    (void)api.mm_req_data(mm, steam_lobby_id);
+                }
+            }
+            S2CP_VEH_END(&guard);
+        } else {
+            S2CP_VEH_END(&guard);
+        }
+    }
+
+    if (lobby_val[0] != '\0') {
+        s2cp_frame_t lf;
+        if (decode_lobby_cfg_hex(lobby_val, &lf)) {
+            apply_remote_config_sync_msg(&lf.body.config_sync, "SteamLobbyData");
+        }
+    }
+
+    /* Also poll host -> client one-way fast push channel via SteamNetworkingMessages */
+    if (api.snm_get && api.snm_recv && api.msg_release) {
+        Il2CppObject *lm = get_active_lobby_mgr_obj();
+        uint64_t leader_steam = get_lobby_leader_steam_id(lm, opt_lobby_obj);
+        uint8_t copied_frames[4][S2CP_MAX_FRAME_SIZE];
+        size_t copied_lens[4];
+        size_t copied_cnt = 0u;
+
+        s2cp_veh_guard_t guard;
+        if (S2CP_VEH_TRY(&guard)) {
+            void *snm = api.snm_get();
+            if (snm) {
+                if (leader_steam != 0ULL && api.snm_accept && api.ident_set_id64) {
+                    uint8_t identity[S2CP_STEAM_IDENTITY_BYTES];
+                    memset(identity, 0, sizeof(identity));
+                    api.ident_set_id64(identity, leader_steam);
+                    (void)api.snm_accept(snm, identity);
+                }
+                void *msgs[4];
+                int32_t n = api.snm_recv(snm, S2CP_STEAM_MSG_CFG_CHANNEL, msgs, 4);
+                for (int32_t i = 0; i < n; ++i) {
+                    uint8_t *msg = (uint8_t *)msgs[i];
+                    if (!msg) continue;
+                    if (s2cp_is_readable_ptr(msg, 16u)) {
+                        const uint8_t *pdata = *(const uint8_t * const *)(msg + 0);
+                        int32_t cb_size = *(const int32_t *)(msg + 8);
+                        if (pdata &&
+                            cb_size >= (int32_t)(S2CP_HEADER_SIZE + S2CP_PAYLOAD_CONFIG_SYNC_LEN + S2CP_TRAILER_SIZE) &&
+                            cb_size <= (int32_t)S2CP_MAX_FRAME_SIZE &&
+                            s2cp_is_readable_ptr(pdata, (size_t)cb_size) &&
+                            s2cp_is_control_frame(pdata, (size_t)cb_size) &&
+                            copied_cnt < 4u) {
+                            memcpy(copied_frames[copied_cnt], pdata, (size_t)cb_size);
+                            copied_lens[copied_cnt] = (size_t)cb_size;
+                            copied_cnt++;
+                        }
+                    }
+                    api.msg_release(msg);
+                }
+            }
+            S2CP_VEH_END(&guard);
+        } else {
+            S2CP_VEH_END(&guard);
+        }
+
+        for (size_t i = 0u; i < copied_cnt; ++i) {
+            s2cp_frame_t mf;
+            if (s2cp_decode_frame(copied_frames[i], copied_lens[i], &mf) == S2CP_OK &&
+                mf.msg_type == S2CP_MSG_CONFIG_SYNC &&
+                (mf.body.config_sync.flags & S2CP_CFG_SYNC_FLAG_AUTHORITATIVE) != 0u) {
+                apply_remote_config_sync_msg(&mf.body.config_sync, "SteamNetworkingMessages");
+            }
+        }
+    }
+}
+
+static void send_host_config_sync_targeted(Il2CppObject *target_session, int32_t target_conn_id) {
+    s2cp_config_t host_cfg;
+    uint16_t seq = 1u;
+
+    if (g_net_cs_init) {
+        EnterCriticalSection(&g_net_cs);
+        host_cfg = g_local_cfg_init ? g_local_cfg : g_cfg;
+        seq = (g_host_config_seq == 0u) ? 1u : g_host_config_seq;
+        LeaveCriticalSection(&g_net_cs);
+    } else {
+        host_cfg = g_cfg;
+    }
+
+    s2cp_frame_t frame;
+    memset(&frame, 0, sizeof(frame));
+    frame.msg_type = S2CP_MSG_CONFIG_SYNC;
+    s2cp_config_extract_sync(&host_cfg, seq, &frame.body.config_sync);
+    (void)send_s2cp_frame_targeted(true, target_session, target_conn_id, &frame);
+}
+
+static void send_client_config_sync_request(void) {
+    s2cp_frame_t req;
+    memset(&req, 0, sizeof(req));
+    req.msg_type                    = S2CP_MSG_CONFIG_SYNC;
+    req.body.config_sync.config_seq = 0u;
+    req.body.config_sync.flags      = S2CP_CFG_SYNC_FLAG_REQUEST;
+    (void)send_s2cp_frame_via_transport(false, &req);
+}
+
+static void clear_remote_host_config_if_safe_outside_run(const char *reason) {
+    if (s2cp_gameplay_is_in_active_run()) {
+        return;
+    }
+    bool recon_idle = true;
+    if (g_net_cs_init) {
+        EnterCriticalSection(&g_net_cs);
+        recon_idle = (g_reconnect_fsm.state == S2CP_RECON_IDLE);
+        LeaveCriticalSection(&g_net_cs);
+    }
+    if (!recon_idle) {
+        return;
+    }
+    if (g_net_cs_init) {
+        EnterCriticalSection(&g_net_cs);
+        g_lobby_role    = S2CP_LOBBY_ROLE_NONE;
+        g_lobby_is_host = false;
+        LeaveCriticalSection(&g_net_cs);
+    } else {
+        g_lobby_role    = S2CP_LOBBY_ROLE_NONE;
+        g_lobby_is_host = false;
+    }
+    s2cp_log(2, "ConfigSync: cleanup outside active run (%s)", reason ? reason : "?");
+    s2cp_net_clear_remote_host_config();
 }
 
 static void send_resync_request(uint32_t req_seq) {
@@ -1968,6 +2780,17 @@ static void fill_resync_msg_from_snapshot(s2cp_resync_msg_t *rs,
     rs->active_mod_mask_hi    = snap->active_mod_mask_hi;
     rs->director_rng_state    = snap->director_rng_state;
     rs->kill_count_total      = snap->kill_count_total;
+}
+
+static void send_active_rival_event_targeted(Il2CppObject *target_session, int32_t target_conn_id) {
+    s2cp_rival_event_t revt;
+    if (s2cp_gameplay_export_active_rival_event(&revt)) {
+        s2cp_frame_t rframe;
+        memset(&rframe, 0, sizeof(rframe));
+        rframe.msg_type         = S2CP_MSG_RIVAL_EVENT;
+        rframe.body.rival_event = revt;
+        (void)send_s2cp_frame_targeted(true, target_session, target_conn_id, &rframe);
+    }
 }
 
 static void handle_host_resync_request(int32_t peer_id, const s2cp_resync_msg_t *req) {
@@ -2052,6 +2875,8 @@ static void handle_host_resync_request(int32_t peer_id, const s2cp_resync_msg_t 
     sframe.msg_type = S2CP_MSG_RESYNC;
     fill_resync_msg_from_snapshot(&sframe.body.resync, S2CP_RESYNC_OP_SNAPSHOT, req->req_seq, &snap);
     (void)send_s2cp_frame_targeted(true, sess, peer_id, &sframe);
+    send_active_rival_event_targeted(sess, peer_id);
+    send_host_config_sync_targeted(sess, peer_id);
     s2cp_log(1, "R7 Host sent SNAPSHOT resync (tick=%u seed=%u seq=%u slots=%u) to peer=%d",
              (unsigned)snap.server_tick, (unsigned)snap.level_seed,
              (unsigned)snap.last_event_seq, (unsigned)snap.difficulty_slot_count, peer_id);
@@ -2109,6 +2934,7 @@ static void handle_s2cp_frame(bool received_on_server, int32_t peer_id, const ui
             if (received_on_server) {
                 Il2CppObject *sess = find_server_session_by_conn(g_active_net_server, peer_id);
                 send_local_handshake(true, sess, peer_id);
+                send_host_config_sync_targeted(sess, peer_id);
             }
             break;
         }
@@ -2260,6 +3086,17 @@ static void handle_s2cp_frame(bool received_on_server, int32_t peer_id, const ui
         case S2CP_MSG_RIVAL_EVENT: {
             if (!received_on_server) {
                 s2cp_gameplay_on_remote_rival_event(&frame.body.rival_event);
+            }
+            break;
+        }
+        case S2CP_MSG_CONFIG_SYNC: {
+            const s2cp_config_sync_t *cs = &frame.body.config_sync;
+            if (received_on_server && (cs->flags & S2CP_CFG_SYNC_FLAG_REQUEST) != 0u) {
+                Il2CppObject *sess = find_server_session_by_conn(g_active_net_server, peer_id);
+                send_host_config_sync_targeted(sess, peer_id);
+                s2cp_log(2, "ConfigSync: responded to client REQUEST from peer=%d", peer_id);
+            } else if (!received_on_server && (cs->flags & S2CP_CFG_SYNC_FLAG_AUTHORITATIVE) != 0u) {
+                apply_remote_config_sync_msg(cs, "P2P");
             }
             break;
         }
@@ -2581,6 +3418,17 @@ static void perform_clean_client_teardown_once(void) {
             S2CP_VEH_END(&guard);
         }
     }
+
+    if (g_net_cs_init) {
+        EnterCriticalSection(&g_net_cs);
+        g_lobby_role    = S2CP_LOBBY_ROLE_NONE;
+        g_lobby_is_host = false;
+        LeaveCriticalSection(&g_net_cs);
+    } else {
+        g_lobby_role    = S2CP_LOBBY_ROLE_NONE;
+        g_lobby_is_host = false;
+    }
+    s2cp_net_clear_remote_host_config();
 
     s2cp_log(1, "R7 Clean disconnect teardown completed; rejoin bookmark preserved");
 }
@@ -3376,10 +4224,18 @@ static void hk_cli_connected(Il2CppObject *self, const MethodInfo *mi) {
     s2cp_reconnect_on_connected(&g_reconnect_fsm, now_ms);
     s2cp_reconnect_on_loading_screen_hide(&g_reconnect_fsm);
     uint32_t last_seq = g_client_last_event_seq;
+    bool need_cfg_req = !g_has_remote_host_cfg;
+    if (need_cfg_req) {
+        g_client_cfg_req_retries = S2CP_CLIENT_CFG_MAX_RETRIES;
+        g_client_cfg_req_last_ms = now_ms;
+    }
     LeaveCriticalSection(&g_net_cs);
 
     if (orig_cli_connected) orig_cli_connected(self, mi);
     send_local_handshake(false, NULL, -1);
+    if (need_cfg_req) {
+        send_client_config_sync_request();
+    }
     if (was_recovering) {
         s2cp_log(1, "R7 Client transport recovered in-window; requesting RESYNC(seq=%u)",
                  (unsigned)last_seq);
@@ -3390,6 +4246,7 @@ static void hk_cli_connected(Il2CppObject *self, const MethodInfo *mi) {
 static void hk_cli_disconn(Il2CppObject *self, const MethodInfo *mi) {
     g_active_net_client = self;
     uint64_t now_ms = s2cp_now_ms();
+    bool check_clear_after = false;
     if (g_cfg.enable_netcode_fixes) {
         EnterCriticalSection(&g_net_cs);
         g_client_policy.connected = false;
@@ -3409,9 +4266,16 @@ static void hk_cli_disconn(Il2CppObject *self, const MethodInfo *mi) {
         }
         if (suppress_verify) {
             s2cp_log(2, "N3 Client_Disconnected observed during active connect retry window");
+        } else if (st == S2CP_RECON_IDLE) {
+            check_clear_after = true;
         }
+    } else {
+        check_clear_after = true;
     }
     if (orig_cli_disconn) orig_cli_disconn(self, mi);
+    if (check_clear_after && !detect_mp_lobby_state(NULL, NULL)) {
+        clear_remote_host_config_if_safe_outside_run("Client_Disconnected");
+    }
 }
 
 static void hk_cli_recv(Il2CppObject *self, int32_t conn_id, Il2CppObject *reader, const MethodInfo *mi) {
@@ -3491,6 +4355,24 @@ static void hk_cli_update(Il2CppObject *self, const MethodInfo *mi) {
             (void)send_s2cp_frame_via_transport(false, &hb);
         }
 
+        if (!s2cp_net_is_host()) {
+            bool send_cfg_req = false;
+            EnterCriticalSection(&g_net_cs);
+            if (g_client_policy.connected &&
+                !g_has_remote_host_cfg &&
+                g_client_cfg_req_retries > 0u &&
+                now_ms >= g_client_cfg_req_last_ms &&
+                (now_ms - g_client_cfg_req_last_ms) >= S2CP_CLIENT_CFG_RETRY_MS) {
+                g_client_cfg_req_retries--;
+                g_client_cfg_req_last_ms = now_ms;
+                send_cfg_req = true;
+            }
+            LeaveCriticalSection(&g_net_cs);
+            if (send_cfg_req) {
+                send_client_config_sync_request();
+            }
+        }
+
         uint32_t reconcile_seq = 0u;
         if (s2cp_gameplay_consume_desync_reconcile(&reconcile_seq)) {
             send_resync_request(reconcile_seq);
@@ -3551,6 +4433,7 @@ static void hk_srv_cli_conn(Il2CppObject *self, int32_t conn_id, const MethodInf
     if (orig_srv_cli_conn) orig_srv_cli_conn(self, conn_id, mi);
     Il2CppObject *sess = find_server_session_by_conn(self, conn_id);
     send_local_handshake(true, sess, conn_id);
+    send_host_config_sync_targeted(sess, conn_id);
 }
 
 static void hk_srv_cli_disconn(Il2CppObject *self, int32_t conn_id, const MethodInfo *mi) {
@@ -3838,6 +4721,8 @@ static Il2CppObject *hk_sess_verify(Il2CppObject *self, const uint8_t *player_gu
             sframe.msg_type = S2CP_MSG_RESYNC;
             fill_resync_msg_from_snapshot(&sframe.body.resync, S2CP_RESYNC_OP_SNAPSHOT, 0u, &snap);
             (void)send_s2cp_frame_targeted(true, self, new_conn_id, &sframe);
+            send_active_rival_event_targeted(self, new_conn_id);
+            send_host_config_sync_targeted(self, new_conn_id);
         }
 
         if (g_cls_player_verify_resp && g_il2cpp.object_new) {
@@ -4116,12 +5001,18 @@ static void hk_campaign_end(Il2CppObject *self, const MethodInfo *mi) {
     g_active_pickup_cli     = NULL;
 
     if (!self || !s2cp_is_readable_ptr(self, 32u)) {
+        if (!detect_mp_lobby_state(NULL, NULL)) {
+            clear_remote_host_config_if_safe_outside_run("OnGameManagerCampaignEnd_NullSelf");
+        }
         return;
     }
     if (g_off_s2net_gamemanager >= 0) {
         Il2CppObject *gm = read_obj_field(self, g_off_s2net_gamemanager);
         if (!gm || !s2cp_is_readable_ptr(gm, 16u)) {
             s2cp_log(1, "N4 Guarded S2NetworkManager.OnGameManagerCampaignEnd (null GameManager)");
+            if (!detect_mp_lobby_state(NULL, NULL)) {
+                clear_remote_host_config_if_safe_outside_run("OnGameManagerCampaignEnd_NullGM");
+            }
             return;
         }
     }
@@ -4130,6 +5021,9 @@ static void hk_campaign_end(Il2CppObject *self, const MethodInfo *mi) {
     if (!invoke_n4_guarded(mi ? mi : g_mi_campaign_end, self, NULL, &threw)) {
         s2cp_log(1, "N4 Caught NRE/fault in S2NetworkManager.OnGameManagerCampaignEnd (managedExc=%d)",
                  threw ? 1 : 0);
+    }
+    if (!detect_mp_lobby_state(NULL, NULL)) {
+        clear_remote_host_config_if_safe_outside_run("OnGameManagerCampaignEnd");
     }
 }
 
@@ -4472,12 +5366,51 @@ static void hk_lobby_joined(Il2CppObject *self, Il2CppObject *lobby_info, const 
     g_active_lobby_mgr = self;
     if (orig_lobby_joined) orig_lobby_joined(self, lobby_info, mi);
     capture_bookmark_from_lobby_info(lobby_info, NULL);
+
+    EnterCriticalSection(&g_net_cs);
+    g_lobby_role           = S2CP_LOBBY_ROLE_CLIENT;
+    g_lobby_is_host        = false;
+    g_has_remote_host_cfg  = false;
+    g_remote_host_seq      = 0u;
+    g_remote_host_hash     = 0u;
+    memset(&g_remote_host_cfg, 0, sizeof(g_remote_host_cfg));
+    LeaveCriticalSection(&g_net_cs);
+
+    bool is_host = false;
+    if (detect_mp_lobby_state(lobby_info, &is_host)) {
+        EnterCriticalSection(&g_net_cs);
+        g_lobby_role    = is_host ? S2CP_LOBBY_ROLE_HOST : S2CP_LOBBY_ROLE_CLIENT;
+        g_lobby_is_host = is_host;
+        LeaveCriticalSection(&g_net_cs);
+        if (!is_host) {
+            poll_steam_lobby_config_if_client(true, lobby_info);
+        }
+    }
 }
 
 static void hk_lobby_updated(Il2CppObject *self, Il2CppObject *lobby_info, const MethodInfo *mi) {
     g_active_lobby_mgr = self;
     if (orig_lobby_updated) orig_lobby_updated(self, lobby_info, mi);
     capture_bookmark_from_lobby_info(lobby_info, NULL);
+
+    bool is_host = false;
+    if (!detect_mp_lobby_state(lobby_info, &is_host)) {
+        clear_remote_host_config_if_safe_outside_run("UpdateMultiplayerLobby_SoloOrNone");
+        return;
+    }
+
+    EnterCriticalSection(&g_net_cs);
+    g_lobby_role    = is_host ? S2CP_LOBBY_ROLE_HOST : S2CP_LOBBY_ROLE_CLIENT;
+    g_lobby_is_host = is_host;
+    s2cp_config_t host_cfg = g_local_cfg_init ? g_local_cfg : g_cfg;
+    uint16_t seq = (g_host_config_seq == 0u) ? 1u : g_host_config_seq;
+    LeaveCriticalSection(&g_net_cs);
+
+    if (is_host) {
+        push_host_config_to_steam_lobby(&host_cfg, seq, lobby_info, false);
+    } else {
+        poll_steam_lobby_config_if_client(true, lobby_info);
+    }
 }
 
 static uint8_t hk_lobby_created(Il2CppObject *self, Il2CppObject *lobby_info, Il2CppObject *password, const MethodInfo *mi) {
@@ -4486,6 +5419,19 @@ static uint8_t hk_lobby_created(Il2CppObject *self, Il2CppObject *lobby_info, Il
     char pwd[64];
     il2cpp_string_to_utf8((Il2CppString *)password, pwd, sizeof(pwd));
     capture_bookmark_from_lobby_info(lobby_info, pwd);
+
+    if (ret != 0u) {
+        s2cp_net_clear_remote_host_config();
+        EnterCriticalSection(&g_net_cs);
+        g_lobby_role             = S2CP_LOBBY_ROLE_HOST;
+        g_lobby_is_host          = true;
+        g_last_pushed_lobby_id   = 0ULL;
+        g_last_pushed_peers_sig  = 0ULL;
+        s2cp_config_t host_cfg   = g_local_cfg_init ? g_local_cfg : g_cfg;
+        uint16_t seq             = (g_host_config_seq == 0u) ? 1u : g_host_config_seq;
+        LeaveCriticalSection(&g_net_cs);
+        push_host_config_to_steam_lobby(&host_cfg, seq, lobby_info, false);
+    }
     return ret;
 }
 
@@ -4496,9 +5442,12 @@ static void *hk_lobby_join_other(void *sret,
                                  Il2CppObject *password,
                                  const MethodInfo *mi) {
     g_active_lobby_mgr = self;
+    clear_remote_host_config_if_safe_outside_run("JoinOtherMultiplayerLobby");
     char pwd[64];
     il2cpp_string_to_utf8((Il2CppString *)password, pwd, sizeof(pwd));
     EnterCriticalSection(&g_net_cs);
+    g_lobby_role    = S2CP_LOBBY_ROLE_CLIENT;
+    g_lobby_is_host = false;
     s2cp_reconnect_bookmark_save(&g_reconnect_fsm, false, 0ULL, 0ULL, NULL, pwd, NULL, 0ULL, s2cp_now_ms());
     s2cp_reconnect_on_connect_begin(&g_reconnect_fsm, s2cp_now_ms());
     LeaveCriticalSection(&g_net_cs);
@@ -4558,10 +5507,9 @@ static void *hk_lobby_leave(void *sret,
     EnterCriticalSection(&g_net_cs);
     s2cp_reconnect_on_intentional_leave(&g_reconnect_fsm);
     LeaveCriticalSection(&g_net_cs);
-    if (orig_lobby_leave) {
-        return orig_lobby_leave(sret, self, is_app_quit, force_leave, mi);
-    }
-    return sret;
+    void *ret = orig_lobby_leave ? orig_lobby_leave(sret, self, is_app_quit, force_leave, mi) : sret;
+    clear_remote_host_config_if_safe_outside_run("LeaveLobby");
+    return ret;
 }
 
 static void *hk_lobby_leave_mp(void *sret, Il2CppObject *self, const MethodInfo *mi) {
@@ -4569,10 +5517,9 @@ static void *hk_lobby_leave_mp(void *sret, Il2CppObject *self, const MethodInfo 
     EnterCriticalSection(&g_net_cs);
     s2cp_reconnect_on_intentional_leave(&g_reconnect_fsm);
     LeaveCriticalSection(&g_net_cs);
-    if (orig_lobby_leave_mp) {
-        return orig_lobby_leave_mp(sret, self, mi);
-    }
-    return sret;
+    void *ret = orig_lobby_leave_mp ? orig_lobby_leave_mp(sret, self, mi) : sret;
+    clear_remote_host_config_if_safe_outside_run("LeaveMultiplayerLobby");
+    return ret;
 }
 
 static void hk_lobby_removed(Il2CppObject *self, int32_t removed_type, const MethodInfo *mi) {
@@ -4584,6 +5531,22 @@ static void hk_lobby_removed(Il2CppObject *self, int32_t removed_type, const Met
         }
     }
     if (orig_lobby_removed) orig_lobby_removed(self, removed_type, mi);
+    clear_remote_host_config_if_safe_outside_run("RemovedFromMultiplayerLobby");
+}
+
+static uint8_t hk_lobby_open_sp(Il2CppObject *self,
+                                Il2CppObject *in_campaign,
+                                uint8_t in_hot_start,
+                                const MethodInfo *mi) {
+    g_active_lobby_mgr = self;
+    uint8_t ret = orig_lobby_open_sp ? orig_lobby_open_sp(self, in_campaign, in_hot_start, mi) : 0u;
+    clear_remote_host_config_if_safe_outside_run("OpenSinglePlayerLobby");
+    return ret;
+}
+
+static void hk_steam_mgr_update(Il2CppObject *self, const MethodInfo *mi) {
+    if (orig_steam_mgr_update) orig_steam_mgr_update(self, mi);
+    poll_steam_lobby_config_if_client(false, NULL);
 }
 
 static void *hk_loading_show3(void *sret,
@@ -4658,6 +5621,28 @@ bool s2cp_net_hooks_install(void) {
         InitializeCriticalSection(&g_net_cs);
         g_net_cs_init = true;
     }
+    EnterCriticalSection(&g_net_cs);
+    if (!g_local_cfg_init) {
+        g_local_cfg = g_cfg;
+        s2cp_config_sanitize(&g_local_cfg);
+        g_local_cfg_init = true;
+    }
+    g_has_remote_host_cfg    = false;
+    g_remote_host_seq        = 0u;
+    g_remote_host_hash       = 0u;
+    memset(&g_remote_host_cfg, 0, sizeof(g_remote_host_cfg));
+    g_host_config_seq        = 1u;
+    g_lobby_role             = S2CP_LOBBY_ROLE_NONE;
+    g_lobby_is_host          = false;
+    g_last_lobby_poll_ms     = 0ULL;
+    g_last_lobby_req_ms      = 0ULL;
+    g_last_pushed_lobby_id   = 0ULL;
+    g_last_pushed_seq        = 0u;
+    g_last_pushed_cfg_hash   = 0u;
+    g_last_pushed_peers_sig  = 0ULL;
+    g_client_cfg_req_last_ms = 0ULL;
+    g_client_cfg_req_retries = 0u;
+    LeaveCriticalSection(&g_net_cs);
     if (g_n4_bypass_tls == TLS_OUT_OF_INDEXES) {
         g_n4_bypass_tls = TlsAlloc();
     }
@@ -4706,6 +5691,7 @@ bool s2cp_net_hooks_install(void) {
     g_cls_iactions_ser    = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Meta.Networking.Serialization.Manager", "IActionsSerializationManager");
     g_cls_shops_ser       = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Meta.Networking.Serialization.Manager", "ShopsSerializationManagerClient");
     g_cls_lobby_mgr       = s2cp_il2cpp_find_class("Synthetik2.dll", "Synthetik2", "S2LobbyManager");
+    g_cls_s2_steam_mgr    = s2cp_il2cpp_find_class("Synthetik2.dll", "Synthetik2.CustomFramework.Platforms", "S2SteamManager");
     g_cls_loading_mgr     = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.UI", "LoadingScreenManager");
     g_cls_fw_env          = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Meta", "FrameworkEnvironment");
     g_cls_campaign           = s2cp_il2cpp_find_class("Framework.dll", "FlowFire.Framework.Gameplay.GameplayManagers", "Campaign");
@@ -4863,6 +5849,15 @@ bool s2cp_net_hooks_install(void) {
     g_off_shops_recv_ids        = s2cp_il2cpp_get_field_offset(g_cls_shops_ser, "_receivedShopCreationIDs");
     g_off_lobby_mgr_lobby       = s2cp_il2cpp_get_field_offset(g_cls_lobby_mgr, "_lobby");
     g_off_lobby_mgr_state       = s2cp_il2cpp_get_field_offset(g_cls_lobby_mgr, "_state");
+    if (g_cls_s2_steam_mgr) {
+        g_off_steam_mgr_lobby = s2cp_il2cpp_get_field_offset(g_cls_s2_steam_mgr, "currentSteamLobby");
+        if (g_off_steam_mgr_lobby < 0) {
+            g_off_steam_mgr_lobby = s2cp_il2cpp_get_field_offset(g_cls_s2_steam_mgr, "<currentSteamLobby>k__BackingField");
+        }
+        if (g_off_steam_mgr_lobby < 0) {
+            g_off_steam_mgr_lobby = s2cp_il2cpp_get_field_offset(g_cls_s2_steam_mgr, "_currentSteamLobby");
+        }
+    }
 
     if (g_cls_fw_env && g_il2cpp.class_get_field_from_name) {
         g_fld_fw_platform_mgr = g_il2cpp.class_get_field_from_name(g_cls_fw_env, "PlatformManager");
@@ -4897,6 +5892,10 @@ bool s2cp_net_hooks_install(void) {
     g_mi_lobby_clear_mismatch  = s2cp_il2cpp_find_method(g_cls_lobby_mgr, "ClearPendingModMismatch", 0);
     g_mi_lobby_join_other      = s2cp_il2cpp_find_method(g_cls_lobby_mgr, "JoinOtherMultiplayerLobby", 2);
     g_mi_lobby_leave_ffg       = s2cp_il2cpp_find_method(g_cls_lobby_mgr, "LeaveFFGLobby", 1);
+    g_mi_lobby_my_part         = find_method_hier(g_cls_lobby_mgr, "get_MyLobbyParticipant", 0);
+    g_mi_lobby_parts           = find_method_hier(g_cls_lobby_mgr, "get_LobbyParticipants", 0);
+    g_mi_lobby_open_sp         = find_method_hier(g_cls_lobby_mgr, "OpenSinglePlayerLobby", 2);
+    g_mi_steam_mgr_update      = g_cls_s2_steam_mgr ? find_method_hier(g_cls_s2_steam_mgr, "Update", 0) : NULL;
     g_mi_loading_disable       = s2cp_il2cpp_find_method(g_cls_loading_mgr, "DisableLoadingScreen", 0);
     g_mi_fw_get_campaign       = s2cp_il2cpp_find_method(g_cls_fw_env, "get_Campaign", 0);
     g_mi_campaign_end_2        = s2cp_il2cpp_find_method(g_cls_campaign, "EndCampaign", 2);
@@ -5126,6 +6125,11 @@ bool s2cp_net_hooks_install(void) {
     installed += install_il2cpp_hook(&g_hk_lobby_removed, "S2LobbyManager.RemovedFromMultiplayerLobby",
         s2cp_il2cpp_find_method(g_cls_lobby_mgr, "RemovedFromMultiplayerLobby", 1), hk_lobby_removed, (void **)&orig_lobby_removed) ? 1 : 0;
 
+    installed += install_il2cpp_hook(&g_hk_lobby_open_sp, "S2LobbyManager.OpenSinglePlayerLobby",
+        g_mi_lobby_open_sp, hk_lobby_open_sp, (void **)&orig_lobby_open_sp) ? 1 : 0;
+    installed += install_il2cpp_hook(&g_hk_steam_mgr_update, "S2SteamManager.Update",
+        g_mi_steam_mgr_update, hk_steam_mgr_update, (void **)&orig_steam_mgr_update) ? 1 : 0;
+
     installed += install_il2cpp_hook(&g_hk_loading_show3, "LoadingScreenManager.ShowLoadingScreen(3)",
         s2cp_il2cpp_find_method(g_cls_loading_mgr, "ShowLoadingScreen", 3), hk_loading_show3, (void **)&orig_loading_show3) ? 1 : 0;
     installed += install_il2cpp_hook(&g_hk_loading_disable, "LoadingScreenManager.DisableLoadingScreen",
@@ -5253,4 +6257,246 @@ void s2cp_net_send_state_checksum(uint32_t tick,
     frame.body.state_checksum.last_event_seq = last_event_seq;
     frame.body.state_checksum.state_hash64   = state_hash64;
     (void)send_s2cp_frame_via_transport(s2cp_net_is_host(), &frame);
+}
+
+void s2cp_net_apply_live_config(const s2cp_config_t *cfg) {
+    if (!cfg || !g_net_cs_init) {
+        return;
+    }
+    s2cp_config_t clean = *cfg;
+    s2cp_config_sanitize(&clean);
+
+    EnterCriticalSection(&g_net_cs);
+
+    /* Update client & host P2P policies in-place without resetting timers or retry counters. */
+    g_client_policy.no_message_timeout_sec      = clean.no_message_timeout_sec;
+    g_client_policy.connect_attempt_timeout_sec = clean.connect_attempt_timeout_sec;
+    g_client_policy.relay_ready_timeout_sec     = clean.relay_ready_timeout_sec;
+    g_client_policy.max_connect_retries         = clean.max_connect_retries;
+    g_client_policy.verification_grace_sec      = clean.verification_grace_sec;
+    g_client_policy.heartbeat_interval_sec      = clean.heartbeat_interval_sec;
+
+    g_host_policy.no_message_timeout_sec        = clean.no_message_timeout_sec;
+    g_host_policy.connect_attempt_timeout_sec   = clean.connect_attempt_timeout_sec;
+    g_host_policy.relay_ready_timeout_sec       = clean.relay_ready_timeout_sec;
+    g_host_policy.max_connect_retries           = clean.max_connect_retries;
+    g_host_policy.verification_grace_sec        = clean.verification_grace_sec;
+    g_host_policy.heartbeat_interval_sec        = clean.heartbeat_interval_sec;
+
+    /* Update keepalive transient filter thresholds in-place (preserving blip timestamps). */
+    uint32_t kthresh = (clean.keepalive_transient_threshold > 0u)
+                           ? clean.keepalive_transient_threshold
+                           : 3u;
+    if (kthresh > S2CP_KEEPALIVE_MAX_HIST) {
+        kthresh = S2CP_KEEPALIVE_MAX_HIST;
+    }
+    g_keepalive_filter.transient_threshold = kthresh;
+    g_keepalive_filter.window_ms           = (clean.keepalive_window_ms > 0u)
+                                                 ? clean.keepalive_window_ms
+                                                 : 30000u;
+
+    /* Update deferred serialization queue TTL in-place without dropping queued entries. */
+    s2cp_defer_queue_set_ttl_ms(&g_defer_queue, clean.defer_timeout_ms);
+
+    /* Update reconnect FSM thresholds in-place (preserving bookmark & active state). */
+    g_reconnect_fsm.max_attempts = clean.auto_reconnect_attempts;
+    uint32_t rdelay_ms = (isfinite(clean.auto_reconnect_delay_sec) && clean.auto_reconnect_delay_sec > 0.0f)
+                             ? (uint32_t)((double)clean.auto_reconnect_delay_sec * 1000.0)
+                             : 2500u;
+    if (rdelay_ms == 0u) {
+        rdelay_ms = 2500u;
+    }
+    g_reconnect_fsm.retry_delay_ms = rdelay_ms;
+
+    uint32_t lto_ms = (isfinite(clean.loading_screen_safety_timeout_sec) && clean.loading_screen_safety_timeout_sec > 0.0f)
+                          ? (uint32_t)((double)clean.loading_screen_safety_timeout_sec * 1000.0)
+                          : 25000u;
+    if (lto_ms == 0u) {
+        lto_ms = 25000u;
+    }
+    g_reconnect_fsm.loading_timeout_ms = lto_ms;
+
+    LeaveCriticalSection(&g_net_cs);
+
+    s2cp_log(1, "ConfigUI: applied live netcode config (noMsg=%.1fs hb=%.2fs resendMin=%ums defer=%ums grace=%.0fs autoRecon=%u)",
+             clean.no_message_timeout_sec,
+             clean.heartbeat_interval_sec,
+             (unsigned)clean.reliable_resend_min_ms,
+             (unsigned)clean.defer_timeout_ms,
+             clean.reconnect_grace_sec,
+             (unsigned)clean.auto_reconnect_attempts);
+}
+
+s2cp_session_mode_t s2cp_net_get_session_mode(void) {
+    if (s2cp_gameplay_is_in_active_run()) {
+        if (s2cp_net_is_host()) {
+            return S2CP_SESSION_IN_RUN_HOST;
+        }
+        if (s2cp_net_is_multiplayer()) {
+            return S2CP_SESSION_IN_RUN_CLIENT;
+        }
+        return S2CP_SESSION_IN_RUN_SOLO;
+    }
+
+    bool is_host = false;
+    if (detect_mp_lobby_state(NULL, &is_host)) {
+        return is_host ? S2CP_SESSION_LOBBY_HOST : S2CP_SESSION_LOBBY_CLIENT;
+    }
+    return S2CP_SESSION_MAIN_MENU;
+}
+
+void s2cp_net_get_local_config(s2cp_config_t *out_cfg) {
+    if (!out_cfg) {
+        return;
+    }
+    s2cp_config_t copy;
+    if (g_net_cs_init) {
+        EnterCriticalSection(&g_net_cs);
+        copy = g_local_cfg_init ? g_local_cfg : g_cfg;
+        LeaveCriticalSection(&g_net_cs);
+    } else {
+        copy = g_local_cfg_init ? g_local_cfg : g_cfg;
+    }
+    s2cp_config_sanitize(&copy);
+    *out_cfg = copy;
+}
+
+void s2cp_net_set_local_config(const s2cp_config_t *cfg) {
+    if (!cfg) {
+        return;
+    }
+    s2cp_config_t clean = *cfg;
+    s2cp_config_sanitize(&clean);
+    s2cp_config_t effective = clean;
+
+    if (g_net_cs_init) {
+        EnterCriticalSection(&g_net_cs);
+        g_local_cfg = clean;
+        g_local_cfg_init = true;
+        if (g_has_remote_host_cfg) {
+            s2cp_config_copy_host_gameplay(&effective, &g_remote_host_cfg);
+        }
+        g_cfg = effective;
+        LeaveCriticalSection(&g_net_cs);
+    } else {
+        g_local_cfg = clean;
+        g_local_cfg_init = true;
+        if (g_has_remote_host_cfg) {
+            s2cp_config_copy_host_gameplay(&effective, &g_remote_host_cfg);
+        }
+        g_cfg = effective;
+    }
+
+    s2cp_gameplay_apply_live_config(&effective);
+    s2cp_net_apply_live_config(&effective);
+}
+
+bool s2cp_net_get_remote_host_config(s2cp_config_t *out_cfg, uint16_t *out_seq) {
+    if (g_il2cpp.ready) {
+        poll_steam_lobby_config_if_client(false, NULL);
+    }
+
+    bool has = false;
+    s2cp_config_t remote_copy;
+    uint16_t seq = 0u;
+    memset(&remote_copy, 0, sizeof(remote_copy));
+
+    if (g_net_cs_init) {
+        EnterCriticalSection(&g_net_cs);
+        has = g_has_remote_host_cfg;
+        if (has) {
+            remote_copy = g_remote_host_cfg;
+            seq = g_remote_host_seq;
+        }
+        LeaveCriticalSection(&g_net_cs);
+    } else {
+        has = g_has_remote_host_cfg;
+        if (has) {
+            remote_copy = g_remote_host_cfg;
+            seq = g_remote_host_seq;
+        }
+    }
+
+    if (has && out_cfg) {
+        *out_cfg = remote_copy;
+    }
+    if (out_seq) {
+        *out_seq = seq;
+    }
+    return has;
+}
+
+void s2cp_net_broadcast_host_config(const s2cp_config_t *host_cfg) {
+    s2cp_config_t clean;
+    uint16_t next_seq = 1u;
+
+    if (g_net_cs_init) {
+        EnterCriticalSection(&g_net_cs);
+        clean = host_cfg ? *host_cfg : (g_local_cfg_init ? g_local_cfg : g_cfg);
+        s2cp_config_sanitize(&clean);
+        next_seq = (g_host_config_seq == 0u || g_host_config_seq >= 0xFFFFu)
+                       ? 1u
+                       : (uint16_t)(g_host_config_seq + 1u);
+        g_host_config_seq = next_seq;
+        LeaveCriticalSection(&g_net_cs);
+    } else {
+        clean = host_cfg ? *host_cfg : (g_local_cfg_init ? g_local_cfg : g_cfg);
+        s2cp_config_sanitize(&clean);
+        next_seq = (g_host_config_seq == 0u || g_host_config_seq >= 0xFFFFu)
+                       ? 1u
+                       : (uint16_t)(g_host_config_seq + 1u);
+        g_host_config_seq = next_seq;
+    }
+
+    bool is_host = false;
+    if (detect_mp_lobby_state(NULL, &is_host) && is_host) {
+        push_host_config_to_steam_lobby(&clean, next_seq, NULL, true);
+    }
+
+    if (s2cp_net_is_multiplayer() && s2cp_net_is_host()) {
+        s2cp_frame_t frame;
+        memset(&frame, 0, sizeof(frame));
+        frame.msg_type = S2CP_MSG_CONFIG_SYNC;
+        s2cp_config_extract_sync(&clean, next_seq, &frame.body.config_sync);
+        (void)send_s2cp_frame_targeted(true, NULL, -1, &frame);
+    }
+
+    s2cp_log(1, "ConfigSync: host broadcast config (seq=%u)", (unsigned)next_seq);
+}
+
+void s2cp_net_clear_remote_host_config(void) {
+    bool had = false;
+    s2cp_config_t local_copy;
+
+    if (g_net_cs_init) {
+        EnterCriticalSection(&g_net_cs);
+        had = g_has_remote_host_cfg;
+        g_has_remote_host_cfg    = false;
+        g_remote_host_seq        = 0u;
+        g_remote_host_hash       = 0u;
+        memset(&g_remote_host_cfg, 0, sizeof(g_remote_host_cfg));
+        g_client_cfg_req_retries = 0u;
+        g_client_cfg_req_last_ms = 0ULL;
+        local_copy = g_local_cfg_init ? g_local_cfg : g_cfg;
+        s2cp_config_sanitize(&local_copy);
+        g_cfg = local_copy;
+        LeaveCriticalSection(&g_net_cs);
+    } else {
+        had = g_has_remote_host_cfg;
+        g_has_remote_host_cfg    = false;
+        g_remote_host_seq        = 0u;
+        g_remote_host_hash       = 0u;
+        memset(&g_remote_host_cfg, 0, sizeof(g_remote_host_cfg));
+        g_client_cfg_req_retries = 0u;
+        g_client_cfg_req_last_ms = 0ULL;
+        local_copy = g_local_cfg_init ? g_local_cfg : g_cfg;
+        s2cp_config_sanitize(&local_copy);
+        g_cfg = local_copy;
+    }
+
+    if (had) {
+        s2cp_gameplay_apply_live_config(&local_copy);
+        s2cp_net_apply_live_config(&local_copy);
+        s2cp_log(1, "ConfigSync: cleared remote host config and reverted to local S2CoopPlus.ini");
+    }
 }

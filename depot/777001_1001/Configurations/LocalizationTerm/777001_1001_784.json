@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier summary",
   "LanguagesValues": [
-    "Oversized shields. Severe penalty when shield breaks.",
+    "+15% shield, +55% delay. At 0 shield: +50% dmg taken, -25% speed.",
     null,
     null,
-    "Мощный щит с долгой паузой. Опасен при полном снятии.",
+    "+15% к щиту, +55% к паузе. При 0 щита: +50% к урону по вам, -25% к скорости.",
     null,
     null,
     null,

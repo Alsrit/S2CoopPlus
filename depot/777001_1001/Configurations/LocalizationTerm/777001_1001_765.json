@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "Lower max health and slower shield regen start, but stronger abilities and items with faster cooldowns. Using class abilities vents heat and restores shield. Enemies hit faster.",
+    "-30% Health, +45% shield delay. +15% Ability Power, +12% Item Power, +10% Cooldown, class skills vent 15% heat and +4% shield. Hostiles: +35% fire rate, +30% damage, +20% health.",
     null,
     null,
-    "Меньше макс. здоровья и дольше пауза перед регенерацией щита, но выше мощь модулей и быстрее откат. Применение классовых умений охлаждает оружие и чинит щит. Враги бьют сильнее.",
+    "-30% к здоровью, +45% к паузе регенерации щита. +15% к силе умений, +12% к силе предметов, +10% к откату, умения сбрасывают 15% нагрева и +4% щита. Враги: +35% к темпу, +30% к урону, +20% к здоровью.",
     null,
     null,
     null,

@@ -125,11 +125,11 @@
       ],
       "hostile_action_ids": [],
       "title_en": "Hair-Trigger Bolt",
-      "desc_en": "Higher jamming chance and slower eject. Failed active reload locks firing for 2s and drains shield. Perfect reload boosts damage and vents heat.",
-      "secdesc_en": "Harsh jams and failed reloads. Strong active reload bonus.",
+      "desc_en": "+45% Jamming Chance, -25% Eject Speed. Failed active reload jams fire 2s and drains 35% shield. Perfect reload grants 6s +15% weapon damage, +8% crit, and vents 30% heat.",
+      "secdesc_en": "+45% jam risk, 2s fail lock. Perfect reload +15% dmg, +8% crit.",
       "title_ru": "Капризный затвор",
-      "desc_ru": "Выше риск клина и медленнее сброс магазина. Провал активной перезарядки блокирует огонь на 2 с и снимает щит. Идеальная перезарядка усиливает урон и охлаждает ствол.",
-      "secdesc_ru": "Жёсткие клины и срыв тайминга. Бонус за идеальную перезарядку.",
+      "desc_ru": "+45% к шансу клина, -25% к скорости выброса. Провал активной перезарядки блокирует огонь на 2 с и снимает 35% щита. Идеальная даёт на 6 с +15% к урону, +8% к криту и -30% нагрева.",
+      "secdesc_ru": "+45% к клину, сбой на 2 с. Идеальная даёт +15% урона и +8% крита.",
       "player_actions": [
         {
           "id": 501,
@@ -137,9 +137,9 @@
           "name_loc_id": 681,
           "desc_loc_id": 682,
           "name_en": "Hair-Trigger Bolt [Squad]",
-          "desc_en": "Failed active reload locks firing for 2s and drains shield. Perfect reload boosts damage and vents heat.",
+          "desc_en": "+45% Jamming Chance, -25% Eject Speed. Failed active reload locks firing 2s and drains 35% shield. Perfect reload grants 6s +15% weapon damage, +8% crit chance, and vents 30% heat.",
           "name_ru": "Капризный затвор [Отряд]",
-          "desc_ru": "Провал активной перезарядки блокирует огонь на 2 с и снимает щит. Идеальная перезарядка усиливает урон и охлаждает ствол.",
+          "desc_ru": "+45% к шансу клина, -25% к скорости выброса. Провал активной перезарядки блокирует стрельбу на 2 с и снимает 35% щита. Идеальная перезарядка даёт на 6 с +15% к урону оружия, +8% к шансу крита и сбрасывает 30% нагрева.",
           "icon_0_0_id": 2053696341,
           "kind": "hair_trigger_bolt_players"
         }
@@ -159,11 +159,11 @@
       ],
       "hostile_action_ids": [],
       "title_en": "Redline Cooling",
-      "desc_en": "Weapons heat faster and cool slower, but high heat boosts fire rate and damage. Overheating damages your chassis and triggers a thermal blast.",
-      "secdesc_en": "High-heat power surge. Overheating burns and blasts.",
+      "desc_en": "+45% Heat, -30% Cooling. Above 60% heat: +15% weapon damage and +12% fire rate. Overheat deals 40 + 9% max HP self-damage and blasts enemies within 6m for 160 damage.",
+      "secdesc_en": "+45% heat, >60% grants +15% dmg and +12% fire rate.",
       "title_ru": "Красная черта",
-      "desc_ru": "Оружие быстрее греется и хуже остывает, но высокий нагрев ускоряет стрельбу и повышает урон. Перегрев обжигает корпус и вызывает тепловой выброс.",
-      "secdesc_ru": "Высокий нагрев усиливает огонь. Перегрев бьёт по корпусу.",
+      "desc_ru": "+45% к нагреву, -30% к охлаждению. При нагреве >60%: +15% к урону оружия и +12% к скорострельности. Перегрев наносит себе 40 + 9% от макс. здоровья и бьёт в 6 м на 160 урона.",
+      "secdesc_ru": "+45% к нагреву, при >60% даёт +15% урона и +12% к скорострельности.",
       "player_actions": [
         {
           "id": 502,
@@ -171,9 +171,9 @@
           "name_loc_id": 683,
           "desc_loc_id": 684,
           "name_en": "Redline Cooling [Squad]",
-          "desc_en": "High weapon heat raises damage and fire rate. Overheating burns chassis and triggers a thermal blast.",
+          "desc_en": "+45% Weapon Heat, -30% Cooling. Above 60% heat: +15% weapon damage and +12% fire rate. Overheating deals 40 + 9% max health self-damage and triggers a 160-damage, 6m blast.",
           "name_ru": "Красная черта [Отряд]",
-          "desc_ru": "Высокий нагрев повышает урон и темп стрельбы. Перегрев обжигает корпус и вызывает тепловой выброс.",
+          "desc_ru": "+45% к нагреву оружия, -30% к охлаждению. При нагреве выше 60%: +15% к урону оружия и +12% к скорострельности. Перегрев наносит себе 40 + 9% от макс. здоровья и взрывает врагов в радиусе 6 м на 160 урона.",
           "icon_0_0_id": 184152513,
           "kind": "redline_cooling_players"
         }
@@ -195,11 +195,11 @@
         504
       ],
       "title_en": "Ricochet Kickback",
-      "desc_en": "Heavy recoil knockback pushes you back as you fire. High deflection ricochet chance on both sides, faster enemy shots, and bonus armor penetration.",
-      "secdesc_en": "Heavy recoil pushback and frequent deflection ricochets.",
+      "desc_en": "Squad: +300% recoil push, +40% Recoil, +60% deflection ricochet, +10% moving accuracy, +10 Armor Pen. Hostiles: +60% ricochet, +25% projectile speed, +25% damage, +20% health.",
+      "secdesc_en": "+300% recoil push, +60% ricochet both sides, +10 Armor Pen.",
       "title_ru": "Рикошет и откат",
-      "desc_ru": "Мощная отдача отбрасывает назад при стрельбе. Высокий шанс рикошета при отражении у отряда и врагов, быстрее пули врагов и бонус к бронебойности.",
-      "secdesc_ru": "Отдача отбрасывает стрелка. Частые рикошеты от брони.",
+      "desc_ru": "Отряд: +300% к откату, +40% к отдаче, +60% к рикошету от брони, +10% к точности на ходу, +10 к бронебойности. Враги: +60% к рикошету, +25% к скорости пуль, +25% к урону, +20% к здоровью.",
+      "secdesc_ru": "+300% к откату, +60% к рикошету с обеих сторон, +10 к бронебойности.",
       "player_actions": [
         {
           "id": 503,
@@ -207,9 +207,9 @@
           "name_loc_id": 685,
           "desc_loc_id": 686,
           "name_en": "Ricochet Kickback [Squad]",
-          "desc_en": "Heavy recoil pushback, high deflection ricochet chance, moving accuracy, and flat armor penetration.",
+          "desc_en": "+300% Body Recoil knockback (+3.0 mult), +40% Recoil, +60% Deflection Ricochet Chance, +10% Moving Accuracy, +10 Armor Penetration.",
           "name_ru": "Рикошет и откат [Отряд]",
-          "desc_ru": "Сильный откат при стрельбе, высокий шанс рикошета от брони, точность в движении и бронебойность.",
+          "desc_ru": "+300% к отдаче корпуса (+3.0 множ.), +40% к отдаче, +60% к шансу рикошета от брони, +10% к точности в движении, +10 к бронебойности.",
           "icon_0_0_id": 1425367719,
           "kind": "ricochet_kickback_players"
         }
@@ -221,9 +221,9 @@
           "name_loc_id": 687,
           "desc_loc_id": 688,
           "name_en": "Ricochet Kickback [Hostiles]",
-          "desc_en": "Enemies fire faster rounds with high deflection ricochet chance.",
+          "desc_en": "+60% Deflection Ricochet Chance, +25% Projectile Speed, +25% Weapon Damage, +20% Max Health.",
           "name_ru": "Рикошет и откат [Враги]",
-          "desc_ru": "Враги ведут огонь более быстрыми пулями с высоким шансом рикошета.",
+          "desc_ru": "+60% к шансу рикошета от брони, +25% к скорости снарядов, +25% к урону оружия, +20% к макс. здоровью.",
           "icon_0_0_id": 1425367719,
           "kind": "ricochet_kickback_hostiles"
         }
@@ -245,11 +245,11 @@
         506
       ],
       "title_en": "Dead Stop",
-      "desc_en": "Standing still for 2s drains shield and increases damage taken. Staying mobile grants speed, dodge, and moving accuracy. Enemies spot you from afar.",
-      "secdesc_en": "Standing still exposes you. Moving boosts evasion.",
+      "desc_en": "Still >2s: +45% Damage Taken, +65% shield delay, -12% shield/2s. Moving: +8% Speed, +8% Dodge, +15% moving accuracy. Hostiles: +35% detection, +25% speed, damage, and health.",
+      "secdesc_en": "Still >2s: +45% dmg taken, -12% shield. Moving: +8% speed/dodge.",
       "title_ru": "Мёртвая остановка",
-      "desc_ru": "Остановка на 2 с снимает щит и повышает получаемый урон. Движение даёт скорость, уклонение и точность на ходу. Враги замечают вас с большего расстояния.",
-      "secdesc_ru": "Остановка опасна. Движение даёт скорость и уклонение.",
+      "desc_ru": "Остановка >2 с: +45% к урону по вам, +65% к паузе регенерации щита, -12% щита/2 с. В движении: +8% к скорости и уклонению, +15% к точности. Враги: +35% к обзору, +25% к скорости, урону и здоровью.",
+      "secdesc_ru": "Остановка >2 с: +45% к урону, -12% щита. Движение: +8% к скорости и уклонению.",
       "player_actions": [
         {
           "id": 505,
@@ -257,9 +257,9 @@
           "name_loc_id": 689,
           "desc_loc_id": 690,
           "name_en": "Dead Stop [Squad]",
-          "desc_en": "Standing still exposes armor and drains shields. Constant movement grants speed, dodge, and accuracy.",
+          "desc_en": "Standing still >2s: +45% Damage Taken, +65% Shield Regen Delay, drains 12% shield every 2s. Moving: +8% Speed, +8% Dodge Chance, +15% Moving Accuracy.",
           "name_ru": "Мёртвая остановка [Отряд]",
-          "desc_ru": "Остановка снимает щит и повышает получаемый урон. Движение даёт скорость, уклонение и точность.",
+          "desc_ru": "Остановка дольше 2 с: +45% к получаемому урону, +65% к паузе регенерации щита, потеря 12% щита каждые 2 с. В движении: +8% к скорости, +8% к уклонению, +15% к точности на ходу.",
           "icon_0_0_id": 360241053,
           "kind": "dead_stop_players"
         }
@@ -271,9 +271,9 @@
           "name_loc_id": 691,
           "desc_loc_id": 692,
           "name_en": "Dead Stop [Hostiles]",
-          "desc_en": "Hostiles detect targets from farther away and advance faster.",
+          "desc_en": "+35% Detection Range, +25% Movement Speed, +25% Weapon Damage, +25% Max Health.",
           "name_ru": "Мёртвая остановка [Враги]",
-          "desc_ru": "Враги замечают цели с большей дистанции и быстрее наступают.",
+          "desc_ru": "+35% к дальности обнаружения, +25% к скорости движения, +25% к урону оружия, +25% к макс. здоровью.",
           "icon_0_0_id": 360241053,
           "kind": "dead_stop_hostiles"
         }
@@ -295,11 +295,11 @@
         508
       ],
       "title_en": "Volatile Reactors",
-      "desc_en": "Destroyed machines can detonate and enrage nearby allies for 5s. Weakpoint kills restore shield and vent weapon heat.",
-      "secdesc_en": "Machines explode on death and enrage nearby units.",
+      "desc_en": "Hostiles: +25% health, +20% damage, 60% death blast chance, and +35% fire rate / +25% speed for 5s on ally death within 8m. Weakpoint kills restore 5% shield and vent 25% heat.",
+      "secdesc_en": "60% enemy death blasts, +35% fire rate frenzy. Weakpoint: +5% shield.",
       "title_ru": "Нестабильные реакторы",
-      "desc_ru": "Уничтоженные машины могут взорваться и ввести соседних врагов в ярость на 5 с. Убийства в уязвимую точку восстанавливают щит и охлаждают ствол.",
-      "secdesc_ru": "Враги взрываются при гибели и усиливают соседей.",
+      "desc_ru": "Враги: +25% к здоровью, +20% к урону, 60% шанс взрыва при гибели и +35% к скорострельности, +25% к скорости на 5 с в радиусе 8 м. Убийство в уязвимую точку: +5% щита, -25% нагрева.",
+      "secdesc_ru": "60% взрывов врагов, форсаж +35% к темпу. Уязвимая точка: +5% щита, -25% нагрева.",
       "player_actions": [
         {
           "id": 507,
@@ -307,9 +307,9 @@
           "name_loc_id": 693,
           "desc_loc_id": 694,
           "name_en": "Volatile Reactors [Squad]",
-          "desc_en": "Weakpoint kills restore shield and cool your active weapon.",
+          "desc_en": "Weakpoint kills restore 5% shield and vent 25% weapon heat.",
           "name_ru": "Нестабильные реакторы [Отряд]",
-          "desc_ru": "Убийства в уязвимую точку восстанавливают щит и охлаждают оружие.",
+          "desc_ru": "Убийства в уязвимую точку восстанавливают 5% щита и сбрасывают 25% нагрева оружия.",
           "icon_0_0_id": 1818575501,
           "kind": "volatile_reactors_players"
         }
@@ -321,9 +321,9 @@
           "name_loc_id": 695,
           "desc_loc_id": 696,
           "name_en": "Volatile Reactors [Hostiles]",
-          "desc_en": "Destroyed hostiles can detonate and boost fire rate and speed of nearby allies.",
+          "desc_en": "+25% Max Health, +20% Weapon Damage. 60% chance to detonate on death. Nearby ally death within 8m grants +35% Fire Rate and +25% Speed for 5s.",
           "name_ru": "Нестабильные реакторы [Враги]",
-          "desc_ru": "Уничтоженные враги могут детонировать и ускорять огонь и шаг соседей.",
+          "desc_ru": "+25% к макс. здоровью, +20% к урону оружия. 60% шанс взрыва при гибели. Гибель союзника в 8 м даёт +35% к скорострельности и +25% к скорости на 5 с.",
           "icon_0_0_id": 1818575501,
           "kind": "volatile_reactors_hostiles"
         }
@@ -345,11 +345,11 @@
         510
       ],
       "title_en": "Squad Tether",
-      "desc_en": "Stay within 14m of an ally, or 10m of enemies solo, for bonus damage and reload speed. Breaking range raises damage taken and weakens shields. Tougher enemies.",
-      "secdesc_en": "Hold tether range for buffs. Breaking range punishes.",
+      "desc_en": "Within 14m of ally (10m of foes solo): +10% reload, +10% shield regen, +8% damage. Outside range: +35% Damage Taken, -35% shield regen. Hostiles: +35% health, +25% damage.",
+      "secdesc_en": "In 14m/10m range: +8% dmg, +10% regen. Outside: +35% dmg taken.",
       "title_ru": "Тактическая связка",
-      "desc_ru": "Держитесь в 14 м от напарника или в 10 м от врагов в одиночку ради урона и скорости перезарядки. Разрыв дистанции повышает получаемый урон и ослабляет щит. Враги прочнее.",
-      "secdesc_ru": "Бонус в зоне связки. Разрыв дистанции повышает уязвимость.",
+      "desc_ru": "В 14 м от союзника (10 м от врагов в соло): +10% к перезарядке и регенерации щита, +8% к урону. Вне зоны: +35% к урону по вам, -35% к регенерации щита. Враги: +35% к здоровью, +25% к урону.",
+      "secdesc_ru": "В зоне 14/10 м: +8% к урону, +10% к щиту. Вне: +35% к урону по вам.",
       "player_actions": [
         {
           "id": 509,
@@ -357,9 +357,9 @@
           "name_loc_id": 697,
           "desc_loc_id": 698,
           "name_en": "Squad Tether [Squad]",
-          "desc_en": "Staying within tether range boosts reload, shield regen, and damage. Breaking range raises damage taken.",
+          "desc_en": "Within 14m of an ally (or 10m of enemies solo): +10% Reload Speed, +10% Shield Regen, +8% Weapon Damage. Outside range: +35% Damage Taken and -35% Shield Regen.",
           "name_ru": "Тактическая связка [Отряд]",
-          "desc_ru": "В зоне связки растут перезарядка, регенерация щита и урон. Разрыв дистанции повышает получаемый урон.",
+          "desc_ru": "В пределах 14 м от напарника (или 10 м от врагов в одиночку): +10% к скорости перезарядки, +10% к регенерации щита, +8% к урону оружия. Вне зоны: +35% к получаемому урону и -35% к регенерации щита.",
           "icon_0_0_id": 878998807,
           "kind": "squad_tether_players"
         }
@@ -371,9 +371,9 @@
           "name_loc_id": 699,
           "desc_loc_id": 700,
           "name_en": "Squad Tether [Hostiles]",
-          "desc_en": "Hostile units deploy with increased health and weapon damage.",
+          "desc_en": "+35% Max Health, +25% Weapon Damage.",
           "name_ru": "Тактическая связка [Враги]",
-          "desc_ru": "Враги выходят в бой с повышенным запасом здоровья и уроном.",
+          "desc_ru": "+35% к макс. здоровью, +25% к урону оружия.",
           "icon_0_0_id": 878998807,
           "kind": "squad_tether_hostiles"
         }
@@ -395,11 +395,11 @@
         512
       ],
       "title_en": "Blood Tax",
-      "desc_en": "Normal Credit drops and healing are reduced. Weakpoint kills pay flat bonus Credits, while health hits deduct heavy Credits. Enemies hit harder with armor.",
-      "secdesc_en": "Lower drops. Weakpoint Credit bounty, steep health-hit fee.",
+      "desc_en": "-35% Credits Gain, -35% Healing Gain. Weakpoint kills grant +8 Credits, unshielded health hits cost 45 Credits. Hostiles: +30% damage, +30 Armor, +25% health.",
+      "secdesc_en": "-35% drops and healing. +8 weakpoint bounty, -45 health-hit fee.",
       "title_ru": "Плата за ошибку",
-      "desc_ru": "Добыча кредитов и лечение снижены. Убийства в уязвимую точку приносят премию кредитами, а урон по здоровью снимает крупный штраф. Враги сильнее и в броне.",
-      "secdesc_ru": "Меньше добыча кредитов. Премия за уязвимые точки, штраф за ранение.",
+      "desc_ru": "-35% к добыче кредитов, -35% к лечению. Убийство в уязвимую точку даёт +8 кредитов, урон без щита снимает 45 кредитов. Враги: +30% к урону, +30 к броне, +25% к здоровью.",
+      "secdesc_ru": "-35% к добыче и лечению. +8 за уязвимую точку, -45 за ранение.",
       "player_actions": [
         {
           "id": 511,
@@ -407,9 +407,9 @@
           "name_loc_id": 701,
           "desc_loc_id": 702,
           "name_en": "Blood Tax [Squad]",
-          "desc_en": "Weakpoint kills pay flat Credits while unshielded health hits deduct Credits. Healing and base drops reduced.",
+          "desc_en": "-35% Credits Gain, -35% Healing Gain. Weakpoint kills pay +8 flat Credits, while unshielded health hits deduct 45 Credits.",
           "name_ru": "Плата за ошибку [Отряд]",
-          "desc_ru": "Убийства в уязвимую точку дают премию кредитами, а ранения без щита списывают штраф. Лечение и добыча снижены.",
+          "desc_ru": "-35% к получению кредитов, -35% к лечению. Убийства в уязвимую точку приносят +8 кредитов, а ранения без щита списывают 45 кредитов.",
           "icon_0_0_id": 1936555337,
           "kind": "blood_tax_players"
         }
@@ -421,9 +421,9 @@
           "name_loc_id": 703,
           "desc_loc_id": 704,
           "name_en": "Blood Tax [Hostiles]",
-          "desc_en": "Hostiles deal higher weapon damage and gain extra armor.",
+          "desc_en": "+30% Weapon Damage, +30 Armor, +25% Max Health.",
           "name_ru": "Плата за ошибку [Враги]",
-          "desc_ru": "Враги наносят повышенный урон оружием и защищены дополнительной бронёй.",
+          "desc_ru": "+30% к урону оружия, +30 к броне, +25% к макс. здоровью.",
           "icon_0_0_id": 1936555337,
           "kind": "blood_tax_hostiles"
         }
@@ -445,11 +445,11 @@
         514
       ],
       "title_en": "Siphon Protocol",
-      "desc_en": "Healing and shield regen are heavily cut, and combat steadily drains shields. Kills restore health and shields and build speed. Enemies steal shields.",
-      "secdesc_en": "Weak regen and combat drain. Kills sustain your squad.",
+      "desc_en": "-65% Healing, -60% Shield Regen, -10% shield/4s in combat. Kills heal 3.5% HP, +8% shield, and stack up to +12% Speed / +10% Crit. Hostiles: +65% shield steal, +35% HP dmg, +25% HP, +20% dmg.",
+      "secdesc_en": "-65% heal, -60% regen, -10% shield/4s. Kills: +3.5% HP, +8% shield.",
       "title_ru": "Протокол оттока",
-      "desc_ru": "Лечение и регенерация щита резко снижены, а бой постепенно истощает щит. Убийства восстанавливают здоровье, щит и ускоряют вас. Враги крадут щит.",
-      "secdesc_ru": "Слабая регенерация и истощение. Восстановление за убийства.",
+      "desc_ru": "-65% к лечению, -60% к регенерации щита, -10% щита/4 с в бою. Убийства: +3.5% здоровья, +8% щита, до +12% скорости и +10% крита. Враги: +65% кражи щита, +35% по здоровью, +25% здоровья, +20% урона.",
+      "secdesc_ru": "-65% лечения, -60% регенерации щита. Убийства: +3.5% здоровья, +8% щита.",
       "player_actions": [
         {
           "id": 513,
@@ -457,9 +457,9 @@
           "name_loc_id": 705,
           "desc_loc_id": 706,
           "name_en": "Siphon Protocol [Squad]",
-          "desc_en": "Combat drains shields and cuts regen. Kills restore health and shields and stack speed and crit chance.",
+          "desc_en": "-65% Healing Gain, -60% Shield Regen, drains 10% shield per 4s in combat. Kills heal 3.5% max health, restore 8% shield, and stack up to 5 (2+: +6% Speed/+5% Crit, 4+: +12% Speed/+10% Crit).",
           "name_ru": "Протокол оттока [Отряд]",
-          "desc_ru": "В бою щит истощается, а регенерация снижена. Убийства восстанавливают здоровье и щит и ускоряют вас.",
+          "desc_ru": "-65% к лечению, -60% к регенерации щита, трата 10% щита каждые 4 с боя. Убийства лечат 3.5% здоровья, +8% щита и дают стаки (2+: +6% к скорости и +5% к криту, 4+: +12% к скорости и +10% к криту).",
           "icon_0_0_id": 1977336495,
           "kind": "siphon_protocol_players"
         }
@@ -471,9 +471,9 @@
           "name_loc_id": 707,
           "desc_loc_id": 708,
           "name_en": "Siphon Protocol [Hostiles]",
-          "desc_en": "Hostiles steal shields and deal increased damage against health.",
+          "desc_en": "+65% Shield Steal, +35% Health Damage, +25% Max Health, +20% Weapon Damage.",
           "name_ru": "Протокол оттока [Враги]",
-          "desc_ru": "Враги вытягивают щит и наносят повышенный урон по здоровью.",
+          "desc_ru": "+65% к краже щита, +35% к урону по здоровью, +25% к макс. здоровью, +20% к урону оружия.",
           "icon_0_0_id": 1977336495,
           "kind": "siphon_protocol_hostiles"
         }
@@ -495,11 +495,11 @@
         516
       ],
       "title_en": "Live Ordnance",
-      "desc_en": "Self and friendly explosions deal full lethal damage. Players gain weakpoint damage, armor penetration, and speed. Enemies hit harder but fear blasts too.",
-      "secdesc_en": "Lethal friendly blasts. Bonus weakpoint and armor pen.",
+      "desc_en": "100% friendly blast damage (-100% friendly resist), -60% blast resist. Squad: +12% Weakpoint, +10 Armor Pen, +8% Speed. Hostiles: +35% damage, +25% health, -20% blast resist.",
+      "secdesc_en": "100% friendly blast dmg, -60% blast resist. +12% weakpoint, +10 pen.",
       "title_ru": "Опасная взрывчатка",
-      "desc_ru": "Свои и союзные взрывы наносят полный урон без защиты. Отряд получает бонус к урону по уязвимым точкам, бронебойности и скорости. Враги бьют сильнее, но уязвимы к взрывам.",
-      "secdesc_ru": "Смертельные союзные взрывы. Бонус к уязвимым точкам и бронебойности.",
+      "desc_ru": "100% урона от своих и союзных взрывов, -60% к защите от взрывов. Отряд: +12% по уязвимым точкам, +10 к бронебойности, +8% к скорости. Враги: +35% к урону, +25% к здоровью, -20% защиты от взрывов.",
+      "secdesc_ru": "100% урона союзных взрывов, -60% защиты. +12% по уязвимым, +10 бронебойность.",
       "player_actions": [
         {
           "id": 515,
@@ -507,9 +507,9 @@
           "name_loc_id": 709,
           "desc_loc_id": 710,
           "name_en": "Live Ordnance [Squad]",
-          "desc_en": "Friendly explosion protection removed. Grants weakpoint damage, flat armor penetration, and movement speed.",
+          "desc_en": "-100% Friendly Blast Resistance, -60% Blast Resistance, +12% Weakpoint Damage, +10 Armor Penetration, +8% Movement Speed.",
           "name_ru": "Опасная взрывчатка [Отряд]",
-          "desc_ru": "Защита от союзных взрывов снята. Даёт бонус к урону по уязвимым точкам, бронебойности и скорости.",
+          "desc_ru": "-100% к защите от союзных взрывов, -60% к защите от взрывов, +12% к урону по уязвимым точкам, +10 к бронебойности, +8% к скорости движения.",
           "icon_0_0_id": 753290377,
           "kind": "live_ordnance_players"
         }
@@ -521,9 +521,9 @@
           "name_loc_id": 711,
           "desc_loc_id": 712,
           "name_en": "Live Ordnance [Hostiles]",
-          "desc_en": "Hostiles deal higher weapon damage but take heavier damage from blasts.",
+          "desc_en": "+35% Weapon Damage, +25% Max Health, -20% Blast Resistance.",
           "name_ru": "Опасная взрывчатка [Враги]",
-          "desc_ru": "Враги наносят повышенный урон оружием, но сильнее страдают от взрывов.",
+          "desc_ru": "+35% к урону оружия, +25% к макс. здоровью, -20% к защите от взрывов.",
           "icon_0_0_id": 753290377,
           "kind": "live_ordnance_hostiles"
         }
@@ -543,11 +543,11 @@
       ],
       "hostile_action_ids": [],
       "title_en": "Tactical Scarcity",
-      "desc_en": "Smaller magazines, scarce reserve ammo, and wasteful early ejects trigger an extra heat and jam penalty. Higher weapon and crit damage. Weakpoint kills chamber rounds.",
-      "secdesc_en": "Scarce ammo and punished early ejects. Stronger shots.",
+      "desc_en": "-35% Mag Size, -40% Reserve, -35% Ammo Gained. +12% Weapon Damage, +15% Crit Damage, weakpoint kills chamber 1 round. Early eject adds +40% heat and 8s +75% jam / +50% heat.",
+      "secdesc_en": "-35% mag, -40% reserve, +75% early-eject jam. +12% dmg, +15% crit.",
       "title_ru": "Патронный голод",
-      "desc_ru": "Меньше магазины и боезапас, а ранний сброс с остатком патронов перегревает и клинит оружие. Выше урон оружия и крита. Убийства в уязвимую точку досылают патроны из запаса.",
-      "secdesc_ru": "Дефицит патронов и штраф за ранний сброс. Сильнее выстрелы.",
+      "desc_ru": "-35% к магазину и добыче патронов, -40% к запасу. +12% к урону, +15% к крит-урону, убийство в уязвимую точку досылает 1 патрон. Ранний сброс: +40% нагрева и на 8 с +75% к клину и +50% к нагреву.",
+      "secdesc_ru": "-35% магазин, -40% запас, +75% клин за ранний сброс. +12% урона, +15% крит-урон.",
       "player_actions": [
         {
           "id": 517,
@@ -555,9 +555,9 @@
           "name_loc_id": 713,
           "desc_loc_id": 714,
           "name_en": "Tactical Scarcity [Squad]",
-          "desc_en": "Reduced magazines and reserve ammo. Early ejects overheat and jam weapons. Higher damage and weakpoint ammo chambering.",
+          "desc_en": "-35% Magazine Size, -40% Reserve Ammo, -35% Ammo Gained. +12% Weapon Damage, +15% Crit Damage, weakpoint kills chamber 1 round. Early eject adds 40% heat and 8s +75% jamming / +50% heat.",
           "name_ru": "Патронный голод [Отряд]",
-          "desc_ru": "Уменьшены магазины и запас патронов. Ранний сброс перегревает и клинит ствол. Выше урон и досыл за уязвимые точки.",
+          "desc_ru": "-35% к ёмкости магазина, -40% к запасу патронов, -35% к получению боеприпасов. +12% к урону оружия, +15% к крит-урону, убийство в уязвимую точку досылает 1 патрон. Ранний сброс добавляет 40% нагрева и на 8 с даёт +75% к клину и +50% к нагреву.",
           "icon_0_0_id": 1045893170,
           "kind": "tactical_scarcity_players"
         }
@@ -579,11 +579,11 @@
         519
       ],
       "title_en": "Plating Protocol",
-      "desc_en": "Lower max shield and shield regen, higher armor and max plating. Kills restore plating. Enemies have extra armor and shield penetration.",
-      "secdesc_en": "Plating armor build. Kills replenish plating.",
+      "desc_en": "Squad: -45% Max Shield, -40% Shield Regen, +1 Max Plating, +10 Armor, and kills restore +1 plating. Hostiles: +35 Armor, +35% shield damage, +25% health.",
+      "secdesc_en": "-45% shield, +1 max plating, +10 armor, +1/kill. +35 enemy armor.",
       "title_ru": "Протокол пластин",
-      "desc_ru": "Снижены макс. щит и его регенерация, но выше броня и предел пластин. Убийства восстанавливают пластины. У врагов больше брони и урона по щиту.",
-      "secdesc_ru": "Ставка на броню и пластины. Убийства восстанавливают пластины.",
+      "desc_ru": "Отряд: -45% к макс. щиту, -40% к его регенерации, +1 к макс. пластинам, +10 к броне и +1 пластина за убийство. Враги: +35 к броне, +35% к урону по щитам, +25% к здоровью.",
+      "secdesc_ru": "-45% щита, +1 пластина и +10 брони, +1 пластина за убийство. +35 брони врагам.",
       "player_actions": [
         {
           "id": 518,
@@ -591,9 +591,9 @@
           "name_loc_id": 785,
           "desc_loc_id": 786,
           "name_en": "Plating Protocol [Squad]",
-          "desc_en": "Max shield and shield regen reduced while max plating and armor rise. Kills restore 1 plating.",
+          "desc_en": "-45% Max Shield, -40% Shield Regen, +1 Max Plating, +10 Armor. Kills restore +1 plating.",
           "name_ru": "Протокол пластин [Отряд]",
-          "desc_ru": "Меньше макс. щит и его регенерация, но больше брони и пластин. Убийства восстанавливают 1 пластину.",
+          "desc_ru": "-45% к макс. щиту, -40% к регенерации щита, +1 к пределу пластин, +10 к броне. Убийства восстанавливают +1 пластину.",
           "icon_0_0_id": 964929349,
           "kind": "plating_protocol_players"
         }
@@ -605,9 +605,9 @@
           "name_loc_id": 787,
           "desc_loc_id": 788,
           "name_en": "Plating Protocol [Hostiles]",
-          "desc_en": "Hostiles deploy with extra armor and higher damage against shields.",
+          "desc_en": "+35 Armor, +35% Damage vs Shield, +25% Max Health.",
           "name_ru": "Протокол пластин [Враги]",
-          "desc_ru": "Враги выходят в бой с дополнительной бронёй и повышенным уроном по щитам.",
+          "desc_ru": "+35 к броне, +35% к урону по щитам, +25% к макс. здоровью.",
           "icon_0_0_id": 964929349,
           "kind": "plating_protocol_hostiles"
         }
@@ -629,11 +629,11 @@
         521
       ],
       "title_en": "Glass Capacitor",
-      "desc_en": "Lower max health and slower shield regen start, but stronger abilities and items with faster cooldowns. Using class abilities vents heat and restores shield. Enemies hit faster.",
-      "secdesc_en": "Fragile chassis, high ability and item power.",
+      "desc_en": "-30% Health, +45% shield delay. +15% Ability Power, +12% Item Power, +10% Cooldown, class skills vent 15% heat and +4% shield. Hostiles: +35% fire rate, +30% damage, +20% health.",
+      "secdesc_en": "-30% HP, +45% shield delay. +15% ability, +12% item power, +10% CD.",
       "title_ru": "Хрупкий конденсатор",
-      "desc_ru": "Меньше макс. здоровья и дольше пауза перед регенерацией щита, но выше мощь модулей и быстрее откат. Применение классовых умений охлаждает оружие и чинит щит. Враги бьют сильнее.",
-      "secdesc_ru": "Слабый корпус, но мощные модули и быстрый откат.",
+      "desc_ru": "-30% к здоровью, +45% к паузе регенерации щита. +15% к силе умений, +12% к силе предметов, +10% к откату, умения сбрасывают 15% нагрева и +4% щита. Враги: +35% к темпу, +30% к урону, +20% к здоровью.",
+      "secdesc_ru": "-30% здоровья, +45% к паузе щита. +15% к умениям, +12% к предметам, +10% откат.",
       "player_actions": [
         {
           "id": 520,
@@ -641,9 +641,9 @@
           "name_loc_id": 789,
           "desc_loc_id": 790,
           "name_en": "Glass Capacitor [Squad]",
-          "desc_en": "Max health drops and shield regen starts later, while ability power, item power, and cooldown speed rise. Class abilities vent heat and restore shield.",
+          "desc_en": "-30% Max Health, +45% Shield Regen Delay, +15% Ability Power, +12% Item Power, +10% Cooldown Reduction. Class abilities vent 15% heat and restore 4% shield.",
           "name_ru": "Хрупкий конденсатор [Отряд]",
-          "desc_ru": "Ниже макс. здоровье и позже запускается регенерация щита, но выше мощь умений, предметов и откат. Классовые умения охлаждают ствол и восстанавливают щит.",
+          "desc_ru": "-30% к макс. здоровью, +45% к паузе регенерации щита, +15% к мощи умений, +12% к мощи предметов, +10% к откату. Классовые умения сбрасывают 15% нагрева и восстанавливают 4% щита.",
           "icon_0_0_id": 1593539365,
           "kind": "glass_capacitor_players"
         }
@@ -655,9 +655,9 @@
           "name_loc_id": 791,
           "desc_loc_id": 792,
           "name_en": "Glass Capacitor [Hostiles]",
-          "desc_en": "Hostiles fire faster and deal higher weapon damage.",
+          "desc_en": "+35% Fire Rate, +30% Weapon Damage, +20% Max Health.",
           "name_ru": "Хрупкий конденсатор [Враги]",
-          "desc_ru": "Враги стреляют быстрее и наносят повышенный урон оружием.",
+          "desc_ru": "+35% к скорострельности, +30% к урону оружия, +20% к макс. здоровью.",
           "icon_0_0_id": 1593539365,
           "kind": "glass_capacitor_hostiles"
         }
@@ -679,11 +679,11 @@
         523
       ],
       "title_en": "Flank Doctrine",
-      "desc_en": "Lower max health and higher damage taken, rewarded with faster movement plus strong backstab and weakpoint damage. Enemies move faster and spot from afar.",
-      "secdesc_en": "Glass flanker build. Big backstab and weakpoint bonuses.",
+      "desc_en": "Squad: -25% Health, +30% Damage Taken, +20% Backstab, +12% Weakpoint, +8% Speed. Hostiles: +30% speed, +30% detection, +25% damage, +20% health.",
+      "secdesc_en": "-25% HP, +30% dmg taken. +20% backstab, +12% weakpoint, +8% speed.",
       "title_ru": "Фланговая доктрина",
-      "desc_ru": "Ниже здоровье и выше получаемый урон, но растут скорость, урон в спину и по уязвимым точкам. Враги быстрее двигаются и замечают цель с большей дистанции.",
-      "secdesc_ru": "Высокий риск в бою. Мощный урон в спину и по уязвимым точкам.",
+      "desc_ru": "Отряд: -25% к здоровью, +30% к урону по вам, +20% в спину, +12% по уязвимым точкам, +8% к скорости. Враги: +30% к скорости и обзору, +25% к урону, +20% к здоровью.",
+      "secdesc_ru": "-25% здоровья, +30% урона по вам. +20% в спину, +12% по уязвимым точкам.",
       "player_actions": [
         {
           "id": 522,
@@ -691,9 +691,9 @@
           "name_loc_id": 793,
           "desc_loc_id": 794,
           "name_en": "Flank Doctrine [Squad]",
-          "desc_en": "Lower max health and higher damage taken, offset by faster movement and bonus backstab and weakpoint damage.",
+          "desc_en": "-25% Max Health, +30% Damage Taken, +20% Backstab Damage, +12% Weakpoint Damage, +8% Movement Speed.",
           "name_ru": "Фланговая доктрина [Отряд]",
-          "desc_ru": "Меньше макс. здоровья и выше получаемый урон, но выше скорость шага, урон в спину и по уязвимым точкам.",
+          "desc_ru": "-25% к макс. здоровью, +30% к получаемому урону, +20% к урону в спину, +12% к урону по уязвимым точкам, +8% к скорости движения.",
           "icon_0_0_id": 748538250,
           "kind": "flank_doctrine_players"
         }
@@ -705,9 +705,9 @@
           "name_loc_id": 795,
           "desc_loc_id": 796,
           "name_en": "Flank Doctrine [Hostiles]",
-          "desc_en": "Hostiles move faster and detect targets from farther away.",
+          "desc_en": "+30% Movement Speed, +30% Detection Range, +25% Weapon Damage, +20% Max Health.",
           "name_ru": "Фланговая доктрина [Враги]",
-          "desc_ru": "Враги двигаются быстрее и обнаруживают цели с большей дистанции.",
+          "desc_ru": "+30% к скорости движения, +30% к дальности обнаружения, +25% к урону оружия, +20% к макс. здоровью.",
           "icon_0_0_id": 748538250,
           "kind": "flank_doctrine_hostiles"
         }
@@ -729,11 +729,11 @@
         525
       ],
       "title_en": "Kinetic Surge",
-      "desc_en": "Heavier recoil and wider spread, balanced by high extra shot chance, free ammo chance, and armor damage. Enemies are tougher and fire faster.",
-      "secdesc_en": "Wild spray with extra shots, free ammo, and armor shred.",
+      "desc_en": "Squad: +45% Recoil, +35% Deviation, +12% extra shot, +8% free ammo, +12% armor damage. Hostiles: +35% health, +30% fire rate, +20% damage.",
+      "secdesc_en": "+45% recoil, +35% spread. +12% extra shot, +8% free ammo.",
       "title_ru": "Кинетический импульс",
-      "desc_ru": "Сильнее отдача и разброс, но выше шанс двойного выстрела, экономии патронов и урон по броне. Враги прочнее и ведут огонь чаще.",
-      "secdesc_ru": "Больше отдача и разброс. Бонус к дублям и урону по броне.",
+      "desc_ru": "Отряд: +45% к отдаче, +35% к разбросу, +12% к шансу лишнего выстрела, +8% к экономии патронов, +12% к урону по броне. Враги: +35% к здоровью, +30% к скорострельности, +20% к урону.",
+      "secdesc_ru": "+45% к отдаче, +35% к разбросу. +12% лишний выстрел, +12% по броне.",
       "player_actions": [
         {
           "id": 524,
@@ -741,9 +741,9 @@
           "name_loc_id": 797,
           "desc_loc_id": 798,
           "name_en": "Kinetic Surge [Squad]",
-          "desc_en": "Higher recoil and deviation, offset by extra shot chance, no-ammo-cost chance, and bonus damage against armor.",
+          "desc_en": "+45% Recoil, +35% Deviation, +12% Extra Shot Chance, +8% No Ammo Cost Chance, +12% Damage vs Armor.",
           "name_ru": "Кинетический импульс [Отряд]",
-          "desc_ru": "Растут отдача и разброс, но выше шанс лишнего выстрела, экономии боезапаса и урон по броне.",
+          "desc_ru": "+45% к отдаче, +35% к разбросу, +12% к шансу дополнительного выстрела, +8% к шансу не тратить патрон, +12% к урону по броне.",
           "icon_0_0_id": 535613331,
           "kind": "kinetic_surge_players"
         }
@@ -755,9 +755,9 @@
           "name_loc_id": 799,
           "desc_loc_id": 800,
           "name_en": "Kinetic Surge [Hostiles]",
-          "desc_en": "Hostiles deploy with higher max health and faster fire rate.",
+          "desc_en": "+35% Max Health, +30% Fire Rate, +20% Weapon Damage.",
           "name_ru": "Кинетический импульс [Враги]",
-          "desc_ru": "Враги выходят в бой с увеличенным здоровьем и повышенной скорострельностью.",
+          "desc_ru": "+35% к макс. здоровью, +30% к скорострельности, +20% к урону оружия.",
           "icon_0_0_id": 535613331,
           "kind": "kinetic_surge_hostiles"
         }
@@ -779,11 +779,11 @@
         527
       ],
       "title_en": "Berserk Calibration",
-      "desc_en": "Lower healing gain and max shield. Below half health, weapon damage, fire rate, and dodge surge. Enemies deal higher health damage.",
-      "secdesc_en": "Low-HP frenzy. Reduced healing and max shield.",
+      "desc_en": "-45% Healing, -35% Max Shield. Below 50% HP: +15% weapon damage, +12% fire rate, +8% Dodge. Hostiles: +35% weapon damage, +35% health damage, +25% health.",
+      "secdesc_en": "-45% heal, -35% shield. Below 50% HP: +15% dmg, +12% rate, +8% dodge.",
       "title_ru": "Яростная калибровка",
-      "desc_ru": "Снижены лечение и макс. щит. При здоровье ниже половины резко растут урон оружия, скорострельность и уклонение. Враги сильнее бьют по здоровью.",
-      "secdesc_ru": "Форсаж при малом здоровье. Слабее лечение и щит.",
+      "desc_ru": "-45% к лечению, -35% к макс. щиту. При <50% здоровья: +15% к урону, +12% к скорострельности, +8% к уклонению. Враги: +35% к урону оружия и по здоровью, +25% к здоровью.",
+      "secdesc_ru": "-45% лечения, -35% щита. Ниже 50% здоровья: +15% урона, +12% темпа.",
       "player_actions": [
         {
           "id": 526,
@@ -791,9 +791,9 @@
           "name_loc_id": 801,
           "desc_loc_id": 802,
           "name_en": "Berserk Calibration [Squad]",
-          "desc_en": "Reduced healing gain and max shield. Dropping below half health boosts weapon damage, fire rate, and dodge chance.",
+          "desc_en": "-45% Healing Gain, -35% Max Shield. Below 50% health: +15% Weapon Damage, +12% Fire Rate, +8% Dodge Chance.",
           "name_ru": "Яростная калибровка [Отряд]",
-          "desc_ru": "Лечение и макс. щит снижены. При падении здоровья ниже половины растут урон оружия, темп стрельбы и уклонение.",
+          "desc_ru": "-45% к лечению, -35% к макс. щиту. При здоровье ниже 50%: +15% к урону оружия, +12% к скорострельности, +8% к уклонению.",
           "icon_0_0_id": 912649181,
           "kind": "berserk_calibration_players"
         }
@@ -805,9 +805,9 @@
           "name_loc_id": 803,
           "desc_loc_id": 804,
           "name_en": "Berserk Calibration [Hostiles]",
-          "desc_en": "Hostiles deal higher weapon damage and extra damage against health.",
+          "desc_en": "+35% Weapon Damage, +35% Damage vs Health, +25% Max Health.",
           "name_ru": "Яростная калибровка [Враги]",
-          "desc_ru": "Враги наносят повышенный урон оружием и сильнее пробивают здоровье.",
+          "desc_ru": "+35% к урону оружия, +35% к урону по здоровью, +25% к макс. здоровью.",
           "icon_0_0_id": 912649181,
           "kind": "berserk_calibration_hostiles"
         }
@@ -829,11 +829,11 @@
         529
       ],
       "title_en": "Heavy Trigger",
-      "desc_en": "Heavier movement slowdown while firing, slower reloads, and longer bursts, traded for heavy weapon, crit, and elite damage. Tougher armored enemies.",
-      "secdesc_en": "Slow, heavy gunfire with high weapon and elite damage.",
+      "desc_en": "Squad: -45% firing slowdown reduction, -25% Reload, +30% burst delay, +15% weapon and crit damage, +12% vs elites. Hostiles: +35% health, +30 Armor, +20% damage.",
+      "secdesc_en": "-45% move while firing, -25% reload. +15% dmg/crit, +12% vs elites.",
       "title_ru": "Тяжёлый спуск",
-      "desc_ru": "Сильнее замедление при стрельбе, дольше перезарядка и паузы очередей, но заметно выше урон оружия, крит и урон по элитным целям. Враги прочнее и в броне.",
-      "secdesc_ru": "Медленнее стрельба и перезарядка. Выше урон по элите.",
+      "desc_ru": "Отряд: -45% к защите от замедления при стрельбе, -25% к перезарядке, +30% к задержке очередей, +15% к урону и крит-урону, +12% по элитам. Враги: +35% к здоровью, +30 к броне, +20% к урону.",
+      "secdesc_ru": "-45% к движению при стрельбе, -25% перезарядка. +15% урон, +12% по элитам.",
       "player_actions": [
         {
           "id": 528,
@@ -841,9 +841,9 @@
           "name_loc_id": 805,
           "desc_loc_id": 806,
           "name_en": "Heavy Trigger [Squad]",
-          "desc_en": "Stronger firing slowdown, slower reloads, and longer burst delay, balanced by weapon, crit, and elite damage.",
+          "desc_en": "-45% Firing Slowdown Reduction (heavier slowdown while firing), -25% Reload Speed, +30% Burst-fire Delay, +15% Weapon Damage, +15% Crit Damage, +12% Elite Damage.",
           "name_ru": "Тяжёлый спуск [Отряд]",
-          "desc_ru": "Сильнее замедление при огне, медленнее перезарядка и длиннее паузы очередей, но выше урон оружия, крит и урон по элитам.",
+          "desc_ru": "-45% к снижению замедления при стрельбе (сильнее замедляетесь при огне), -25% к скорости перезарядки, +30% к задержке очередей, +15% к урону оружия, +15% к крит-урону, +12% по элитам.",
           "icon_0_0_id": 1392535507,
           "kind": "heavy_trigger_players"
         }
@@ -855,9 +855,9 @@
           "name_loc_id": 807,
           "desc_loc_id": 808,
           "name_en": "Heavy Trigger [Hostiles]",
-          "desc_en": "Hostiles deploy with higher max health and bonus armor.",
+          "desc_en": "+35% Max Health, +30 Armor, +20% Weapon Damage.",
           "name_ru": "Тяжёлый спуск [Враги]",
-          "desc_ru": "Враги выходят в бой с повышенным запасом здоровья и дополнительной бронёй.",
+          "desc_ru": "+35% к макс. здоровью, +30 к броне, +20% к урону оружия.",
           "icon_0_0_id": 1392535507,
           "kind": "heavy_trigger_hostiles"
         }
@@ -879,11 +879,11 @@
         531
       ],
       "title_en": "Bounty Protocol",
-      "desc_en": "Lower max shield and higher recoil, rewarded with stronger boss and elite damage, better loot find, and flat Credits on multikills. Tougher enemies.",
-      "secdesc_en": "Bonus boss and elite damage plus multikill Credit bounties.",
+      "desc_en": "-30% Max Shield, +35% Recoil, +12% Boss and Elite damage, +15% Pickup Find. Multikills award +12 Credits. Hostiles: +40% health, +30% damage, +15% fire rate.",
+      "secdesc_en": "-30% shield, +35% recoil. +12% boss/elite dmg, +12 Credits/multikill.",
       "title_ru": "Протокол охоты",
-      "desc_ru": "Меньше макс. щит и выше отдача, но растут урон по боссам и элитам, шанс найти добычу и награда кредитами за серии убийств. Враги прочнее и опаснее.",
-      "secdesc_ru": "Урон по боссам и элитам. Кредиты за серии убийств.",
+      "desc_ru": "-30% к макс. щиту, +35% к отдаче, +12% по боссам и элитам, +15% к шансу добычи. Серии убийств приносят +12 кредитов. Враги: +40% к здоровью, +30% к урону, +15% к скорострельности.",
+      "secdesc_ru": "-30% щита, +35% отдачи. +12% боссам и элитам, +12 кредитов за серию.",
       "player_actions": [
         {
           "id": 530,
@@ -891,9 +891,9 @@
           "name_loc_id": 809,
           "desc_loc_id": 810,
           "name_en": "Bounty Protocol [Squad]",
-          "desc_en": "Lower max shield and higher recoil, compensated by boss, elite, and loot bonuses plus flat Credits on multikills.",
+          "desc_en": "-30% Max Shield, +35% Recoil, +12% Boss Damage, +12% Elite Damage, +15% Pickup Find Chance. Multikills award +12 flat Credits.",
           "name_ru": "Протокол охоты [Отряд]",
-          "desc_ru": "Ниже макс. щит и сильнее отдача, но выше урон по боссам и элитам, шанс добычи и фиксированные кредиты за серии убийств.",
+          "desc_ru": "-30% к макс. щиту, +35% к отдаче, +12% к урону по боссам и элитам, +15% к шансу добычи. Серии убийств приносят +12 кредитов.",
           "icon_0_0_id": 655074201,
           "kind": "bounty_protocol_players"
         }
@@ -905,9 +905,9 @@
           "name_loc_id": 811,
           "desc_loc_id": 812,
           "name_en": "Bounty Protocol [Hostiles]",
-          "desc_en": "Hostiles gain higher max health and increased weapon damage.",
+          "desc_en": "+40% Max Health, +30% Weapon Damage, +15% Fire Rate.",
           "name_ru": "Протокол охоты [Враги]",
-          "desc_ru": "Враги получают повышенный запас здоровья и усиленный урон оружием.",
+          "desc_ru": "+40% к макс. здоровью, +30% к урону оружия, +15% к скорострельности.",
           "icon_0_0_id": 655074201,
           "kind": "bounty_protocol_hostiles"
         }
@@ -929,11 +929,11 @@
         533
       ],
       "title_en": "Shield Overload",
-      "desc_en": "Higher max shield and regen with longer delay. When shield breaks, damage taken surges and speed drops. Enemies gain stronger shields and shield pierce.",
-      "secdesc_en": "Oversized shields. Severe penalty when shield breaks.",
+      "desc_en": "+15% Max Shield, +10% Shield Regen, +55% regen delay. At 0 shield: +50% Damage Taken, -25% Speed. Hostiles: +45% Max Shield, +40% shield damage, +25% health.",
+      "secdesc_en": "+15% shield, +55% delay. At 0 shield: +50% dmg taken, -25% speed.",
       "title_ru": "Перегрузка щита",
-      "desc_ru": "Усилены макс. щит и скорость регенерации, но дольше пауза до её старта. При потере щита резко растут получаемый урон и замедление. Щиты врагов прочнее.",
-      "secdesc_ru": "Мощный щит с долгой паузой. Опасен при полном снятии.",
+      "desc_ru": "+15% к макс. щиту, +10% к регенерации, +55% к паузе регенерации щита. При 0 щита: +50% к урону по вам, -25% к скорости. Враги: +45% к щиту, +40% по щитам, +25% к здоровью.",
+      "secdesc_ru": "+15% к щиту, +55% к паузе. При 0 щита: +50% к урону по вам, -25% к скорости.",
       "player_actions": [
         {
           "id": 532,
@@ -941,9 +941,9 @@
           "name_loc_id": 813,
           "desc_loc_id": 814,
           "name_en": "Shield Overload [Squad]",
-          "desc_en": "Higher max shield and regen with longer regen delay. At zero shield, damage taken rises and speed drops.",
+          "desc_en": "+15% Max Shield, +10% Shield Regen, +55% Shield Regen Delay. At 0 shield: +50% Damage Taken and -25% Movement Speed.",
           "name_ru": "Перегрузка щита [Отряд]",
-          "desc_ru": "Выше макс. щит и скорость восстановления, но дольше пауза перед стартом. Без щита растёт урон по вам и падает скорость.",
+          "desc_ru": "+15% к макс. щиту, +10% к регенерации щита, +55% к паузе регенерации щита. При нулевом щите: +50% к получаемому урону и -25% к скорости движения.",
           "icon_0_0_id": 1804192923,
           "kind": "shield_overload_players"
         }
@@ -955,9 +955,9 @@
           "name_loc_id": 815,
           "desc_loc_id": 816,
           "name_en": "Shield Overload [Hostiles]",
-          "desc_en": "Hostiles gain higher max shield and deal bonus damage against shields.",
+          "desc_en": "+45% Max Shield, +40% Damage vs Shield, +25% Max Health.",
           "name_ru": "Перегрузка щита [Враги]",
-          "desc_ru": "Враги выходят с усиленным щитом и наносят повышенный урон по щитам.",
+          "desc_ru": "+45% к макс. щиту, +40% к урону по щитам, +25% к макс. здоровью.",
           "icon_0_0_id": 1804192923,
           "kind": "shield_overload_hostiles"
         }
@@ -975,17 +975,17 @@
       "player_action_ids": [],
       "hostile_action_ids": [],
       "title_en": "Quiet Sector",
-      "desc_en": "Disables all sector events for the entire run. Difficulty rewards remain unchanged.",
-      "secdesc_en": "Disables sector events for the run.",
+      "desc_en": "Disables 100% of Sector Events for the entire run. Rewards remain at +0% change.",
+      "secdesc_en": "100% of Sector Events disabled. +0% reward change.",
       "title_ru": "Спокойный сектор",
-      "desc_ru": "Отключает события сектора на весь забег. Награды за сложность не меняются.",
-      "secdesc_ru": "Отключает события сектора на весь забег.",
+      "desc_ru": "Отключает 100% событий сектора на весь забег. Изменение наград +0%.",
+      "secdesc_ru": "Отключает 100% событий сектора. +0% к наградам.",
       "player_actions": [],
       "hostile_actions": []
     },
     {
       "id": 270,
-      "slug": "rival_squad",
+      "slug": "judge_contractor",
       "generated": true,
       "multiplier": 0.35,
       "icon_0_0_id": 763435265,
@@ -994,12 +994,12 @@
       "secdesc_loc_id": 954,
       "player_action_ids": [],
       "hostile_action_ids": [],
-      "title_en": "Rival Squad",
-      "desc_en": "Every 5 minutes a rival hunting squad matching team size advances from the far edge with random combat modules. Clear the squad for 250 Credits each.",
-      "secdesc_en": "Every 5 minutes a geared rival squad hunts you. Bounty on wipe.",
-      "title_ru": "Вражеский отряд",
-      "desc_ru": "Каждые 5 минут с дальнего края карты наступает вражеский отряд по числу игроков со случайными модулями. За полную зачистку 250 кредитов каждому.",
-      "secdesc_ru": "Каждые 5 минут наступает отряд соперников с модулями. Награда за зачистку.",
+      "title_en": "Judge Contractor",
+      "desc_en": "1 geared squad per floor (1-4 units, +15%/+25%/+40% HP by tier, 1-2 modules, max 1 heavy weapon on Floor 3+). Eliminate before teleport for 150-700 Credits, or skip freely.",
+      "secdesc_en": "1 squad/floor (1-4 units, +15%/+25%/+40% HP). 150-700 Credits.",
+      "title_ru": "Судья-контрактник",
+      "desc_ru": "1 отряд на этаж (1-4 бойца, +15%/+25%/+40% здоровья по уровню, 1-2 модуля, до 1 тяжёлого на 3+ этаже). Устраните до телепорта за 150-700 кредитов или пропустите без штрафа.",
+      "secdesc_ru": "1 отряд/этаж (1-4 бойца, +15%/+25%/+40% здоровья). 150-700 кредитов.",
       "player_actions": [],
       "hostile_actions": []
     }

@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Higher max shield and regen with longer regen delay. At zero shield, damage taken rises and speed drops.",
+    "+15% Max Shield, +10% Shield Regen, +55% Shield Regen Delay. At 0 shield: +50% Damage Taken and -25% Movement Speed.",
     null,
     null,
-    "Выше макс. щит и скорость восстановления, но дольше пауза перед стартом. Без щита растёт урон по вам и падает скорость.",
+    "+15% к макс. щиту, +10% к регенерации щита, +55% к паузе регенерации щита. При нулевом щите: +50% к получаемому урону и -25% к скорости движения.",
     null,
     null,
     null,

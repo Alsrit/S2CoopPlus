@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Hostile units deploy with increased health and weapon damage.",
+    "+35% Max Health, +25% Weapon Damage.",
     null,
     null,
-    "Враги выходят в бой с повышенным запасом здоровья и уроном.",
+    "+35% к макс. здоровью, +25% к урону оружия.",
     null,
     null,
     null,

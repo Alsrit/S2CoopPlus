@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Friendly explosion protection removed. Grants weakpoint damage, flat armor penetration, and movement speed.",
+    "-100% Friendly Blast Resistance, -60% Blast Resistance, +12% Weakpoint Damage, +10 Armor Penetration, +8% Movement Speed.",
     null,
     null,
-    "Защита от союзных взрывов снята. Даёт бонус к урону по уязвимым точкам, бронебойности и скорости.",
+    "-100% к защите от союзных взрывов, -60% к защите от взрывов, +12% к урону по уязвимым точкам, +10 к бронебойности, +8% к скорости движения.",
     null,
     null,
     null,

@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Max shield and shield regen reduced while max plating and armor rise. Kills restore 1 plating.",
+    "-45% Max Shield, -40% Shield Regen, +1 Max Plating, +10 Armor. Kills restore +1 plating.",
     null,
     null,
-    "Меньше макс. щит и его регенерация, но больше брони и пластин. Убийства восстанавливают 1 пластину.",
+    "-45% к макс. щиту, -40% к регенерации щита, +1 к пределу пластин, +10 к броне. Убийства восстанавливают +1 пластину.",
     null,
     null,
     null,

@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Destroyed hostiles can detonate and boost fire rate and speed of nearby allies.",
+    "+25% Max Health, +20% Weapon Damage. 60% chance to detonate on death. Nearby ally death within 8m grants +35% Fire Rate and +25% Speed for 5s.",
     null,
     null,
-    "Уничтоженные враги могут детонировать и ускорять огонь и шаг соседей.",
+    "+25% к макс. здоровью, +20% к урону оружия. 60% шанс взрыва при гибели. Гибель союзника в 8 м даёт +35% к скорострельности и +25% к скорости на 5 с.",
     null,
     null,
     null,

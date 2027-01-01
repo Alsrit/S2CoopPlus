@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier summary",
   "LanguagesValues": [
-    "Scarce ammo and punished early ejects. Stronger shots.",
+    "-35% mag, -40% reserve, +75% early-eject jam. +12% dmg, +15% crit.",
     null,
     null,
-    "Дефицит патронов и штраф за ранний сброс. Сильнее выстрелы.",
+    "-35% магазин, -40% запас, +75% клин за ранний сброс. +12% урона, +15% крит-урон.",
     null,
     null,
     null,

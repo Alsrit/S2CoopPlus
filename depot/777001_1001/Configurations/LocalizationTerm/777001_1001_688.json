@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Enemies fire faster rounds with high deflection ricochet chance.",
+    "+60% Deflection Ricochet Chance, +25% Projectile Speed, +25% Weapon Damage, +20% Max Health.",
     null,
     null,
-    "Враги ведут огонь более быстрыми пулями с высоким шансом рикошета.",
+    "+60% к шансу рикошета от брони, +25% к скорости снарядов, +25% к урону оружия, +20% к макс. здоровью.",
     null,
     null,
     null,

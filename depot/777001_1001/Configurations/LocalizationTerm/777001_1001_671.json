@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier summary",
   "LanguagesValues": [
-    "Lower drops. Weakpoint Credit bounty, steep health-hit fee.",
+    "-35% drops and healing. +8 weakpoint bounty, -45 health-hit fee.",
     null,
     null,
-    "Меньше добыча кредитов. Премия за уязвимые точки, штраф за ранение.",
+    "-35% к добыче и лечению. +8 за уязвимую точку, -45 за ранение.",
     null,
     null,
     null,

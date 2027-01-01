@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier summary",
   "LanguagesValues": [
-    "Harsh jams and failed reloads. Strong active reload bonus.",
+    "+45% jam risk, 2s fail lock. Perfect reload +15% dmg, +8% crit.",
     null,
     null,
-    "Жёсткие клины и срыв тайминга. Бонус за идеальную перезарядку.",
+    "+45% к клину, сбой на 2 с. Идеальная даёт +15% урона и +8% крита.",
     null,
     null,
     null,

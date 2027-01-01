@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Hostiles deal higher weapon damage and gain extra armor.",
+    "+30% Weapon Damage, +30 Armor, +25% Max Health.",
     null,
     null,
-    "Враги наносят повышенный урон оружием и защищены дополнительной бронёй.",
+    "+30% к урону оружия, +30 к броне, +25% к макс. здоровью.",
     null,
     null,
     null,

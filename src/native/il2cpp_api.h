@@ -12,6 +12,7 @@
 #include "../common/event_director.h"
 #include "../common/netcode_policy.h"
 #include "../common/protocol.h"
+#include "../common/config_schema.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -205,8 +206,24 @@ void s2cp_gameplay_on_remote_rival_event(const s2cp_rival_event_t *evt);
 void s2cp_gameplay_on_desync_reconcile(const s2cp_state_checksum_t *remote_cs);
 uint64_t s2cp_gameplay_get_active_mod_mask(void);
 bool s2cp_gameplay_export_resync_state(s2cp_resync_snapshot_t *out_snap);
+bool s2cp_gameplay_export_active_rival_event(s2cp_rival_event_t *out_evt);
 bool s2cp_gameplay_apply_resync_state(const s2cp_resync_snapshot_t *snap);
 bool s2cp_gameplay_consume_desync_reconcile(uint32_t *out_last_event_seq);
+
+/* In-game bilingual configuration UI & live-apply hooks */
+bool s2cp_ui_use_russian(void);
+bool s2cp_gameplay_is_in_active_run(void);
+void s2cp_gameplay_get_startup_config(s2cp_config_t *out_cfg);
+void s2cp_gameplay_apply_live_config(const s2cp_config_t *cfg);
+void s2cp_net_apply_live_config(const s2cp_config_t *cfg);
+
+/* Session-aware config sync & local isolation (implemented in net_hooks.c) */
+s2cp_session_mode_t s2cp_net_get_session_mode(void);
+void s2cp_net_get_local_config(s2cp_config_t *out_cfg);
+void s2cp_net_set_local_config(const s2cp_config_t *cfg);
+bool s2cp_net_get_remote_host_config(s2cp_config_t *out_cfg, uint16_t *out_seq);
+void s2cp_net_broadcast_host_config(const s2cp_config_t *host_cfg);
+void s2cp_net_clear_remote_host_config(void);
 
 /* Load Depot 777001_1001 dynamic hash and S2CoopPlus_events.json registry (safe to re-invoke). */
 bool s2cp_depot_load_runtime_assets(const char *explicit_depot_dir);

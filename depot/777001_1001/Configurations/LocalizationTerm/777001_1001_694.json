@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Weakpoint kills restore shield and cool your active weapon.",
+    "Weakpoint kills restore 5% shield and vent 25% weapon heat.",
     null,
     null,
-    "Убийства в уязвимую точку восстанавливают щит и охлаждают оружие.",
+    "Убийства в уязвимую точку восстанавливают 5% щита и сбрасывают 25% нагрева оружия.",
     null,
     null,
     null,

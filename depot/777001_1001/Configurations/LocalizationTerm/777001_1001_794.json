@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Lower max health and higher damage taken, offset by faster movement and bonus backstab and weakpoint damage.",
+    "-25% Max Health, +30% Damage Taken, +20% Backstab Damage, +12% Weakpoint Damage, +8% Movement Speed.",
     null,
     null,
-    "Меньше макс. здоровья и выше получаемый урон, но выше скорость шага, урон в спину и по уязвимым точкам.",
+    "-25% к макс. здоровью, +30% к получаемому урону, +20% к урону в спину, +12% к урону по уязвимым точкам, +8% к скорости движения.",
     null,
     null,
     null,

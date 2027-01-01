@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "Higher jamming chance and slower eject. Failed active reload locks firing for 2s and drains shield. Perfect reload boosts damage and vents heat.",
+    "+45% Jamming Chance, -25% Eject Speed. Failed active reload jams fire 2s and drains 35% shield. Perfect reload grants 6s +15% weapon damage, +8% crit, and vents 30% heat.",
     null,
     null,
-    "Выше риск клина и медленнее сброс магазина. Провал активной перезарядки блокирует огонь на 2 с и снимает щит. Идеальная перезарядка усиливает урон и охлаждает ствол.",
+    "+45% к шансу клина, -25% к скорости выброса. Провал активной перезарядки блокирует огонь на 2 с и снимает 35% щита. Идеальная даёт на 6 с +15% к урону, +8% к криту и -30% нагрева.",
     null,
     null,
     null,

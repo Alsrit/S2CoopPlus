@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier summary",
   "LanguagesValues": [
-    "Glass flanker build. Big backstab and weakpoint bonuses.",
+    "-25% HP, +30% dmg taken. +20% backstab, +12% weakpoint, +8% speed.",
     null,
     null,
-    "Высокий риск в бою. Мощный урон в спину и по уязвимым точкам.",
+    "-25% здоровья, +30% урона по вам. +20% в спину, +12% по уязвимым точкам.",
     null,
     null,
     null,

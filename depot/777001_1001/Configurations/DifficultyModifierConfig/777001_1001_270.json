@@ -1,6 +1,6 @@
 {
   "$type": "FlowFire.Framework.AssetManagement.DifficultyModifierConfig, Framework",
-  "DebugName": "S2CP Mutator - Rival Squad",
+  "DebugName": "S2CP Mutator - Judge Contractor",
   "ResourceID": {
     "$type": "FlowFire.Framework.AssetManagement.DepotResourceID, Framework",
     "_depotID": {

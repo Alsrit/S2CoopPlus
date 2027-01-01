@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Hostiles gain higher max shield and deal bonus damage against shields.",
+    "+45% Max Shield, +40% Damage vs Shield, +25% Max Health.",
     null,
     null,
-    "Враги выходят с усиленным щитом и наносят повышенный урон по щитам.",
+    "+45% к макс. щиту, +40% к урону по щитам, +25% к макс. здоровью.",
     null,
     null,
     null,

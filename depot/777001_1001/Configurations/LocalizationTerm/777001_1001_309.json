@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier secondary description",
   "LanguagesValues": [
-    "Frequent sector hazards. Reinforced Legion.",
+    "+100% (2x) sector hazards. Reinforced Legion.",
     null,
     null,
-    "Частые угрозы сектора. Усиленный Легион машин.",
+    "+100% к частоте угроз (вдвое чаще). Усиленный Легион машин.",
     null,
     null,
     null,

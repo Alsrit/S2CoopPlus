@@ -3,6 +3,7 @@
 #include "event_director.h"
 #include "netcode_policy.h"
 #include "protocol.h"
+#include "rival_contractor.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -693,62 +694,157 @@ static void test_dynamic_depot_tree_hash_and_wire_size(void) {
     evf.body.event_trigger.tick = 1234u;
     evf.body.event_trigger.target_entity_id = 99u;
 
-    /* Verify S2CP_MSG_RIVAL_EVENT = 7 wire payload (14 bytes, frame = 30 bytes) roundtrip + bounds checks. */
+    /* Verify S2CP_MSG_RIVAL_EVENT = 7 wire payload (26 bytes, frame = 42 bytes <= S2CP_MAX_FRAME_SIZE) roundtrip + bounds checks. */
     {
         uint8_t rbuf[S2CP_MAX_FRAME_SIZE];
         size_t rlen = 0u;
         s2cp_frame_t rf, rdec;
+
+        /* Case A: DEPLOYED with module_count == 1 and perks_b[i] == S2CP_RIVAL_PERK_NONE_WIRE (0xFF),
+         * plus unused slots zeroed on wire/decode. */
         memset(&rf, 0, sizeof(rf));
         rf.msg_type = S2CP_MSG_RIVAL_EVENT;
-        rf.body.rival_event.level_seed = 0x13579BDFu;
-        rf.body.rival_event.event_kind = S2CP_RIVAL_EVENT_DEPLOYED;
-        rf.body.rival_event.squad_size = 3u;
-        rf.body.rival_event.roles[0] = 0u;
-        rf.body.rival_event.roles[1] = 4u;
-        rf.body.rival_event.roles[2] = 7u;
-        rf.body.rival_event.perks[0] = 1u;
-        rf.body.rival_event.perks[1] = 5u;
-        rf.body.rival_event.perks[2] = 9u;
-        CHECK(s2cp_encode_frame(&rf, rbuf, sizeof(rbuf), &rlen) == S2CP_OK, "encode S2CP_MSG_RIVAL_EVENT");
-        CHECK(rlen == (size_t)S2CP_HEADER_SIZE + 14u + (size_t)S2CP_TRAILER_SIZE, "S2CP_MSG_RIVAL_EVENT wire size = 30B");
-        CHECK(s2cp_decode_frame(rbuf, rlen, &rdec) == S2CP_OK, "decode S2CP_MSG_RIVAL_EVENT");
+        rf.body.rival_event.level_seed     = 0x13579BDFu;
+        rf.body.rival_event.event_kind     = S2CP_RIVAL_EVENT_DEPLOYED;
+        rf.body.rival_event.squad_size     = 3u;
+        rf.body.rival_event.floor_tier     = 1u;
+        rf.body.rival_event.module_count   = 1u;
+        rf.body.rival_event.bounty_credits = 250u;
+        rf.body.rival_event.roles[0] = 0u;   rf.body.rival_event.roles[1] = 4u;   rf.body.rival_event.roles[2] = 7u;   rf.body.rival_event.roles[3] = 5u;
+        rf.body.rival_event.perks_a[0] = 1u; rf.body.rival_event.perks_a[1] = 5u; rf.body.rival_event.perks_a[2] = 9u; rf.body.rival_event.perks_a[3] = 3u;
+        rf.body.rival_event.perks_b[0] = S2CP_RIVAL_PERK_NONE_WIRE;
+        rf.body.rival_event.perks_b[1] = S2CP_RIVAL_PERK_NONE_WIRE;
+        rf.body.rival_event.perks_b[2] = S2CP_RIVAL_PERK_NONE_WIRE;
+        rf.body.rival_event.perks_b[3] = 7u;
+        rf.body.rival_event.weapons[0] = 0u; rf.body.rival_event.weapons[1] = 1u; rf.body.rival_event.weapons[2] = 2u; rf.body.rival_event.weapons[3] = 9u;
+
+        CHECK(s2cp_encode_frame(&rf, rbuf, sizeof(rbuf), &rlen) == S2CP_OK, "encode S2CP_MSG_RIVAL_EVENT DEPLOYED");
+        CHECK(rlen == (size_t)S2CP_HEADER_SIZE + 26u + (size_t)S2CP_TRAILER_SIZE &&
+              rlen == 42u && rlen <= S2CP_MAX_FRAME_SIZE,
+              "S2CP_MSG_RIVAL_EVENT wire size = 42B <= S2CP_MAX_FRAME_SIZE");
+        CHECK(s2cp_decode_frame(rbuf, rlen, &rdec) == S2CP_OK, "decode S2CP_MSG_RIVAL_EVENT DEPLOYED");
         CHECK(rdec.msg_type == S2CP_MSG_RIVAL_EVENT &&
               rdec.body.rival_event.level_seed == 0x13579BDFu &&
               rdec.body.rival_event.event_kind == S2CP_RIVAL_EVENT_DEPLOYED &&
               rdec.body.rival_event.squad_size == 3u &&
+              rdec.body.rival_event.floor_tier == 1u &&
+              rdec.body.rival_event.module_count == 1u &&
+              rdec.body.rival_event.bounty_credits == 250u &&
               rdec.body.rival_event.roles[0] == 0u &&
               rdec.body.rival_event.roles[1] == 4u &&
               rdec.body.rival_event.roles[2] == 7u &&
               rdec.body.rival_event.roles[3] == 0u &&
-              rdec.body.rival_event.perks[0] == 1u &&
-              rdec.body.rival_event.perks[1] == 5u &&
-              rdec.body.rival_event.perks[2] == 9u &&
-              rdec.body.rival_event.perks[3] == 0u,
-              "S2CP_MSG_RIVAL_EVENT roundtrip exact match");
+              rdec.body.rival_event.perks_a[0] == 1u &&
+              rdec.body.rival_event.perks_a[1] == 5u &&
+              rdec.body.rival_event.perks_a[2] == 9u &&
+              rdec.body.rival_event.perks_a[3] == 0u &&
+              rdec.body.rival_event.perks_b[0] == S2CP_RIVAL_PERK_NONE_WIRE &&
+              rdec.body.rival_event.perks_b[1] == S2CP_RIVAL_PERK_NONE_WIRE &&
+              rdec.body.rival_event.perks_b[2] == S2CP_RIVAL_PERK_NONE_WIRE &&
+              rdec.body.rival_event.perks_b[3] == 0u &&
+              rdec.body.rival_event.weapons[0] == 0u &&
+              rdec.body.rival_event.weapons[1] == 1u &&
+              rdec.body.rival_event.weapons[2] == 2u &&
+              rdec.body.rival_event.weapons[3] == 0u,
+              "S2CP_MSG_RIVAL_EVENT 26B DEPLOYED roundtrip exact match");
 
-        /* Eliminated event_kind = 1 */
-        rf.body.rival_event.event_kind = S2CP_RIVAL_EVENT_ELIMINATED;
-        CHECK(s2cp_encode_frame(&rf, rbuf, sizeof(rbuf), &rlen) == S2CP_OK &&
-              s2cp_decode_frame(rbuf, rlen, &rdec) == S2CP_OK &&
-              rdec.body.rival_event.event_kind == S2CP_RIVAL_EVENT_ELIMINATED,
-              "S2CP_MSG_RIVAL_EVENT ELIMINATED roundtrip");
+        /* Case B: ELIMINATED (1) and EXPIRED (2) with module_count == 2 and distinct perks_b[i] <= 9 */
+        static const uint8_t kMod2Kinds[2] = {
+            S2CP_RIVAL_EVENT_ELIMINATED, S2CP_RIVAL_EVENT_EXPIRED
+        };
+        for (size_t k = 0u; k < 2u; ++k) {
+            memset(&rf, 0, sizeof(rf));
+            rf.msg_type = S2CP_MSG_RIVAL_EVENT;
+            rf.body.rival_event.level_seed     = 0xCAFE0001u + (uint32_t)k;
+            rf.body.rival_event.event_kind     = kMod2Kinds[k];
+            rf.body.rival_event.squad_size     = 4u;
+            rf.body.rival_event.floor_tier     = 3u;
+            rf.body.rival_event.module_count   = 2u;
+            rf.body.rival_event.bounty_credits = 700u;
+            rf.body.rival_event.roles[0] = S2CP_RIVAL_ROLE_JUDGE;
+            rf.body.rival_event.roles[1] = 1u;
+            rf.body.rival_event.roles[2] = 5u;
+            rf.body.rival_event.roles[3] = 7u;
+            rf.body.rival_event.perks_a[0] = 0u; rf.body.rival_event.perks_b[0] = 9u;
+            rf.body.rival_event.perks_a[1] = 2u; rf.body.rival_event.perks_b[1] = 4u;
+            rf.body.rival_event.perks_a[2] = 6u; rf.body.rival_event.perks_b[2] = 8u;
+            rf.body.rival_event.perks_a[3] = 9u; rf.body.rival_event.perks_b[3] = 1u;
+            rf.body.rival_event.weapons[0] = 6u;
+            rf.body.rival_event.weapons[1] = 3u;
+            rf.body.rival_event.weapons[2] = 4u;
+            rf.body.rival_event.weapons[3] = 5u;
 
-        /* Reject out-of-range fields */
-        rf.body.rival_event.squad_size = 5u;
-        CHECK(s2cp_encode_frame(&rf, rbuf, sizeof(rbuf), &rlen) == S2CP_ERR_INVALID_ARG,
-              "reject rival squad_size > 4");
-        rf.body.rival_event.squad_size = 1u;
-        rf.body.rival_event.roles[0] = 8u;
-        CHECK(s2cp_encode_frame(&rf, rbuf, sizeof(rbuf), &rlen) == S2CP_ERR_INVALID_ARG,
-              "reject rival role > 7");
-        rf.body.rival_event.roles[0] = 0u;
-        rf.body.rival_event.perks[0] = 10u;
-        CHECK(s2cp_encode_frame(&rf, rbuf, sizeof(rbuf), &rlen) == S2CP_ERR_INVALID_ARG,
-              "reject rival perk > 9");
-        rf.body.rival_event.perks[0] = 0u;
-        rf.body.rival_event.event_kind = 2u;
-        CHECK(s2cp_encode_frame(&rf, rbuf, sizeof(rbuf), &rlen) == S2CP_ERR_INVALID_ARG,
-              "reject rival event_kind > 1");
+            CHECK(s2cp_encode_frame(&rf, rbuf, sizeof(rbuf), &rlen) == S2CP_OK && rlen == 42u,
+                  "encode S2CP_MSG_RIVAL_EVENT ELIMINATED/EXPIRED");
+            CHECK(s2cp_decode_frame(rbuf, rlen, &rdec) == S2CP_OK,
+                  "decode S2CP_MSG_RIVAL_EVENT ELIMINATED/EXPIRED");
+            CHECK(rdec.body.rival_event.event_kind == kMod2Kinds[k] &&
+                  rdec.body.rival_event.squad_size == 4u &&
+                  rdec.body.rival_event.floor_tier == 3u &&
+                  rdec.body.rival_event.module_count == 2u &&
+                  rdec.body.rival_event.bounty_credits == 700u &&
+                  memcmp(rdec.body.rival_event.roles, rf.body.rival_event.roles, 4u) == 0 &&
+                  memcmp(rdec.body.rival_event.perks_a, rf.body.rival_event.perks_a, 4u) == 0 &&
+                  memcmp(rdec.body.rival_event.perks_b, rf.body.rival_event.perks_b, 4u) == 0 &&
+                  memcmp(rdec.body.rival_event.weapons, rf.body.rival_event.weapons, 4u) == 0,
+                  "S2CP_MSG_RIVAL_EVENT ELIMINATED/EXPIRED roundtrip exact");
+            for (uint32_t s = 0u; s < rdec.body.rival_event.squad_size; ++s) {
+                CHECK(rdec.body.rival_event.perks_b[s] <= 9u &&
+                      rdec.body.rival_event.perks_b[s] != rdec.body.rival_event.perks_a[s],
+                      "module_count==2 has distinct perks_b <= 9");
+            }
+        }
+
+        /* Case C: Strict bounds rejection on BOTH encode (S2CP_ERR_INVALID_ARG) and wire decode
+         * (S2CP_ERR_BAD_LENGTH after recomputing 4-byte FNV-1a trailer). */
+        uint8_t valid_wire[S2CP_MAX_FRAME_SIZE];
+        size_t valid_len = 0u;
+        CHECK(s2cp_encode_frame(&rf, valid_wire, sizeof(valid_wire), &valid_len) == S2CP_OK && valid_len == 42u,
+              "build baseline valid 42B rival wire frame");
+
+        typedef struct rival_bad_case {
+            size_t      wire_payload_off;
+            uint8_t     bad_val;
+            const char *label;
+        } rival_bad_case_t;
+        static const rival_bad_case_t kRivalBadCases[] = {
+            {  4u, 3u,    "event_kind = 3" },
+            {  5u, 0u,    "squad_size = 0" },
+            {  5u, 5u,    "squad_size = 5" },
+            {  6u, 0u,    "floor_tier = 0" },
+            {  6u, 4u,    "floor_tier = 4" },
+            {  7u, 0u,    "module_count = 0" },
+            {  7u, 3u,    "module_count = 3" },
+            { 10u, 8u,    "roles[0] = 8" },
+            { 14u, 10u,   "perks_a[0] = 10" },
+            { 18u, 10u,   "perks_b[0] = 10" },
+            { 18u, 0xFEu, "perks_b[0] = 0xFE" },
+            { 22u, 10u,   "weapons[0] = 10" },
+        };
+        for (size_t i = 0u; i < sizeof(kRivalBadCases) / sizeof(kRivalBadCases[0]); ++i) {
+            s2cp_frame_t bad_rf = rf;
+            switch (kRivalBadCases[i].wire_payload_off) {
+                case  4u: bad_rf.body.rival_event.event_kind   = kRivalBadCases[i].bad_val; break;
+                case  5u: bad_rf.body.rival_event.squad_size   = kRivalBadCases[i].bad_val; break;
+                case  6u: bad_rf.body.rival_event.floor_tier   = kRivalBadCases[i].bad_val; break;
+                case  7u: bad_rf.body.rival_event.module_count = kRivalBadCases[i].bad_val; break;
+                case 10u: bad_rf.body.rival_event.roles[0]     = kRivalBadCases[i].bad_val; break;
+                case 14u: bad_rf.body.rival_event.perks_a[0]   = kRivalBadCases[i].bad_val; break;
+                case 18u: bad_rf.body.rival_event.perks_b[0]   = kRivalBadCases[i].bad_val; break;
+                case 22u: bad_rf.body.rival_event.weapons[0]   = kRivalBadCases[i].bad_val; break;
+                default: break;
+            }
+            CHECK(s2cp_encode_frame(&bad_rf, rbuf, sizeof(rbuf), &rlen) == S2CP_ERR_INVALID_ARG,
+                  kRivalBadCases[i].label);
+
+            uint8_t bad_wire[S2CP_MAX_FRAME_SIZE];
+            memcpy(bad_wire, valid_wire, valid_len);
+            bad_wire[S2CP_HEADER_SIZE + kRivalBadCases[i].wire_payload_off] = kRivalBadCases[i].bad_val;
+            s2cp_write_u32_le(bad_wire + valid_len - S2CP_TRAILER_SIZE,
+                              s2cp_fnv1a_32(bad_wire, valid_len - S2CP_TRAILER_SIZE));
+            CHECK(s2cp_decode_frame(bad_wire, valid_len, &rdec) == S2CP_ERR_BAD_LENGTH,
+                  kRivalBadCases[i].label);
+        }
     }
     evf.body.event_trigger.param = 42u;
     evf.body.event_trigger.rng_seed = 0x1122334455667788ULL;
@@ -1360,6 +1456,452 @@ static void test_m1_chest_protocol_minimap_desync_and_director(void) {
           "chest_director_reset clears floor chest state");
 }
 
+static void test_rival_contractor_matrix(void) {
+    /* 1. Verify s2cp_rival_weapon_action_id(0..9) maps 1:1 to Depot Actions 1051..1060. */
+    static const uint32_t kExpectedWpnActions[S2CP_RIVAL_WEAPON_COUNT] = {
+        1051u, 1058u, 1059u, 1053u, 1057u, 1060u, 1052u, 1054u, 1055u, 1056u
+    };
+    bool seen_action_1051_to_1060[S2CP_RIVAL_WEAPON_COUNT];
+    memset(seen_action_1051_to_1060, 0, sizeof(seen_action_1051_to_1060));
+    for (uint8_t w = 0u; w < S2CP_RIVAL_WEAPON_COUNT; ++w) {
+        uint32_t act = s2cp_rival_weapon_action_id(w);
+        CHECK(act == kExpectedWpnActions[w], "weapon_idx maps to expected Depot Action ID");
+        CHECK(act >= 1051u && act <= 1060u, "weapon action ID in 1051..1060");
+        seen_action_1051_to_1060[act - 1051u] = true;
+    }
+    for (size_t i = 0u; i < S2CP_RIVAL_WEAPON_COUNT; ++i) {
+        CHECK(seen_action_1051_to_1060[i], "all 10 Depot weapon actions 1051..1060 covered");
+    }
+
+    /* 2. Verify monotonic Credits rewards and Action IDs 1081..1092 across tier (1..3) x squad (1..4). */
+    static const uint16_t kExpectedBounties[3][4] = {
+        { 150u, 200u, 250u, 300u },
+        { 250u, 325u, 400u, 475u },
+        { 400u, 500u, 600u, 700u }
+    };
+    for (uint8_t t = 1u; t <= 3u; ++t) {
+        for (uint8_t p = 1u; p <= 4u; ++p) {
+            uint16_t b = s2cp_rival_bounty_credits(t, p);
+            uint32_t act = s2cp_rival_bounty_action_id(t, p);
+            CHECK(b == kExpectedBounties[t - 1u][p - 1u], "exact bounty Credits table match");
+            CHECK(act == 1081u + (uint32_t)(t - 1u) * 4u + (uint32_t)(p - 1u) &&
+                  act >= 1081u && act <= 1092u,
+                  "bounty action ID in 1081..1092");
+            if (p > 1u) {
+                CHECK(b > s2cp_rival_bounty_credits(t, (uint8_t)(p - 1u)),
+                      "bounty strictly increases with party size");
+            }
+            if (t > 1u) {
+                CHECK(b > s2cp_rival_bounty_credits((uint8_t)(t - 1u), p),
+                      "bounty strictly increases with floor tier");
+            }
+        }
+    }
+
+    /* 3. Exhaustive matrix across (floor 1, 2, 3, 4, 7) x (players 1..4) over 64 seeds. */
+    static const uint32_t kFloors[5] = { 1u, 2u, 3u, 4u, 7u };
+    for (size_t fi = 0u; fi < 5u; ++fi) {
+        uint32_t floor_idx = kFloors[fi];
+        uint8_t expected_tier = (floor_idx <= 1u) ? 1u : ((floor_idx == 2u) ? 2u : 3u);
+        for (uint32_t players = 1u; players <= 4u; ++players) {
+            bool f2_saw_mod1 = false;
+            bool f2_saw_mod2 = false;
+            for (uint32_t seed_i = 0u; seed_i < 64u; ++seed_i) {
+                uint64_t rng = 0x9E3779B97F4A7C15ULL * (uint64_t)(seed_i + 1u) ^
+                               ((uint64_t)floor_idx << 32) ^ (uint64_t)players;
+                s2cp_rival_contract_plan_t plan;
+                s2cp_rival_roll_contract(&rng, floor_idx, players, &plan);
+
+                CHECK(plan.floor_tier == expected_tier, "plan.floor_tier matches floor_index");
+                CHECK(plan.squad_size == (uint8_t)players, "plan.squad_size matches players");
+                CHECK(plan.bounty_credits == kExpectedBounties[expected_tier - 1u][players - 1u],
+                      "plan.bounty_credits matches tier/squad");
+                CHECK(plan.bounty_action_id == 1081u + (uint32_t)(expected_tier - 1u) * 4u + (players - 1u),
+                      "plan.bounty_action_id in 1081..1092");
+
+                float expected_hp = (expected_tier == 1u) ? 0.15f : ((expected_tier == 2u) ? 0.25f : 0.40f);
+                CHECK(fabsf(plan.hp_bonus_mod - expected_hp) < 1e-5f, "plan.hp_bonus_mod matches tier");
+
+                if (expected_tier == 1u) {
+                    CHECK(plan.module_count == 1u, "Floor 1 module_count == 1");
+                    CHECK(plan.heavy_weapon_count == 0u, "Floor 1 heavy_weapon_count == 0");
+                } else if (expected_tier == 2u) {
+                    CHECK(plan.module_count == 1u || plan.module_count == 2u, "Floor 2 module_count in {1,2}");
+                    CHECK(plan.heavy_weapon_count == 0u, "Floor 2 heavy_weapon_count == 0");
+                    if (plan.module_count == 1u) f2_saw_mod1 = true;
+                    if (plan.module_count == 2u) f2_saw_mod2 = true;
+                } else {
+                    CHECK(plan.module_count == 2u, "Floor 3+ module_count == 2");
+                    CHECK(plan.heavy_weapon_count == 1u && plan.heavy_weapon_count <= 1u,
+                          "Floor 3+ heavy_weapon_count == 1 (<= 1)");
+                }
+
+                /* Role checks: Judge guaranteed at slot 0 on Floor 3+, absent on Floor 1..2; all distinct */
+                if (expected_tier >= 3u) {
+                    CHECK(plan.roles[0] == S2CP_RIVAL_ROLE_JUDGE, "Floor 3+ slot 0 is Judge Commander");
+                } else {
+                    CHECK(plan.roles[0] != S2CP_RIVAL_ROLE_JUDGE, "Floor 1..2 slot 0 is non-Judge");
+                }
+
+                uint32_t role_mask = 0u;
+                uint32_t heavy_seen = 0u;
+                for (uint8_t s = 0u; s < plan.squad_size; ++s) {
+                    CHECK(plan.roles[s] < S2CP_RIVAL_ROLE_COUNT, "role in 0..7");
+                    if (expected_tier < 3u) {
+                        CHECK(plan.roles[s] != S2CP_RIVAL_ROLE_JUDGE, "Floor 1..2 has no Judge role");
+                    }
+                    uint32_t rbit = 1u << plan.roles[s];
+                    CHECK((role_mask & rbit) == 0u, "distinct roles across squad");
+                    role_mask |= rbit;
+
+                    CHECK(plan.perks_a[s] < S2CP_RIVAL_PERK_COUNT, "perks_a in 0..9");
+                    if (plan.module_count == 1u) {
+                        CHECK(plan.perks_b[s] == S2CP_RIVAL_PERK_NONE, "perks_b == 0xFF when module_count == 1");
+                    } else {
+                        CHECK(plan.perks_b[s] < S2CP_RIVAL_PERK_COUNT &&
+                              plan.perks_b[s] != plan.perks_a[s],
+                              "perks_b in 0..9 and distinct from perks_a when module_count == 2");
+                    }
+
+                    uint8_t w = plan.weapons[s];
+                    CHECK(w < S2CP_RIVAL_WEAPON_COUNT, "weapon_idx in 0..9");
+                    if (expected_tier == 1u) {
+                        CHECK(s2cp_rival_weapon_is_light(w) && w <= 2u, "Floor 1 weapon is light (0..2)");
+                    } else if (expected_tier == 2u) {
+                        CHECK(s2cp_rival_weapon_is_medium(w) && w >= 3u && w <= 5u, "Floor 2 weapon is medium (3..5)");
+                    } else {
+                        if (s2cp_rival_weapon_is_heavy(w)) {
+                            CHECK(w >= 6u && w <= 9u, "heavy weapon in 6..9");
+                            heavy_seen++;
+                        } else {
+                            CHECK(s2cp_rival_weapon_is_medium(w) && w >= 3u && w <= 5u,
+                                  "Floor 3+ non-heavy weapon is medium (3..5)");
+                        }
+                    }
+                }
+                if (expected_tier >= 3u) {
+                    CHECK(heavy_seen == 1u, "Floor 3+ has exactly 1 heavy weapon across squad");
+                }
+            }
+            if (expected_tier == 2u) {
+                CHECK(f2_saw_mod1 && f2_saw_mod2, "Floor 2 observes both 1-module and 2-module contracts across seeds");
+            }
+        }
+    }
+}
+
+static void test_config_sync_protocol(void) {
+    uint8_t buf[S2CP_MAX_FRAME_SIZE];
+    size_t out_len = 0u;
+    s2cp_frame_t dec;
+
+    /* 1. Protocol & wire size invariants */
+    CHECK(S2CP_MSG_CONFIG_SYNC == 8, "S2CP_MSG_CONFIG_SYNC == 8");
+    CHECK(S2CP_CAP_CONFIG_SYNC == (1u << 4), "S2CP_CAP_CONFIG_SYNC == (1u << 4)");
+    CHECK(S2CP_PAYLOAD_CONFIG_SYNC_LEN == 36u &&
+          S2CP_PAYLOAD_CONFIG_SYNC_LEN <= S2CP_MAX_PAYLOAD_SIZE,
+          "S2CP_PAYLOAD_CONFIG_SYNC_LEN == 36 <= 64");
+    CHECK((S2CP_HEADER_SIZE + S2CP_PAYLOAD_CONFIG_SYNC_LEN + S2CP_TRAILER_SIZE) == 52u &&
+          52u <= S2CP_MAX_FRAME_SIZE,
+          "CONFIG_SYNC wire frame == 52B <= 80B");
+
+    /* Handshake capability compatibility with S2CP_CAP_CONFIG_SYNC vs legacy peer */
+    s2cp_handshake_t hs_v16 = {
+        S2CP_PROTOCOL_VERSION,
+        S2CP_PLATFORM_LINUX_PROTON,
+        S2CP_CAP_HARDENED_N1_N6 | S2CP_CAP_PING_PONG | S2CP_CAP_RECONNECT_V1 |
+        S2CP_CAP_6_MOD_SLOTS | S2CP_CAP_CONFIG_SYNC,
+        0x53324350u, 0x77701001u, 23399302u, 0x1111222233334444ULL
+    };
+    s2cp_handshake_t hs_win_legacy = hs_v16;
+    hs_win_legacy.platform = S2CP_PLATFORM_WINDOWS;
+    hs_win_legacy.flags    = S2CP_CAP_HARDENED_N1_N6 | S2CP_CAP_PING_PONG | S2CP_CAP_RECONNECT_V1 | S2CP_CAP_6_MOD_SLOTS;
+    CHECK(s2cp_validate_handshake(&hs_v16, &hs_win_legacy) == S2CP_COMPAT_OK,
+          "S2CP_CAP_CONFIG_SYNC peer remains compatible with older peer");
+
+    /* 2. AUTHORITATIVE encode/decode round-trip across all 12 host-authoritative fields */
+    s2cp_frame_t auth;
+    memset(&auth, 0, sizeof(auth));
+    auth.msg_type = S2CP_MSG_CONFIG_SYNC;
+    auth.flags    = 0u;
+    auth.body.config_sync.config_seq               = 42u;
+    auth.body.config_sync.flags                    = S2CP_CFG_SYNC_FLAG_AUTHORITATIVE |
+                                                     S2CP_CFG_SYNC_BIT_EVENT_DIR |
+                                                     S2CP_CFG_SYNC_BIT_VANILLA_BAL |
+                                                     S2CP_CFG_SYNC_BIT_FIX_PLATING |
+                                                     S2CP_CFG_SYNC_BIT_RIVAL_SQUAD;
+    auth.body.config_sync.mimic_chest_chance_pct   = 65u;
+    auth.body.config_sync.event_interval_sec       = 95.5f;
+    auth.body.config_sync.chaos_event_interval_sec = 42.25f;
+    auth.body.config_sync.event_entry_delay_sec    = 15.0f;
+    auth.body.config_sync.chaos_scale              = 2.5f;
+    auth.body.config_sync.upgrade_kit_drop_scale   = 0.75f;
+    auth.body.config_sync.elite_power_scale        = 1.8f;
+    auth.body.config_sync.rival_squad_interval_sec = 420.0f;
+
+    CHECK(s2cp_encode_frame(&auth, buf, sizeof(buf), &out_len) == S2CP_OK,
+          "encode AUTHORITATIVE CONFIG_SYNC");
+    CHECK(out_len == 52u && s2cp_is_control_frame(buf, out_len),
+          "AUTHORITATIVE CONFIG_SYNC frame is 52B 0xF9 control frame");
+    CHECK(s2cp_decode_frame(buf, out_len, &dec) == S2CP_OK,
+          "decode AUTHORITATIVE CONFIG_SYNC");
+
+    uint32_t expected_hash = s2cp_config_sync_compute_hash(&auth.body.config_sync);
+    CHECK(dec.msg_type == S2CP_MSG_CONFIG_SYNC &&
+          dec.body.config_sync.config_seq == 42u &&
+          dec.body.config_sync.flags == auth.body.config_sync.flags &&
+          dec.body.config_sync.mimic_chest_chance_pct == 65u &&
+          fabsf(dec.body.config_sync.event_interval_sec - 95.5f) < 1e-6f &&
+          fabsf(dec.body.config_sync.chaos_event_interval_sec - 42.25f) < 1e-6f &&
+          fabsf(dec.body.config_sync.event_entry_delay_sec - 15.0f) < 1e-6f &&
+          fabsf(dec.body.config_sync.chaos_scale - 2.5f) < 1e-6f &&
+          fabsf(dec.body.config_sync.upgrade_kit_drop_scale - 0.75f) < 1e-6f &&
+          fabsf(dec.body.config_sync.elite_power_scale - 1.8f) < 1e-6f &&
+          fabsf(dec.body.config_sync.rival_squad_interval_sec - 420.0f) < 1e-6f &&
+          dec.body.config_sync.config_hash == expected_hash,
+          "AUTHORITATIVE CONFIG_SYNC round-trips all 12 fields + config_seq + config_hash");
+
+    /* Exact min/max boundary round-trip (seq=1 and seq=0xFFFF) */
+    s2cp_frame_t min_f, max_f;
+    memset(&min_f, 0, sizeof(min_f));
+    min_f.msg_type = S2CP_MSG_CONFIG_SYNC;
+    min_f.body.config_sync.config_seq               = 1u;
+    min_f.body.config_sync.flags                    = S2CP_CFG_SYNC_FLAG_AUTHORITATIVE;
+    min_f.body.config_sync.mimic_chest_chance_pct   = 0u;
+    min_f.body.config_sync.event_interval_sec       = 10.0f;
+    min_f.body.config_sync.chaos_event_interval_sec = 5.0f;
+    min_f.body.config_sync.event_entry_delay_sec    = 0.0f;
+    min_f.body.config_sync.chaos_scale              = 0.25f;
+    min_f.body.config_sync.upgrade_kit_drop_scale   = 0.0f;
+    min_f.body.config_sync.elite_power_scale        = 0.0f;
+    min_f.body.config_sync.rival_squad_interval_sec = 60.0f;
+    CHECK(s2cp_encode_frame(&min_f, buf, sizeof(buf), &out_len) == S2CP_OK &&
+          out_len == 52u &&
+          s2cp_decode_frame(buf, out_len, &dec) == S2CP_OK &&
+          dec.body.config_sync.config_seq == 1u &&
+          dec.body.config_sync.mimic_chest_chance_pct == 0u,
+          "min boundary AUTHORITATIVE CONFIG_SYNC round-trips");
+
+    memset(&max_f, 0, sizeof(max_f));
+    max_f.msg_type = S2CP_MSG_CONFIG_SYNC;
+    max_f.body.config_sync.config_seq               = 0xFFFFu;
+    max_f.body.config_sync.flags                    = S2CP_CFG_SYNC_FLAG_AUTHORITATIVE | S2CP_CFG_SYNC_CANONICAL_MASK;
+    max_f.body.config_sync.mimic_chest_chance_pct   = 100u;
+    max_f.body.config_sync.event_interval_sec       = 600.0f;
+    max_f.body.config_sync.chaos_event_interval_sec = 600.0f;
+    max_f.body.config_sync.event_entry_delay_sec    = 120.0f;
+    max_f.body.config_sync.chaos_scale              = 4.0f;
+    max_f.body.config_sync.upgrade_kit_drop_scale   = 1.0f;
+    max_f.body.config_sync.elite_power_scale        = 3.0f;
+    max_f.body.config_sync.rival_squad_interval_sec = 900.0f;
+    CHECK(s2cp_encode_frame(&max_f, buf, sizeof(buf), &out_len) == S2CP_OK &&
+          out_len == 52u &&
+          s2cp_decode_frame(buf, out_len, &dec) == S2CP_OK &&
+          dec.body.config_sync.config_seq == 0xFFFFu &&
+          dec.body.config_sync.mimic_chest_chance_pct == 100u,
+          "max boundary AUTHORITATIVE CONFIG_SYNC round-trips");
+
+    /* 3. Verify s2cp_config_sync_compute_hash ignores transport bits & config_seq */
+    s2cp_config_sync_t h_a = auth.body.config_sync;
+    s2cp_config_sync_t h_b = auth.body.config_sync;
+    h_b.config_seq = 999u;
+    h_b.flags = (uint8_t)((h_a.flags & S2CP_CFG_SYNC_CANONICAL_MASK) | S2CP_CFG_SYNC_FLAG_REQUEST);
+    CHECK(s2cp_config_sync_compute_hash(&h_a) == s2cp_config_sync_compute_hash(&h_b),
+          "s2cp_config_sync_compute_hash ignores transport bits (AUTHORITATIVE/REQUEST) and config_seq");
+    h_b.flags ^= S2CP_CFG_SYNC_BIT_EVENT_DIR;
+    CHECK(s2cp_config_sync_compute_hash(&h_a) != s2cp_config_sync_compute_hash(&h_b),
+          "s2cp_config_sync_compute_hash sensitive to canonical gameplay bit change");
+
+    /* Signed zero (-0.0f vs +0.0f) canonicalization in compute_hash & encode_frame */
+    {
+        s2cp_frame_t f_pos = min_f;
+        f_pos.body.config_sync.event_entry_delay_sec  = 0.0f;
+        f_pos.body.config_sync.upgrade_kit_drop_scale = 0.0f;
+        f_pos.body.config_sync.elite_power_scale      = 0.0f;
+
+        s2cp_frame_t f_neg = f_pos;
+        f_neg.body.config_sync.event_entry_delay_sec  = -0.0f;
+        f_neg.body.config_sync.upgrade_kit_drop_scale = -0.0f;
+        f_neg.body.config_sync.elite_power_scale      = -0.0f;
+
+        uint32_t h_pos = s2cp_config_sync_compute_hash(&f_pos.body.config_sync);
+        uint32_t h_neg = s2cp_config_sync_compute_hash(&f_neg.body.config_sync);
+        CHECK(h_pos == h_neg,
+              "s2cp_config_sync_compute_hash matches for -0.0f vs +0.0f across all zero-capable floats");
+
+        uint8_t w_pos[S2CP_MAX_FRAME_SIZE];
+        uint8_t w_neg[S2CP_MAX_FRAME_SIZE];
+        size_t len_pos = 0u, len_neg = 0u;
+        CHECK(s2cp_encode_frame(&f_pos, w_pos, sizeof(w_pos), &len_pos) == S2CP_OK &&
+              s2cp_encode_frame(&f_neg, w_neg, sizeof(w_neg), &len_neg) == S2CP_OK &&
+              len_pos == 52u && len_neg == 52u &&
+              memcmp(w_pos, w_neg, 52u) == 0,
+              "s2cp_encode_frame emits identical wire bytes for -0.0f and +0.0f");
+        CHECK(s2cp_read_u32_le(w_neg + S2CP_HEADER_SIZE + 12u) == 0u &&
+              s2cp_read_u32_le(w_neg + S2CP_HEADER_SIZE + 20u) == 0u &&
+              s2cp_read_u32_le(w_neg + S2CP_HEADER_SIZE + 24u) == 0u,
+              "s2cp_encode_frame writes +0.0f (0x00000000) bits for -0.0f inputs");
+    }
+
+    /* 4. REQUEST encode/decode (config_seq == 0, settings bytes zeroed on wire) */
+    s2cp_frame_t req;
+    memset(&req, 0, sizeof(req));
+    req.msg_type = S2CP_MSG_CONFIG_SYNC;
+    req.body.config_sync.config_seq = 0u;
+    req.body.config_sync.flags      = S2CP_CFG_SYNC_FLAG_REQUEST;
+    req.body.config_sync.mimic_chest_chance_pct = 99u; /* should be zeroed on wire */
+    req.body.config_sync.event_interval_sec     = 120.0f;
+    CHECK(s2cp_encode_frame(&req, buf, sizeof(buf), &out_len) == S2CP_OK && out_len == 52u,
+          "encode REQUEST CONFIG_SYNC");
+    for (size_t i = 3u; i < S2CP_PAYLOAD_CONFIG_SYNC_LEN; ++i) {
+        CHECK(buf[S2CP_HEADER_SIZE + i] == 0u, "REQUEST zeros settings payload bytes");
+    }
+    CHECK(s2cp_decode_frame(buf, out_len, &dec) == S2CP_OK &&
+          dec.msg_type == S2CP_MSG_CONFIG_SYNC &&
+          dec.body.config_sync.config_seq == 0u &&
+          dec.body.config_sync.flags == S2CP_CFG_SYNC_FLAG_REQUEST,
+          "decode REQUEST CONFIG_SYNC");
+
+    /* Build valid AUTHORITATIVE wire baseline for wire mutation tests */
+    uint8_t valid_wire[S2CP_MAX_FRAME_SIZE];
+    size_t valid_len = 0u;
+    CHECK(s2cp_encode_frame(&auth, valid_wire, sizeof(valid_wire), &valid_len) == S2CP_OK &&
+          valid_len == 52u,
+          "build valid AUTHORITATIVE wire baseline");
+
+    /* 5. Negative/rejection tests: flags & config_seq */
+    s2cp_frame_t bad = auth;
+    bad.body.config_sync.config_seq = 0u;
+    CHECK(s2cp_encode_frame(&bad, buf, sizeof(buf), &out_len) == S2CP_ERR_INVALID_ARG,
+          "encode rejects AUTHORITATIVE with config_seq == 0");
+
+    bad = req;
+    bad.body.config_sync.config_seq = 1u;
+    CHECK(s2cp_encode_frame(&bad, buf, sizeof(buf), &out_len) == S2CP_ERR_INVALID_ARG,
+          "encode rejects REQUEST with config_seq != 0");
+
+    static const uint8_t kBadFlagMasks[4] = {
+        S2CP_CFG_SYNC_BIT_EVENT_DIR, /* neither AUTHORITATIVE nor REQUEST */
+        S2CP_CFG_SYNC_FLAG_AUTHORITATIVE | S2CP_CFG_SYNC_FLAG_REQUEST, /* both */
+        S2CP_CFG_SYNC_FLAG_AUTHORITATIVE | 0x40u, /* reserved bit 0x40 */
+        S2CP_CFG_SYNC_FLAG_AUTHORITATIVE | 0x80u  /* reserved bit 0x80 */
+    };
+    for (size_t i = 0u; i < 4u; ++i) {
+        bad = auth;
+        bad.body.config_sync.flags = kBadFlagMasks[i];
+        CHECK(s2cp_encode_frame(&bad, buf, sizeof(buf), &out_len) == S2CP_ERR_INVALID_ARG,
+              "encode rejects invalid/reserved CONFIG_SYNC flag bits");
+
+        uint8_t w[S2CP_MAX_FRAME_SIZE];
+        memcpy(w, valid_wire, valid_len);
+        w[S2CP_HEADER_SIZE + 2u] = kBadFlagMasks[i];
+        s2cp_write_u32_le(w + valid_len - S2CP_TRAILER_SIZE,
+                          s2cp_fnv1a_32(w, valid_len - S2CP_TRAILER_SIZE));
+        CHECK(s2cp_decode_frame(w, valid_len, &dec) == S2CP_ERR_BAD_LENGTH,
+              "decode rejects invalid/reserved CONFIG_SYNC flag bits");
+    }
+
+    /* Wire decode rejections for seq==0 on AUTHORITATIVE and seq!=0 on REQUEST */
+    {
+        uint8_t w[S2CP_MAX_FRAME_SIZE];
+        memcpy(w, valid_wire, valid_len);
+        s2cp_write_u16_le(w + S2CP_HEADER_SIZE + 0u, 0u);
+        s2cp_write_u32_le(w + valid_len - S2CP_TRAILER_SIZE,
+                          s2cp_fnv1a_32(w, valid_len - S2CP_TRAILER_SIZE));
+        CHECK(s2cp_decode_frame(w, valid_len, &dec) == S2CP_ERR_BAD_LENGTH,
+              "decode rejects AUTHORITATIVE with config_seq == 0");
+
+        memcpy(w, valid_wire, valid_len);
+        s2cp_write_u16_le(w + S2CP_HEADER_SIZE + 0u, 1u);
+        w[S2CP_HEADER_SIZE + 2u] = S2CP_CFG_SYNC_FLAG_REQUEST;
+        s2cp_write_u32_le(w + valid_len - S2CP_TRAILER_SIZE,
+                          s2cp_fnv1a_32(w, valid_len - S2CP_TRAILER_SIZE));
+        CHECK(s2cp_decode_frame(w, valid_len, &dec) == S2CP_ERR_BAD_LENGTH,
+              "decode rejects REQUEST with config_seq != 0");
+    }
+
+    /* 6. Negative tests: mimic_chest_chance_pct > 100 */
+    {
+        bad = auth;
+        bad.body.config_sync.mimic_chest_chance_pct = 101u;
+        CHECK(s2cp_encode_frame(&bad, buf, sizeof(buf), &out_len) == S2CP_ERR_INVALID_ARG,
+              "encode rejects mimic_chest_chance_pct > 100");
+
+        uint8_t w[S2CP_MAX_FRAME_SIZE];
+        memcpy(w, valid_wire, valid_len);
+        w[S2CP_HEADER_SIZE + 3u] = 101u;
+        s2cp_write_u32_le(w + valid_len - S2CP_TRAILER_SIZE,
+                          s2cp_fnv1a_32(w, valid_len - S2CP_TRAILER_SIZE));
+        CHECK(s2cp_decode_frame(w, valid_len, &dec) == S2CP_ERR_BAD_LENGTH,
+              "decode rejects mimic_chest_chance_pct > 100");
+    }
+
+    /* 7. Negative tests: NaN / +Inf / -Inf / out-of-bounds across all 7 float fields */
+    typedef struct cfg_float_case {
+        size_t payload_off;
+        float  low_bad;
+        float  high_bad;
+    } cfg_float_case_t;
+    static const cfg_float_case_t kFloatCases[7] = {
+        {  4u,   9.99f, 600.01f }, /* event_interval_sec [10, 600] */
+        {  8u,   4.99f, 600.01f }, /* chaos_event_interval_sec [5, 600] */
+        { 12u,  -0.01f, 120.01f }, /* event_entry_delay_sec [0, 120] */
+        { 16u,   0.24f,   4.01f }, /* chaos_scale [0.25, 4.0] */
+        { 20u,  -0.01f,   1.01f }, /* upgrade_kit_drop_scale [0, 1] */
+        { 24u,  -0.01f,   3.01f }, /* elite_power_scale [0, 3] */
+        { 28u,  59.99f, 900.01f }  /* rival_squad_interval_sec [60, 900] */
+    };
+    const float bad_specials[3] = { NAN, INFINITY, -INFINITY };
+
+    for (size_t fi = 0u; fi < 7u; ++fi) {
+        float bad_vals[5] = {
+            kFloatCases[fi].low_bad,
+            kFloatCases[fi].high_bad,
+            bad_specials[0],
+            bad_specials[1],
+            bad_specials[2]
+        };
+        for (size_t vi = 0u; vi < 5u; ++vi) {
+            bad = auth;
+            float fv = bad_vals[vi];
+            switch (kFloatCases[fi].payload_off) {
+                case  4u: bad.body.config_sync.event_interval_sec = fv; break;
+                case  8u: bad.body.config_sync.chaos_event_interval_sec = fv; break;
+                case 12u: bad.body.config_sync.event_entry_delay_sec = fv; break;
+                case 16u: bad.body.config_sync.chaos_scale = fv; break;
+                case 20u: bad.body.config_sync.upgrade_kit_drop_scale = fv; break;
+                case 24u: bad.body.config_sync.elite_power_scale = fv; break;
+                case 28u: bad.body.config_sync.rival_squad_interval_sec = fv; break;
+                default: break;
+            }
+            CHECK(s2cp_encode_frame(&bad, buf, sizeof(buf), &out_len) == S2CP_ERR_INVALID_ARG,
+                  "encode rejects out-of-range/non-finite float in CONFIG_SYNC");
+
+            uint8_t w[S2CP_MAX_FRAME_SIZE];
+            memcpy(w, valid_wire, valid_len);
+            uint32_t fbits = 0u;
+            memcpy(&fbits, &fv, sizeof(fbits));
+            s2cp_write_u32_le(w + S2CP_HEADER_SIZE + kFloatCases[fi].payload_off, fbits);
+            /* Recompute frame trailer so decode exercises inner CONFIG_SYNC validation */
+            s2cp_write_u32_le(w + valid_len - S2CP_TRAILER_SIZE,
+                              s2cp_fnv1a_32(w, valid_len - S2CP_TRAILER_SIZE));
+            CHECK(s2cp_decode_frame(w, valid_len, &dec) == S2CP_ERR_BAD_LENGTH,
+                  "decode rejects out-of-range/non-finite float in CONFIG_SYNC");
+        }
+    }
+
+    /* 8. Corrupted config_hash (with valid frame trailer) -> S2CP_ERR_CHECKSUM_MISMATCH */
+    {
+        uint8_t w[S2CP_MAX_FRAME_SIZE];
+        memcpy(w, valid_wire, valid_len);
+        w[S2CP_HEADER_SIZE + 32u] ^= 0x01u; /* flip config_hash LSB */
+        s2cp_write_u32_le(w + valid_len - S2CP_TRAILER_SIZE,
+                          s2cp_fnv1a_32(w, valid_len - S2CP_TRAILER_SIZE));
+        CHECK(s2cp_decode_frame(w, valid_len, &dec) == S2CP_ERR_CHECKSUM_MISMATCH,
+              "decode rejects corrupted config_hash with S2CP_ERR_CHECKSUM_MISMATCH");
+    }
+}
+
 int main(void) {
     test_config_ini();
     test_protocol_wire_and_handshake();
@@ -1372,6 +1914,8 @@ int main(void) {
     test_r7_reconnect_fsm_grace_and_resync();
     test_m4_gate2_regressions();
     test_m1_chest_protocol_minimap_desync_and_director();
+    test_rival_contractor_matrix();
+    test_config_sync_protocol();
 
     if (g_failures == 0) {
         printf("[PASS] test_netcode_sim: all assertions passed.\n");

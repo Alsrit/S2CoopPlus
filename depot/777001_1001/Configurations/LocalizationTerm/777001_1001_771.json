@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "Heavier recoil and wider spread, balanced by high extra shot chance, free ammo chance, and armor damage. Enemies are tougher and fire faster.",
+    "Squad: +45% Recoil, +35% Deviation, +12% extra shot, +8% free ammo, +12% armor damage. Hostiles: +35% health, +30% fire rate, +20% damage.",
     null,
     null,
-    "Сильнее отдача и разброс, но выше шанс двойного выстрела, экономии патронов и урон по броне. Враги прочнее и ведут огонь чаще.",
+    "Отряд: +45% к отдаче, +35% к разбросу, +12% к шансу лишнего выстрела, +8% к экономии патронов, +12% к урону по броне. Враги: +35% к здоровью, +30% к скорострельности, +20% к урону.",
     null,
     null,
     null,

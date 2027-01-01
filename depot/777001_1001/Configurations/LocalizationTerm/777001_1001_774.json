@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "Lower healing gain and max shield. Below half health, weapon damage, fire rate, and dodge surge. Enemies deal higher health damage.",
+    "-45% Healing, -35% Max Shield. Below 50% HP: +15% weapon damage, +12% fire rate, +8% Dodge. Hostiles: +35% weapon damage, +35% health damage, +25% health.",
     null,
     null,
-    "Снижены лечение и макс. щит. При здоровье ниже половины резко растут урон оружия, скорострельность и уклонение. Враги сильнее бьют по здоровью.",
+    "-45% к лечению, -35% к макс. щиту. При <50% здоровья: +15% к урону, +12% к скорострельности, +8% к уклонению. Враги: +35% к урону оружия и по здоровью, +25% к здоровью.",
     null,
     null,
     null,

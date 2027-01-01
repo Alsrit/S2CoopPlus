@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Combat drains shields and cuts regen. Kills restore health and shields and stack speed and crit chance.",
+    "-65% Healing Gain, -60% Shield Regen, drains 10% shield per 4s in combat. Kills heal 3.5% max health, restore 8% shield, and stack up to 5 (2+: +6% Speed/+5% Crit, 4+: +12% Speed/+10% Crit).",
     null,
     null,
-    "В бою щит истощается, а регенерация снижена. Убийства восстанавливают здоровье и щит и ускоряют вас.",
+    "-65% к лечению, -60% к регенерации щита, трата 10% щита каждые 4 с боя. Убийства лечат 3.5% здоровья, +8% щита и дают стаки (2+: +6% к скорости и +5% к криту, 4+: +12% к скорости и +10% к криту).",
     null,
     null,
     null,

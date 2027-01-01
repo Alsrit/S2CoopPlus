@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "Healing and shield regen are heavily cut, and combat steadily drains shields. Kills restore health and shields and build speed. Enemies steal shields.",
+    "-65% Healing, -60% Shield Regen, -10% shield/4s in combat. Kills heal 3.5% HP, +8% shield, and stack up to +12% Speed / +10% Crit. Hostiles: +65% shield steal, +35% HP dmg, +25% HP, +20% dmg.",
     null,
     null,
-    "Лечение и регенерация щита резко снижены, а бой постепенно истощает щит. Убийства восстанавливают здоровье, щит и ускоряют вас. Враги крадут щит.",
+    "-65% к лечению, -60% к регенерации щита, -10% щита/4 с в бою. Убийства: +3.5% здоровья, +8% щита, до +12% скорости и +10% крита. Враги: +65% кражи щита, +35% по здоровью, +25% здоровья, +20% урона.",
     null,
     null,
     null,

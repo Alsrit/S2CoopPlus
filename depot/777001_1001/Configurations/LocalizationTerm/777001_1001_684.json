@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "High weapon heat raises damage and fire rate. Overheating burns chassis and triggers a thermal blast.",
+    "+45% Weapon Heat, -30% Cooling. Above 60% heat: +15% weapon damage and +12% fire rate. Overheating deals 40 + 9% max health self-damage and triggers a 160-damage, 6m blast.",
     null,
     null,
-    "Высокий нагрев повышает урон и темп стрельбы. Перегрев обжигает корпус и вызывает тепловой выброс.",
+    "+45% к нагреву оружия, -30% к охлаждению. При нагреве выше 60%: +15% к урону оружия и +12% к скорострельности. Перегрев наносит себе 40 + 9% от макс. здоровья и взрывает врагов в радиусе 6 м на 160 урона.",
     null,
     null,
     null,

@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "Disables all sector events for the entire run. Difficulty rewards remain unchanged.",
+    "Disables 100% of Sector Events for the entire run. Rewards remain at +0% change.",
     null,
     null,
-    "Отключает события сектора на весь забег. Награды за сложность не меняются.",
+    "Отключает 100% событий сектора на весь забег. Изменение наград +0%.",
     null,
     null,
     null,

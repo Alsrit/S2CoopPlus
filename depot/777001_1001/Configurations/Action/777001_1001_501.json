@@ -365,7 +365,7 @@
       "IgnoreMulticastChance": true,
       "RandomResult": false,
       "ChannelingDuration": 0.0,
-      "EditorPathExplanation": "Perfect active reload grants 6s +15% weapon damage, +8 flat crit chance, and vents heat",
+      "EditorPathExplanation": "Perfect active reload grants 6s +15% weapon damage, +8 flat crit chance, and vents 30% heat",
       "TooltipSectionHeadline": null,
       "TooltipSectionDescription": null,
       "PassiveApplied": false,

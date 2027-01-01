@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "Doubles sector hazard frequency. Players gain +8% Crit, +10% Action Cooldown Reduction, +10% Luck, +15% Damage Taken. Enemies gain +35% Health and +30% Damage.",
+    "+100% (2x) sector hazard frequency. Squad: +8% Crit Chance, +10% Cooldown Reduction, +10% Luck, +15% Damage Taken. Hostiles: +35% Health, +30% Damage.",
     null,
     null,
-    "Удваивает частоту угроз сектора. Игроки: +8% к криту, +10% к откату модулей, +10% к удаче, +15% к получаемому урону. Враги: +35% к здоровью и +30% к урону.",
+    "+100% к частоте угроз сектора (вдвое чаще). Отряд: +8% к шансу крита, +10% к откату модулей, +10% к удаче, +15% к получаемому урону. Враги: +35% к здоровью, +30% к урону.",
     null,
     null,
     null,

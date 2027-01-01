@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "Higher max shield and regen with longer delay. When shield breaks, damage taken surges and speed drops. Enemies gain stronger shields and shield pierce.",
+    "+15% Max Shield, +10% Shield Regen, +55% regen delay. At 0 shield: +50% Damage Taken, -25% Speed. Hostiles: +45% Max Shield, +40% shield damage, +25% health.",
     null,
     null,
-    "Усилены макс. щит и скорость регенерации, но дольше пауза до её старта. При потере щита резко растут получаемый урон и замедление. Щиты врагов прочнее.",
+    "+15% к макс. щиту, +10% к регенерации, +55% к паузе регенерации щита. При 0 щита: +50% к урону по вам, -25% к скорости. Враги: +45% к щиту, +40% по щитам, +25% к здоровью.",
     null,
     null,
     null,

@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Hostiles move faster and detect targets from farther away.",
+    "+30% Movement Speed, +30% Detection Range, +25% Weapon Damage, +20% Max Health.",
     null,
     null,
-    "Враги двигаются быстрее и обнаруживают цели с большей дистанции.",
+    "+30% к скорости движения, +30% к дальности обнаружения, +25% к урону оружия, +20% к макс. здоровью.",
     null,
     null,
     null,

@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "Lower max shield and higher recoil, rewarded with stronger boss and elite damage, better loot find, and flat Credits on multikills. Tougher enemies.",
+    "-30% Max Shield, +35% Recoil, +12% Boss and Elite damage, +15% Pickup Find. Multikills award +12 Credits. Hostiles: +40% health, +30% damage, +15% fire rate.",
     null,
     null,
-    "Меньше макс. щит и выше отдача, но растут урон по боссам и элитам, шанс найти добычу и награда кредитами за серии убийств. Враги прочнее и опаснее.",
+    "-30% к макс. щиту, +35% к отдаче, +12% по боссам и элитам, +15% к шансу добычи. Серии убийств приносят +12 кредитов. Враги: +40% к здоровью, +30% к урону, +15% к скорострельности.",
     null,
     null,
     null,

@@ -464,7 +464,7 @@ def build_paths_for_kind(kind: str) -> tuple:
                         res_reduce_heat(0.30),
                     ],
                     lh_cond=cond(op("ActiveReloadSuccessOperand"), "EqualsOperator", const_bool(True)),
-                    explanation="Perfect active reload grants 6s +15% weapon damage, +8 flat crit chance, and vents heat",
+                    explanation="Perfect active reload grants 6s +15% weapon damage, +8 flat crit chance, and vents 30% heat",
                 ),
             ],
             False,
@@ -496,7 +496,7 @@ def build_paths_for_kind(kind: str) -> tuple:
                         res_screen_effect(27, duration=1.2, peak=0.4),
                     ],
                     lh_cond=cond(op("WeaponOverheatedOperand"), "EqualsOperator", const_bool(True)),
-                    explanation="Overheat damages chassis and releases a 6m thermal blast and pushback",
+                    explanation="Overheat deals 40 + 9% max HP self-damage and releases a 6m 160-damage blast and pushback",
                 ),
             ],
             False,
@@ -518,7 +518,7 @@ def build_paths_for_kind(kind: str) -> tuple:
                             (559326214, 10.0, 0.0),    # Armor Penetration Flat +10
                         ])
                     ],
-                    explanation="Heavy recoil knockback, deflection ricochets, modest moving accuracy, and armor penetration",
+                    explanation="Body Recoil +3.0 flat, Recoil +40%, Deflection Ricochet +60%, Moving Accuracy +10%, Armor Pen +10 flat",
                 )
             ],
             False,
@@ -580,7 +580,7 @@ def build_paths_for_kind(kind: str) -> tuple:
                         ])
                     ],
                     lh_cond=cond(op("StandingStillTime", ResetOnTrigger=False), "SmallerThanOperator", const_float(0.25)),
-                    explanation="Staying mobile grants modest speed, dodge, and moving accuracy",
+                    explanation="Staying mobile (<0.25s still) grants +8% speed, +8 flat dodge, and +15% moving accuracy",
                 ),
             ],
             False,
@@ -617,7 +617,7 @@ def build_paths_for_kind(kind: str) -> tuple:
                         res_reduce_heat(0.25),
                     ],
                     lh_cond=cond(op("OnWeakpointKilledOther", HitTarget=2), "EqualsOperator", const_bool(True)),
-                    explanation="Weakpoint kills restore 5% shield and vent weapon heat",
+                    explanation="Weakpoint kills restore 5% shield and vent 25% weapon heat",
                 )
             ],
             False,
@@ -681,7 +681,7 @@ def build_paths_for_kind(kind: str) -> tuple:
                         "BiggerThanOperator",
                         const_int(1),
                     ),
-                    explanation="Co-op within 14m of an ally: reload, shield regen, and weapon damage buff",
+                    explanation="Co-op within 14m of an ally: +10% reload, +10% shield regen, and +8% weapon damage",
                 ),
                 make_path(
                     4,
@@ -693,7 +693,7 @@ def build_paths_for_kind(kind: str) -> tuple:
                         "SmallerOrEqualsThanOperator",
                         const_int(1),
                     ),
-                    explanation="Co-op separated >14m from allies: damage taken +25% and weaker shield regen",
+                    explanation="Co-op separated >14m from allies: +35% damage taken and -35% shield regen",
                 ),
                 make_path(
                     4,
@@ -707,7 +707,7 @@ def build_paths_for_kind(kind: str) -> tuple:
                         "EqualsOperator",
                         const_bool(True),
                     ),
-                    explanation="Solo in combat within 10m of enemies: reload, shield regen, and weapon damage buff",
+                    explanation="Solo in combat within 10m of enemies: +10% reload, +10% shield regen, and +8% weapon damage",
                 ),
                 make_path(
                     4,
@@ -721,7 +721,7 @@ def build_paths_for_kind(kind: str) -> tuple:
                         "EqualsOperator",
                         const_bool(False),
                     ),
-                    explanation="Solo in combat >10m from enemies: damage taken +25% and weaker shield regen",
+                    explanation="Solo in combat >10m from enemies: +35% damage taken and -35% shield regen",
                 ),
             ],
             False,
@@ -874,7 +874,7 @@ def build_paths_for_kind(kind: str) -> tuple:
                             (1367031376, 0.0, 0.08),   # Movement Speed +8%
                         ])
                     ],
-                    explanation="Full friendly explosion lethality; modest weakpoint damage, armor pen, and speed",
+                    explanation="-100% friendly blast resist, -60% blast resist, +12% weakpoint damage, +10 flat armor pen, +8% speed",
                 )
             ],
             False,
@@ -910,7 +910,7 @@ def build_paths_for_kind(kind: str) -> tuple:
                             (553742972, 0.0, 0.15),    # Critical Damage +15%
                         ])
                     ],
-                    explanation="Smaller magazines and reserve ammo; modest weapon and critical damage",
+                    explanation="-35% magazine size, -40% reserve ammo, -35% ammo gained, +12% weapon damage, +15% crit damage",
                 ),
                 make_path(
                     3,
@@ -929,7 +929,7 @@ def build_paths_for_kind(kind: str) -> tuple:
                     lh_cond=cond(op("EjectStartedOperand"), "EqualsOperator", const_bool(True)),
                     first_op="AndOperator",
                     center_cond=cond(op("CurrentAmmoAmountInMagazine"), "BiggerThanOperator", const_int(0)),
-                    explanation="Wasteful early eject with rounds remaining triggers 8s overheat and jam penalty",
+                    explanation="Early eject with rounds remaining adds 40% heat and 8s +75% jamming / +50% heat",
                 ),
             ],
             False,
@@ -993,7 +993,7 @@ def build_paths_for_kind(kind: str) -> tuple:
                             (1282290419, 0.0, 0.10),   # Action Cooldown Reduction +10%
                         ])
                     ],
-                    explanation="Max Health -30%, Shield Regen Delay +45%, modest Ability/Item Power and Action CD Reduction",
+                    explanation="Max Health -30%, Shield Regen Delay +45%, Ability Power +15%, Item Power +12%, Cooldown Reduction +10%",
                 ),
                 make_path(
                     3,
@@ -1551,14 +1551,15 @@ def generate_compendium_assets(spec: dict) -> tuple:
         )
 
     mods = spec["modifiers"]
-    expected_ids = list(range(201, 207)) + list(range(251, 270))
+    expected_ids = list(range(201, 207)) + list(range(251, 271))
     actual_ids = [m["id"] for m in mods]
     if actual_ids != expected_ids:
         raise ValueError(f"Expected modifier IDs {expected_ids}, got {actual_ids}")
 
     demo_count = 0
-    for idx, mod in enumerate(mods, start=871):
-        write_json(ACTION_DIR / f"{CREATOR_ID}_{DEPOT_ID}_{idx}.json", make_compendium_modifier_action(idx, mod))
+    for idx_offset, mod in enumerate(mods):
+        demo_id = 940 if mod["id"] == 270 else (871 + idx_offset)
+        write_json(ACTION_DIR / f"{CREATOR_ID}_{DEPOT_ID}_{demo_id}.json", make_compendium_modifier_action(demo_id, mod))
         demo_count += 1
 
     return len(categories), len(compendiums), len(compendium_locs), demo_count

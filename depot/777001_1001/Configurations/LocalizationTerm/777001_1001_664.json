@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "Destroyed machines can detonate and enrage nearby allies for 5s. Weakpoint kills restore shield and vent weapon heat.",
+    "Hostiles: +25% health, +20% damage, 60% death blast chance, and +35% fire rate / +25% speed for 5s on ally death within 8m. Weakpoint kills restore 5% shield and vent 25% heat.",
     null,
     null,
-    "Уничтоженные машины могут взорваться и ввести соседних врагов в ярость на 5 с. Убийства в уязвимую точку восстанавливают щит и охлаждают ствол.",
+    "Враги: +25% к здоровью, +20% к урону, 60% шанс взрыва при гибели и +35% к скорострельности, +25% к скорости на 5 с в радиусе 8 м. Убийство в уязвимую точку: +5% щита, -25% нагрева.",
     null,
     null,
     null,

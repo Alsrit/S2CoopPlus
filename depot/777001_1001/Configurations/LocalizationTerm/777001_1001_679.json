@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier description",
   "LanguagesValues": [
-    "Smaller magazines, scarce reserve ammo, and wasteful early ejects trigger an extra heat and jam penalty. Higher weapon and crit damage. Weakpoint kills chamber rounds.",
+    "-35% Mag Size, -40% Reserve, -35% Ammo Gained. +12% Weapon Damage, +15% Crit Damage, weakpoint kills chamber 1 round. Early eject adds +40% heat and 8s +75% jam / +50% heat.",
     null,
     null,
-    "Меньше магазины и боезапас, а ранний сброс с остатком патронов перегревает и клинит оружие. Выше урон оружия и крита. Убийства в уязвимую точку досылают патроны из запаса.",
+    "-35% к магазину и добыче патронов, -40% к запасу. +12% к урону, +15% к крит-урону, убийство в уязвимую точку досылает 1 патрон. Ранний сброс: +40% нагрева и на 8 с +75% к клину и +50% к нагреву.",
     null,
     null,
     null,

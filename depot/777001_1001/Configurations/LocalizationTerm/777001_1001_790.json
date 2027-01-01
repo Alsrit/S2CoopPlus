@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Max health drops and shield regen starts later, while ability power, item power, and cooldown speed rise. Class abilities vent heat and restore shield.",
+    "-30% Max Health, +45% Shield Regen Delay, +15% Ability Power, +12% Item Power, +10% Cooldown Reduction. Class abilities vent 15% heat and restore 4% shield.",
     null,
     null,
-    "Ниже макс. здоровье и позже запускается регенерация щита, но выше мощь умений, предметов и откат. Классовые умения охлаждают ствол и восстанавливают щит.",
+    "-30% к макс. здоровью, +45% к паузе регенерации щита, +15% к мощи умений, +12% к мощи предметов, +10% к откату. Классовые умения сбрасывают 15% нагрева и восстанавливают 4% щита.",
     null,
     null,
     null,

@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier summary",
   "LanguagesValues": [
-    "Disables sector events for the run.",
+    "100% of Sector Events disabled. +0% reward change.",
     null,
     null,
-    "Отключает события сектора на весь забег.",
+    "Отключает 100% событий сектора. +0% к наградам.",
     null,
     null,
     null,

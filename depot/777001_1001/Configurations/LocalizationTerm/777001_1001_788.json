@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Hostiles deploy with extra armor and higher damage against shields.",
+    "+35 Armor, +35% Damage vs Shield, +25% Max Health.",
     null,
     null,
-    "Враги выходят в бой с дополнительной бронёй и повышенным уроном по щитам.",
+    "+35 к броне, +35% к урону по щитам, +25% к макс. здоровью.",
     null,
     null,
     null,

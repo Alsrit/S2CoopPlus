@@ -15,10 +15,10 @@
   "LocalizationUsage": 1,
   "TermContextDescription": "Modifier action description",
   "LanguagesValues": [
-    "Reduced healing gain and max shield. Dropping below half health boosts weapon damage, fire rate, and dodge chance.",
+    "-45% Healing Gain, -35% Max Shield. Below 50% health: +15% Weapon Damage, +12% Fire Rate, +8% Dodge Chance.",
     null,
     null,
-    "Лечение и макс. щит снижены. При падении здоровья ниже половины растут урон оружия, темп стрельбы и уклонение.",
+    "-45% к лечению, -35% к макс. щиту. При здоровье ниже 50%: +15% к урону оружия, +12% к скорострельности, +8% к уклонению.",
     null,
     null,
     null,
