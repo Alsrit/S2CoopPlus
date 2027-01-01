@@ -340,12 +340,12 @@ typedef struct ui_state {
     int32_t       saved_cursor_lock;
     bool          saved_send_nav_events;
     bool          has_saved_send_nav_events;
-    uint32_t      evtsys_handle;
+    s2cp_gchandle_t evtsys_handle;
     int32_t       saved_cursor_lock_behavior;
     bool          has_saved_cursor_lock_behavior;
-    uint32_t      ui_mod_handle;
-    uint32_t      chat_source_handle;
-    uint32_t      registered_chat_handles[S2CP_UI_CHAT_CTRL_CAP];
+    s2cp_gchandle_t ui_mod_handle;
+    s2cp_gchandle_t chat_source_handle;
+    s2cp_gchandle_t registered_chat_handles[S2CP_UI_CHAT_CTRL_CAP];
     bool          registered_chat_valid[S2CP_UI_CHAT_CTRL_CAP];
     uint64_t      suppress_pause_until_ms;
 
@@ -353,15 +353,15 @@ typedef struct ui_state {
     bool          theme_resolved;
     bool          theme_applied_to_tree;
     Il2CppObject *theme_spr_bg;
-    uint32_t      theme_spr_bg_gc;
+    s2cp_gchandle_t theme_spr_bg_gc;
     Il2CppObject *theme_spr_int;
-    uint32_t      theme_spr_int_gc;
+    s2cp_gchandle_t theme_spr_int_gc;
     Il2CppObject *theme_font;
-    uint32_t      theme_font_gc;
+    s2cp_gchandle_t theme_font_gc;
 
     /* Font discovery */
     Il2CppObject *cyrillic_font;
-    uint32_t      cyrillic_font_gc;
+    s2cp_gchandle_t cyrillic_font_gc;
     uint64_t      last_font_probe_ms;
     bool          font_logged;
 
@@ -370,7 +370,7 @@ typedef struct ui_state {
     uint64_t        repeat_next_ms;
 
     /* GCHandle tracking for persistent managed wrappers */
-    uint32_t      gc_handles[S2CP_UI_GC_CAP];
+    s2cp_gchandle_t gc_handles[S2CP_UI_GC_CAP];
     size_t        gc_count;
 
     /* Persistent label list for late font application */
@@ -639,10 +639,94 @@ static bool is_managed_obj_alive(Il2CppObject *obj) {
     return true;
 }
 
+static s2cp_gchandle_t safe_gchandle_new(Il2CppObject *obj, bool pinned) {
+    if (!g_il2cpp.ready || !g_il2cpp.gchandle_new || !obj ||
+        !s2cp_is_readable_ptr(obj, sizeof(void *))) {
+        return 0u;
+    }
+    s2cp_gchandle_t h = 0u;
+    s2cp_veh_guard_t guard;
+    if (S2CP_VEH_TRY(&guard)) {
+        h = g_il2cpp.gchandle_new(obj, pinned);
+        S2CP_VEH_END(&guard);
+    } else {
+        S2CP_VEH_END(&guard);
+        s2cp_log(0, "ERR: VEH caught fault 0x%08lX at 0x%llX in safe_gchandle_new(obj=0x%llX)",
+                 (unsigned long)guard.caught_code, (unsigned long long)guard.caught_addr,
+                 (unsigned long long)(uintptr_t)obj);
+        return 0u;
+    }
+    return h;
+}
+
+static Il2CppObject *safe_gchandle_get_target(s2cp_gchandle_t h) {
+    if (!g_il2cpp.ready || !g_il2cpp.gchandle_get_target || h == 0u) {
+        return NULL;
+    }
+    if (!s2cp_is_readable_ptr((const void *)h, sizeof(void *))) {
+        s2cp_log(0, "ERR: Invalid GCHandle pointer 0x%llX in safe_gchandle_get_target",
+                 (unsigned long long)h);
+        return NULL;
+    }
+    Il2CppObject *target = NULL;
+    s2cp_veh_guard_t guard;
+    if (S2CP_VEH_TRY(&guard)) {
+        target = g_il2cpp.gchandle_get_target(h);
+        S2CP_VEH_END(&guard);
+    } else {
+        S2CP_VEH_END(&guard);
+        s2cp_log(0, "ERR: VEH caught fault 0x%08lX at 0x%llX in safe_gchandle_get_target(h=0x%llX)",
+                 (unsigned long)guard.caught_code, (unsigned long long)guard.caught_addr,
+                 (unsigned long long)h);
+        return NULL;
+    }
+    return target;
+}
+
+static void safe_gchandle_free(s2cp_gchandle_t h) {
+    if (!g_il2cpp.ready || !g_il2cpp.gchandle_free || h == 0u) {
+        return;
+    }
+    if (!s2cp_is_readable_ptr((const void *)h, sizeof(void *))) {
+        s2cp_log(0, "ERR: Invalid GCHandle pointer 0x%llX in safe_gchandle_free",
+                 (unsigned long long)h);
+        return;
+    }
+    s2cp_veh_guard_t guard;
+    if (S2CP_VEH_TRY(&guard)) {
+        g_il2cpp.gchandle_free(h);
+        S2CP_VEH_END(&guard);
+    } else {
+        S2CP_VEH_END(&guard);
+        s2cp_log(0, "ERR: VEH caught fault 0x%08lX at 0x%llX in safe_gchandle_free(h=0x%llX)",
+                 (unsigned long)guard.caught_code, (unsigned long long)guard.caught_addr,
+                 (unsigned long long)h);
+    }
+}
+
+static Il2CppObject *resolve_pinned_unity_obj(s2cp_gchandle_t *gc_slot, Il2CppObject **cached_ptr) {
+    Il2CppObject *obj = NULL;
+    if (gc_slot && *gc_slot != 0u) {
+        obj = safe_gchandle_get_target(*gc_slot);
+        if (!is_unity_alive(obj)) {
+            safe_gchandle_free(*gc_slot);
+            *gc_slot = 0u;
+            obj = NULL;
+        }
+    }
+    if (!obj && cached_ptr && is_unity_alive(*cached_ptr)) {
+        obj = *cached_ptr;
+    }
+    if (cached_ptr) {
+        *cached_ptr = obj;
+    }
+    return obj;
+}
+
 static void track_gc(Il2CppObject *obj) {
-    if (!obj || !g_il2cpp.gchandle_new) return;
+    if (!obj) return;
     if (g_ui.gc_count < S2CP_UI_GC_CAP) {
-        uint32_t h = g_il2cpp.gchandle_new(obj, false);
+        s2cp_gchandle_t h = safe_gchandle_new(obj, false);
         if (h != 0u) {
             g_ui.gc_handles[g_ui.gc_count++] = h;
         }
@@ -650,11 +734,10 @@ static void track_gc(Il2CppObject *obj) {
 }
 
 static void release_all_gc(void) {
-    if (g_il2cpp.gchandle_free) {
-        for (size_t i = 0u; i < g_ui.gc_count; ++i) {
-            if (g_ui.gc_handles[i] != 0u) {
-                g_il2cpp.gchandle_free(g_ui.gc_handles[i]);
-            }
+    for (size_t i = 0u; i < g_ui.gc_count; ++i) {
+        if (g_ui.gc_handles[i] != 0u) {
+            safe_gchandle_free(g_ui.gc_handles[i]);
+            g_ui.gc_handles[i] = 0u;
         }
     }
     g_ui.gc_count = 0u;
@@ -843,8 +926,9 @@ static Il2CppObject *ui_create_label(const char *name,
     ui_set_rect(rt, 0.0f, 0.0f, 1.0f, 1.0f, 0.5f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f);
     if (out_rt) *out_rt = rt;
 
-    if (is_unity_alive(g_ui.cyrillic_font) && g_mi_tmp_set_font) {
-        void *fa[1] = { g_ui.cyrillic_font };
+    Il2CppObject *cfont = resolve_pinned_unity_obj(&g_ui.cyrillic_font_gc, &g_ui.cyrillic_font);
+    if (is_unity_alive(cfont) && g_mi_tmp_set_font) {
+        void *fa[1] = { cfont };
         bool ok = false;
         (void)s2cp_il2cpp_invoke_safe(g_mi_tmp_set_font, tmp, fa, &ok);
     }
@@ -1046,7 +1130,7 @@ static void resolve_native_theme_and_assets(void) {
         ++applied_colors;
     }
 
-    /* Extract Theme sprites & Theme.paragraph_main.tmpFont safely via il2cpp_field_get_value + value_box */
+    /* Extract Theme sprites & Theme.paragraph_main.tmpFont safely via il2cpp_field_get_value + guarded value_box */
     if (g_cls_theme && g_il2cpp.class_get_field_from_name && g_il2cpp.field_get_value) {
         s2cp_veh_guard_t guard;
         if (S2CP_VEH_TRY(&guard)) {
@@ -1056,47 +1140,61 @@ static void resolve_native_theme_and_assets(void) {
                 Il2CppObject *spr = NULL;
                 g_il2cpp.field_get_value(theme, fld_bg, &spr);
                 if (is_unity_alive(spr)) {
-                    if (g_ui.theme_spr_bg_gc != 0u && g_il2cpp.gchandle_free) {
-                        g_il2cpp.gchandle_free(g_ui.theme_spr_bg_gc);
+                    if (g_ui.theme_spr_bg_gc != 0u) {
+                        safe_gchandle_free(g_ui.theme_spr_bg_gc);
+                        g_ui.theme_spr_bg_gc = 0u;
                     }
                     g_ui.theme_spr_bg = spr;
-                    g_ui.theme_spr_bg_gc = g_il2cpp.gchandle_new ? g_il2cpp.gchandle_new(spr, false) : 0u;
+                    g_ui.theme_spr_bg_gc = safe_gchandle_new(spr, false);
                 }
             }
             if (fld_int) {
                 Il2CppObject *spr = NULL;
                 g_il2cpp.field_get_value(theme, fld_int, &spr);
                 if (is_unity_alive(spr)) {
-                    if (g_ui.theme_spr_int_gc != 0u && g_il2cpp.gchandle_free) {
-                        g_il2cpp.gchandle_free(g_ui.theme_spr_int_gc);
+                    if (g_ui.theme_spr_int_gc != 0u) {
+                        safe_gchandle_free(g_ui.theme_spr_int_gc);
+                        g_ui.theme_spr_int_gc = 0u;
                     }
                     g_ui.theme_spr_int = spr;
-                    g_ui.theme_spr_int_gc = g_il2cpp.gchandle_new ? g_il2cpp.gchandle_new(spr, false) : 0u;
+                    g_ui.theme_spr_int_gc = safe_gchandle_new(spr, false);
                 }
             }
 
-            if (g_cls_typography && g_il2cpp.value_box && g_il2cpp.class_instance_size) {
+            if (g_cls_typography) {
                 FieldInfo *fld_para = g_il2cpp.class_get_field_from_name(g_cls_theme, "paragraph_main");
                 FieldInfo *fld_tmpf = g_il2cpp.class_get_field_from_name(g_cls_typography, "tmpFont");
                 if (fld_para && fld_tmpf) {
-                    uint32_t box_sz = g_il2cpp.class_instance_size(g_cls_typography);
-                    uint32_t hdr_sz = g_il2cpp.object_header_size ? g_il2cpp.object_header_size : 16u;
-                    uint32_t val_sz = (box_sz > hdr_sz) ? (box_sz - hdr_sz) : 0u;
-                    if (val_sz > 0u && val_sz <= 256u) {
-                        uint8_t raw_typo[256];
-                        memset(raw_typo, 0, sizeof(raw_typo));
-                        g_il2cpp.field_get_value(theme, fld_para, raw_typo);
-                        Il2CppObject *boxed_typo = g_il2cpp.value_box(g_cls_typography, raw_typo);
-                        if (boxed_typo && s2cp_is_readable_ptr(boxed_typo, box_sz)) {
-                            Il2CppObject *tfont = NULL;
-                            g_il2cpp.field_get_value(boxed_typo, fld_tmpf, &tfont);
-                            if (is_unity_alive(tfont)) {
-                                if (g_ui.theme_font_gc != 0u && g_il2cpp.gchandle_free) {
-                                    g_il2cpp.gchandle_free(g_ui.theme_font_gc);
+                    bool is_vt = (g_il2cpp.class_is_valuetype && g_il2cpp.class_is_valuetype(g_cls_typography));
+                    Il2CppObject *typo_obj = NULL;
+                    if (is_vt) {
+                        if (g_il2cpp.value_box && g_il2cpp.class_instance_size) {
+                            uint32_t box_sz = g_il2cpp.class_instance_size(g_cls_typography);
+                            uint32_t hdr_sz = g_il2cpp.object_header_size ? g_il2cpp.object_header_size : 16u;
+                            uint32_t val_sz = (box_sz > hdr_sz) ? (box_sz - hdr_sz) : 0u;
+                            if (val_sz > 0u && val_sz <= 256u) {
+                                uint8_t raw_typo[256];
+                                memset(raw_typo, 0, sizeof(raw_typo));
+                                g_il2cpp.field_get_value(theme, fld_para, raw_typo);
+                                Il2CppObject *boxed_typo = g_il2cpp.value_box(g_cls_typography, raw_typo);
+                                if (boxed_typo && s2cp_is_readable_ptr(boxed_typo, box_sz)) {
+                                    typo_obj = boxed_typo;
                                 }
-                                g_ui.theme_font = tfont;
-                                g_ui.theme_font_gc = g_il2cpp.gchandle_new ? g_il2cpp.gchandle_new(tfont, false) : 0u;
                             }
+                        }
+                    } else {
+                        g_il2cpp.field_get_value(theme, fld_para, &typo_obj);
+                    }
+                    if (is_managed_obj_alive(typo_obj)) {
+                        Il2CppObject *tfont = NULL;
+                        g_il2cpp.field_get_value(typo_obj, fld_tmpf, &tfont);
+                        if (is_unity_alive(tfont)) {
+                            if (g_ui.theme_font_gc != 0u) {
+                                safe_gchandle_free(g_ui.theme_font_gc);
+                                g_ui.theme_font_gc = 0u;
+                            }
+                            g_ui.theme_font = tfont;
+                            g_ui.theme_font_gc = safe_gchandle_new(tfont, false);
                         }
                     }
                 }
@@ -1104,20 +1202,23 @@ static void resolve_native_theme_and_assets(void) {
             S2CP_VEH_END(&guard);
         } else {
             S2CP_VEH_END(&guard);
-            s2cp_log(0, "VEH caught fault 0x%08lX reading InterfaceManager Theme",
+            s2cp_log(0, "ERR: VEH caught fault 0x%08lX reading InterfaceManager Theme",
                      (unsigned long)guard.caught_code);
         }
     }
 
     g_ui.theme_resolved = true;
     char tfont_name[128] = "";
-    if (is_unity_alive(g_ui.theme_font)) {
-        (void)get_uobj_name(g_ui.theme_font, tfont_name, sizeof(tfont_name));
+    Il2CppObject *tfont_live = resolve_pinned_unity_obj(&g_ui.theme_font_gc, &g_ui.theme_font);
+    Il2CppObject *spr_bg_live = resolve_pinned_unity_obj(&g_ui.theme_spr_bg_gc, &g_ui.theme_spr_bg);
+    Il2CppObject *spr_int_live = resolve_pinned_unity_obj(&g_ui.theme_spr_int_gc, &g_ui.theme_spr_int);
+    if (is_unity_alive(tfont_live)) {
+        (void)get_uobj_name(tfont_live, tfont_name, sizeof(tfont_name));
     }
     s2cp_log(1, "ConfigUI: InterfaceManager theme resolved (colors=%d, spr_bg=%d, spr_int=%d, theme_font='%s')",
              applied_colors,
-             is_unity_alive(g_ui.theme_spr_bg) ? 1 : 0,
-             is_unity_alive(g_ui.theme_spr_int) ? 1 : 0,
+             is_unity_alive(spr_bg_live) ? 1 : 0,
+             is_unity_alive(spr_int_live) ? 1 : 0,
              tfont_name[0] ? tfont_name : "(none)");
 }
 
@@ -1145,9 +1246,10 @@ static void apply_theme_to_built_ui(void) {
         invoke_set_color1(g_mi_img_set_color, g_ui.panel_border_imgs[i], g_pal.border_bright);
     }
 
-    if (is_unity_alive(g_ui.panel_frame_img) && is_unity_alive(g_ui.theme_spr_bg) &&
+    Il2CppObject *spr_bg = resolve_pinned_unity_obj(&g_ui.theme_spr_bg_gc, &g_ui.theme_spr_bg);
+    if (is_unity_alive(g_ui.panel_frame_img) && is_unity_alive(spr_bg) &&
         g_mi_img_set_sprite && g_mi_img_set_type) {
-        void *sa[1] = { g_ui.theme_spr_bg };
+        void *sa[1] = { spr_bg };
         bool ok = false;
         (void)s2cp_il2cpp_invoke_safe(g_mi_img_set_sprite, g_ui.panel_frame_img, sa, &ok);
         invoke_set_i32_1(g_mi_img_set_type, g_ui.panel_frame_img, 1); /* Image.Type.Sliced */
@@ -1244,7 +1346,8 @@ static void apply_font_to_all_labels(Il2CppObject *font) {
 }
 
 static void probe_cyrillic_font_if_needed(uint64_t now_ms, bool force) {
-    if (is_unity_alive(g_ui.cyrillic_font)) {
+    Il2CppObject *existing_font = resolve_pinned_unity_obj(&g_ui.cyrillic_font_gc, &g_ui.cyrillic_font);
+    if (is_unity_alive(existing_font)) {
         return;
     }
     if (!force && now_ms - g_ui.last_font_probe_ms < S2CP_UI_FONT_RETRY_MS) {
@@ -1261,17 +1364,18 @@ static void probe_cyrillic_font_if_needed(uint64_t now_ms, bool force) {
     char best_fallback_name[128] = "";
 
     /* Priority 1: Theme.paragraph_main.tmpFont */
-    if (is_unity_alive(g_ui.theme_font)) {
+    Il2CppObject *theme_font = resolve_pinned_unity_obj(&g_ui.theme_font_gc, &g_ui.theme_font);
+    if (is_unity_alive(theme_font)) {
         char nm[128] = "";
-        (void)get_uobj_name(g_ui.theme_font, nm, sizeof(nm));
+        (void)get_uobj_name(theme_font, nm, sizeof(nm));
         int sc = font_priority_score(nm, true);
         if (sc >= 0) {
-            if (font_has_cyrillic(g_ui.theme_font, false)) {
-                best_direct = g_ui.theme_font;
+            if (font_has_cyrillic(theme_font, false)) {
+                best_direct = theme_font;
                 best_direct_score = sc;
                 snprintf(best_direct_name, sizeof(best_direct_name), "%s", nm);
-            } else if (font_has_cyrillic(g_ui.theme_font, true)) {
-                best_fallback = g_ui.theme_font;
+            } else if (font_has_cyrillic(theme_font, true)) {
+                best_fallback = theme_font;
                 best_fallback_score = sc;
                 snprintf(best_fallback_name, sizeof(best_fallback_name), "%s", nm);
             }
@@ -1336,14 +1440,12 @@ static void probe_cyrillic_font_if_needed(uint64_t now_ms, bool force) {
 
     Il2CppObject *chosen = best_direct ? best_direct : best_fallback;
     if (is_unity_alive(chosen)) {
-        if (g_ui.cyrillic_font_gc != 0u && g_il2cpp.gchandle_free) {
-            g_il2cpp.gchandle_free(g_ui.cyrillic_font_gc);
+        if (g_ui.cyrillic_font_gc != 0u) {
+            safe_gchandle_free(g_ui.cyrillic_font_gc);
             g_ui.cyrillic_font_gc = 0u;
         }
         g_ui.cyrillic_font = chosen;
-        if (g_il2cpp.gchandle_new) {
-            g_ui.cyrillic_font_gc = g_il2cpp.gchandle_new(chosen, false);
-        }
+        g_ui.cyrillic_font_gc = safe_gchandle_new(chosen, false);
         if (!g_ui.font_logged) {
             g_ui.font_logged = true;
             const char *chosen_nm = best_direct ? best_direct_name : best_fallback_name;
@@ -1631,8 +1733,8 @@ static void enforce_send_nav_disabled(void) {
 
 static void snapshot_and_disable_nav_events(void) {
     g_ui.has_saved_send_nav_events = false;
-    if (g_ui.evtsys_handle != 0u && g_il2cpp.gchandle_free) {
-        g_il2cpp.gchandle_free(g_ui.evtsys_handle);
+    if (g_ui.evtsys_handle != 0u) {
+        safe_gchandle_free(g_ui.evtsys_handle);
         g_ui.evtsys_handle = 0u;
     }
     if (!g_mi_evtsys_get_cur || !g_mi_evtsys_set_nav) return;
@@ -1646,21 +1748,15 @@ static void snapshot_and_disable_nav_events(void) {
     }
     g_ui.saved_send_nav_events = nav;
     g_ui.has_saved_send_nav_events = true;
-    if (g_il2cpp.gchandle_new) {
-        g_ui.evtsys_handle = g_il2cpp.gchandle_new(es, false);
-    }
+    g_ui.evtsys_handle = safe_gchandle_new(es, false);
     invoke_set_bool1(g_mi_evtsys_set_nav, es, false);
 }
 
 static void restore_nav_events(void) {
     Il2CppObject *es = NULL;
     if (g_ui.evtsys_handle != 0u) {
-        if (g_il2cpp.gchandle_get_target) {
-            es = g_il2cpp.gchandle_get_target(g_ui.evtsys_handle);
-        }
-        if (g_il2cpp.gchandle_free) {
-            g_il2cpp.gchandle_free(g_ui.evtsys_handle);
-        }
+        es = safe_gchandle_get_target(g_ui.evtsys_handle);
+        safe_gchandle_free(g_ui.evtsys_handle);
         g_ui.evtsys_handle = 0u;
     }
     if (!is_unity_alive(es) && g_mi_evtsys_get_cur) {
@@ -1713,8 +1809,8 @@ static Il2CppObject *find_active_ui_input_module(void) {
 
 static void snapshot_and_unlock_cursor_lock_behavior(void) {
     g_ui.has_saved_cursor_lock_behavior = false;
-    if (g_ui.ui_mod_handle != 0u && g_il2cpp.gchandle_free) {
-        g_il2cpp.gchandle_free(g_ui.ui_mod_handle);
+    if (g_ui.ui_mod_handle != 0u) {
+        safe_gchandle_free(g_ui.ui_mod_handle);
         g_ui.ui_mod_handle = 0u;
     }
     if (!g_mi_uimod_get_lock_beh || !g_mi_uimod_set_lock_beh) return;
@@ -1726,9 +1822,7 @@ static void snapshot_and_unlock_cursor_lock_behavior(void) {
 
     g_ui.saved_cursor_lock_behavior = beh;
     g_ui.has_saved_cursor_lock_behavior = true;
-    if (g_il2cpp.gchandle_new) {
-        g_ui.ui_mod_handle = g_il2cpp.gchandle_new(mod, false);
-    }
+    g_ui.ui_mod_handle = safe_gchandle_new(mod, false);
     if (beh == 1) { /* CursorLockBehavior.ScreenCenter -> OutsideScreen (0) */
         invoke_set_i32_1(g_mi_uimod_set_lock_beh, mod, 0);
     }
@@ -1737,12 +1831,8 @@ static void snapshot_and_unlock_cursor_lock_behavior(void) {
 static void restore_cursor_lock_behavior(void) {
     Il2CppObject *mod = NULL;
     if (g_ui.ui_mod_handle != 0u) {
-        if (g_il2cpp.gchandle_get_target) {
-            mod = g_il2cpp.gchandle_get_target(g_ui.ui_mod_handle);
-        }
-        if (g_il2cpp.gchandle_free) {
-            g_il2cpp.gchandle_free(g_ui.ui_mod_handle);
-        }
+        mod = safe_gchandle_get_target(g_ui.ui_mod_handle);
+        safe_gchandle_free(g_ui.ui_mod_handle);
         g_ui.ui_mod_handle = 0u;
     }
     if (!is_unity_alive(mod)) {
@@ -1838,29 +1928,22 @@ static size_t collect_local_player_controllers(Il2CppObject **out_ctrls, size_t 
 }
 
 static size_t sync_chat_source_registration(void) {
-    if (!g_ui.open || !g_mi_bpc_reg_chat || !g_il2cpp.gchandle_new || !g_il2cpp.gchandle_get_target) {
+    if (!g_ui.open || !g_mi_bpc_reg_chat) {
         return 0u;
     }
 
     Il2CppObject *source = NULL;
     if (g_ui.chat_source_handle != 0u) {
-        s2cp_veh_guard_t guard;
-        if (S2CP_VEH_TRY(&guard)) {
-            source = g_il2cpp.gchandle_get_target(g_ui.chat_source_handle);
-            S2CP_VEH_END(&guard);
-        } else {
-            S2CP_VEH_END(&guard);
-            source = NULL;
-        }
+        source = safe_gchandle_get_target(g_ui.chat_source_handle);
     }
     if (!is_unity_alive(source)) {
-        if (g_ui.chat_source_handle != 0u && g_il2cpp.gchandle_free) {
-            g_il2cpp.gchandle_free(g_ui.chat_source_handle);
+        if (g_ui.chat_source_handle != 0u) {
+            safe_gchandle_free(g_ui.chat_source_handle);
             g_ui.chat_source_handle = 0u;
         }
         if (is_unity_alive(g_ui.root_go)) {
             source = g_ui.root_go;
-            g_ui.chat_source_handle = g_il2cpp.gchandle_new(source, false);
+            g_ui.chat_source_handle = safe_gchandle_new(source, false);
         } else {
             return 0u;
         }
@@ -1870,20 +1953,10 @@ static size_t sync_chat_source_registration(void) {
     size_t active_tracked = 0u;
     for (size_t i = 0u; i < S2CP_UI_CHAT_CTRL_CAP; ++i) {
         if (!g_ui.registered_chat_valid[i]) continue;
-        Il2CppObject *t = NULL;
-        s2cp_veh_guard_t guard;
-        if (S2CP_VEH_TRY(&guard)) {
-            t = (g_ui.registered_chat_handles[i] != 0u)
-                    ? g_il2cpp.gchandle_get_target(g_ui.registered_chat_handles[i])
-                    : NULL;
-            S2CP_VEH_END(&guard);
-        } else {
-            S2CP_VEH_END(&guard);
-            t = NULL;
-        }
+        Il2CppObject *t = safe_gchandle_get_target(g_ui.registered_chat_handles[i]);
         if (!is_managed_obj_alive(t)) {
-            if (g_ui.registered_chat_handles[i] != 0u && g_il2cpp.gchandle_free) {
-                g_il2cpp.gchandle_free(g_ui.registered_chat_handles[i]);
+            if (g_ui.registered_chat_handles[i] != 0u) {
+                safe_gchandle_free(g_ui.registered_chat_handles[i]);
             }
             g_ui.registered_chat_handles[i] = 0u;
             g_ui.registered_chat_valid[i] = false;
@@ -1899,15 +1972,7 @@ static size_t sync_chat_source_registration(void) {
         bool already = false;
         for (size_t i = 0u; i < S2CP_UI_CHAT_CTRL_CAP; ++i) {
             if (!g_ui.registered_chat_valid[i] || g_ui.registered_chat_handles[i] == 0u) continue;
-            Il2CppObject *t = NULL;
-            s2cp_veh_guard_t guard;
-            if (S2CP_VEH_TRY(&guard)) {
-                t = g_il2cpp.gchandle_get_target(g_ui.registered_chat_handles[i]);
-                S2CP_VEH_END(&guard);
-            } else {
-                S2CP_VEH_END(&guard);
-                t = NULL;
-            }
+            Il2CppObject *t = safe_gchandle_get_target(g_ui.registered_chat_handles[i]);
             if (t == ctrl) {
                 already = true;
                 break;
@@ -1932,7 +1997,7 @@ static size_t sync_chat_source_registration(void) {
         bool ok_reg = false;
         (void)s2cp_il2cpp_invoke_safe(g_mi_bpc_reg_chat, ctrl, a, &ok_reg);
         if (ok_reg) {
-            uint32_t h = g_il2cpp.gchandle_new(ctrl, false);
+            s2cp_gchandle_t h = safe_gchandle_new(ctrl, false);
             if (h != 0u) {
                 g_ui.registered_chat_handles[free_slot] = h;
                 g_ui.registered_chat_valid[free_slot] = true;
@@ -1946,15 +2011,8 @@ static size_t sync_chat_source_registration(void) {
 
 static size_t unregister_all_chat_sources(void) {
     Il2CppObject *source = NULL;
-    if (g_ui.chat_source_handle != 0u && g_il2cpp.gchandle_get_target) {
-        s2cp_veh_guard_t guard;
-        if (S2CP_VEH_TRY(&guard)) {
-            source = g_il2cpp.gchandle_get_target(g_ui.chat_source_handle);
-            S2CP_VEH_END(&guard);
-        } else {
-            S2CP_VEH_END(&guard);
-            source = NULL;
-        }
+    if (g_ui.chat_source_handle != 0u) {
+        source = safe_gchandle_get_target(g_ui.chat_source_handle);
     }
     if (!source && is_unity_alive(g_ui.root_go)) {
         source = g_ui.root_go;
@@ -1963,18 +2021,10 @@ static size_t unregister_all_chat_sources(void) {
     size_t unreg_count = 0u;
     for (size_t i = 0u; i < S2CP_UI_CHAT_CTRL_CAP; ++i) {
         if (!g_ui.registered_chat_valid[i]) continue;
-        uint32_t h = g_ui.registered_chat_handles[i];
+        s2cp_gchandle_t h = g_ui.registered_chat_handles[i];
         if (h != 0u) {
-            if (g_il2cpp.gchandle_get_target && g_mi_bpc_unreg_chat && is_unity_alive(source)) {
-                Il2CppObject *ctrl = NULL;
-                s2cp_veh_guard_t guard;
-                if (S2CP_VEH_TRY(&guard)) {
-                    ctrl = g_il2cpp.gchandle_get_target(h);
-                    S2CP_VEH_END(&guard);
-                } else {
-                    S2CP_VEH_END(&guard);
-                    ctrl = NULL;
-                }
+            if (g_mi_bpc_unreg_chat && is_unity_alive(source)) {
+                Il2CppObject *ctrl = safe_gchandle_get_target(h);
                 if (is_managed_obj_alive(ctrl)) {
                     void *a[1] = { source };
                     bool ok = false;
@@ -1982,16 +2032,14 @@ static size_t unregister_all_chat_sources(void) {
                     if (ok) ++unreg_count;
                 }
             }
-            if (g_il2cpp.gchandle_free) {
-                g_il2cpp.gchandle_free(h);
-            }
+            safe_gchandle_free(h);
         }
         g_ui.registered_chat_handles[i] = 0u;
         g_ui.registered_chat_valid[i] = false;
     }
 
-    if (g_ui.chat_source_handle != 0u && g_il2cpp.gchandle_free) {
-        g_il2cpp.gchandle_free(g_ui.chat_source_handle);
+    if (g_ui.chat_source_handle != 0u) {
+        safe_gchandle_free(g_ui.chat_source_handle);
     }
     g_ui.chat_source_handle = 0u;
     return unreg_count;
@@ -3611,6 +3659,8 @@ static void handle_mouse_input(ui_vec2_t mouse_pos, float scroll_y, bool mouse_d
     }
 }
 
+static void s2cp_ui_selftest_tick_impl(uint64_t now_ms);
+
 static void ui_frame_tick(void) {
     if (!g_ui.installed || g_ui.in_tick) return;
     g_ui.in_tick = true;
@@ -3690,6 +3740,8 @@ static void ui_frame_tick(void) {
 
     refresh_ui_layout_and_texts(now_ms, mouse_pos);
 
+    s2cp_ui_selftest_tick_impl(now_ms);
+
     g_ui.in_tick = false;
 }
 
@@ -3742,6 +3794,270 @@ static void hk_ingame_menu_close_input(Il2CppObject *self, const MethodInfo *mi)
     }
 }
 
+/* ---------------- In-Game Self-Test State Machine (S2CP_SELFTEST=1) ---------------- */
+
+typedef enum selftest_phase {
+    ST_PHASE_INIT = 0,
+    ST_PHASE_WAIT_READY,
+    ST_PHASE_OPEN_AND_HOLD,
+    ST_PHASE_GROUP1_AND_CLOSE,
+    ST_PHASE_POST_CLOSE_AND_FINISH,
+    ST_PHASE_DONE
+} selftest_phase_t;
+
+typedef struct selftest_state {
+    bool                enabled;
+    selftest_phase_t    phase;
+    uint64_t            start_ms;
+    uint32_t            open_frames;
+    uint32_t            post_close_frames;
+    uint32_t            start_veh;
+    uint32_t            start_exc;
+
+    bool                orig_ini_exists;
+    uint8_t             orig_ini_bytes[65536];
+    size_t              orig_ini_len;
+    s2cp_config_t       orig_cfg;
+    bool                orig_lang_ru;
+    s2cp_cfg_category_t orig_tab;
+
+    bool                g1_ok;
+} selftest_state_t;
+
+static selftest_state_t g_selftest;
+
+static void s2cp_ui_selftest_tick_impl(uint64_t now_ms) {
+    if (g_selftest.phase == ST_PHASE_DONE) {
+        return;
+    }
+
+    if (g_selftest.phase == ST_PHASE_INIT) {
+        WCHAR env_buf[16];
+        DWORD n = GetEnvironmentVariableW(L"S2CP_SELFTEST", env_buf,
+                                          (DWORD)(sizeof(env_buf) / sizeof(env_buf[0])));
+        if (n == 0u || env_buf[0] != L'1' || (n > 1u && env_buf[1] != L'\0')) {
+            g_selftest.enabled = false;
+            g_selftest.phase = ST_PHASE_DONE;
+            return;
+        }
+        g_selftest.enabled = true;
+        g_selftest.start_ms = now_ms;
+        g_selftest.phase = ST_PHASE_WAIT_READY;
+        s2cp_log(1, "S2CP_SELFTEST: armed on Unity main thread (readiness_timeout=45000ms)");
+    }
+
+    if (g_selftest.phase == ST_PHASE_WAIT_READY) {
+        Il2CppObject *cfont = resolve_pinned_unity_obj(&g_ui.cyrillic_font_gc, &g_ui.cyrillic_font);
+        bool ready = g_ui.built && is_unity_alive(g_ui.root_go) &&
+                     g_ui.theme_resolved && is_unity_alive(cfont);
+        if (!ready) {
+            if (now_ms - g_selftest.start_ms >= 45000ULL) {
+                s2cp_log(0, "S2CP_SELFTEST FAIL (readiness timeout after %llu ms: built=%d, root=%d, theme=%d, font=%d, veh=%u, exc=%u)",
+                         (unsigned long long)(now_ms - g_selftest.start_ms),
+                         g_ui.built ? 1 : 0,
+                         is_unity_alive(g_ui.root_go) ? 1 : 0,
+                         g_ui.theme_resolved ? 1 : 0,
+                         is_unity_alive(cfont) ? 1 : 0,
+                         (unsigned)s2cp_veh_get_fault_count(),
+                         (unsigned)s2cp_il2cpp_get_managed_exc_count());
+                g_selftest.phase = ST_PHASE_DONE;
+            }
+            return;
+        }
+
+        g_selftest.start_veh = s2cp_veh_get_fault_count();
+        g_selftest.start_exc = s2cp_il2cpp_get_managed_exc_count();
+
+        if (g_ui.ini_path[0] == '\0') {
+            resolve_ini_path(g_ui.ini_path, sizeof(g_ui.ini_path));
+        }
+        g_selftest.orig_ini_exists = false;
+        g_selftest.orig_ini_len = 0u;
+        if (g_ui.ini_path[0] != '\0') {
+            FILE *fp = fopen(g_ui.ini_path, "rb");
+            if (fp) {
+                size_t nr = fread(g_selftest.orig_ini_bytes, 1u, sizeof(g_selftest.orig_ini_bytes), fp);
+                int extra = fgetc(fp);
+                fclose(fp);
+                if (extra != EOF) {
+                    s2cp_log(0, "S2CP_SELFTEST FAIL (S2CoopPlus.ini exceeds 64KiB snapshot buffer)");
+                    g_selftest.phase = ST_PHASE_DONE;
+                    return;
+                }
+                g_selftest.orig_ini_exists = true;
+                g_selftest.orig_ini_len = nr;
+            }
+        }
+
+        s2cp_net_get_local_config(&g_selftest.orig_cfg);
+        s2cp_config_sanitize(&g_selftest.orig_cfg);
+        if (!g_ui.lang_initialized) {
+            g_ui.lang_ru = s2cp_ui_use_russian();
+            g_ui.lang_initialized = true;
+        }
+        g_selftest.orig_lang_ru = g_ui.lang_ru;
+        g_selftest.orig_tab = g_ui.active_tab;
+
+        if (!g_ui.open) {
+            open_modal();
+        }
+        bool pause_suppressed = false;
+        if (g_ui.open) {
+            hk_pause_toggle_menu(NULL, 0, 0, 0, NULL);
+            hk_pause_open_input(NULL, NULL);
+            hk_pause_close_input(NULL, NULL);
+            hk_ingame_menu_close_input(NULL, NULL);
+            pause_suppressed = g_ui.open;
+        }
+
+        g_selftest.g1_ok = g_ui.open && pause_suppressed && (g_mi_kb_f8 != NULL);
+        g_selftest.open_frames = 0u;
+        g_selftest.phase = ST_PHASE_OPEN_AND_HOLD;
+        return;
+    }
+
+    if (g_selftest.phase == ST_PHASE_OPEN_AND_HOLD) {
+        if (!g_ui.open) {
+            g_selftest.g1_ok = false;
+        } else {
+            hk_pause_toggle_menu(NULL, 0, 0, 0, NULL);
+            hk_pause_open_input(NULL, NULL);
+            hk_pause_close_input(NULL, NULL);
+            hk_ingame_menu_close_input(NULL, NULL);
+        }
+        g_selftest.open_frames++;
+        if (g_selftest.open_frames >= 3u) {
+            g_selftest.phase = ST_PHASE_GROUP1_AND_CLOSE;
+        }
+        return;
+    }
+
+    if (g_selftest.phase == ST_PHASE_GROUP1_AND_CLOSE) {
+        ui_vec2_t dummy_mouse = { -9999.0f, -9999.0f };
+        bool tabs_ok = true;
+
+        g_ui.active_tab = S2CP_CFG_CAT_NETCODE;
+        rebuild_tab_list();
+        if (g_ui.tab_param_count != 17u) tabs_ok = false;
+        refresh_ui_layout_and_texts(now_ms, dummy_mouse);
+
+        g_ui.active_tab = S2CP_CFG_CAT_GAMEPLAY;
+        rebuild_tab_list();
+        if (g_ui.tab_param_count != 14u) tabs_ok = false;
+        refresh_ui_layout_and_texts(now_ms, dummy_mouse);
+
+        g_ui.active_tab = S2CP_CFG_CAT_DIAGNOSTICS;
+        rebuild_tab_list();
+        if (g_ui.tab_param_count != 1u) tabs_ok = false;
+        refresh_ui_layout_and_texts(now_ms, dummy_mouse);
+
+        g_ui.active_tab = S2CP_CFG_CAT_NETCODE;
+        rebuild_tab_list();
+        if (g_ui.tab_param_count != 17u) tabs_ok = false;
+        refresh_ui_layout_and_texts(now_ms, dummy_mouse);
+
+        /* RU/EN toggle & restore */
+        g_ui.lang_ru = !g_selftest.orig_lang_ru;
+        refresh_ui_layout_and_texts(now_ms, dummy_mouse);
+        bool lang_flipped = (g_ui.lang_ru != g_selftest.orig_lang_ru);
+        g_ui.lang_ru = g_selftest.orig_lang_ru;
+        refresh_ui_layout_and_texts(now_ms, dummy_mouse);
+        bool lang_ok = lang_flipped && (g_ui.lang_ru == g_selftest.orig_lang_ru);
+
+        /* Scroll test on Netcode (17 rows) */
+        g_ui.scroll_px = 120.0f;
+        clamp_scroll();
+        bool scroll_ok = (g_ui.scroll_px > 0.0f);
+        refresh_ui_layout_and_texts(now_ms, dummy_mouse);
+        g_ui.scroll_px = 0.0f;
+
+        /* Real save/reload round-trip on reversible non-restart field */
+        int32_t test_log_lvl = (g_selftest.orig_cfg.log_level == 2) ? 3 : 2;
+        int32_t distinct_lvl = (test_log_lvl == 1) ? 0 : 1;
+        g_ui.draft_cfg.log_level = test_log_lvl;
+        action_save_and_apply();
+        bool saved_ok = (g_ui.saved_cfg.log_level == test_log_lvl);
+
+        g_ui.draft_cfg.log_level = distinct_lvl;
+        action_reload_from_disk();
+        bool reloaded_ok = (g_ui.draft_cfg.log_level == test_log_lvl);
+
+        /* Restore exact original S2CoopPlus.ini bytes on disk */
+        bool restore_ok = false;
+        if (g_selftest.orig_ini_exists) {
+            FILE *fp = fopen(g_ui.ini_path, "wb");
+            if (fp) {
+                size_t nw = 0u;
+                if (g_selftest.orig_ini_len > 0u) {
+                    nw = fwrite(g_selftest.orig_ini_bytes, 1u, g_selftest.orig_ini_len, fp);
+                }
+                if (fflush(fp) == 0 && fclose(fp) == 0 && nw == g_selftest.orig_ini_len) {
+                    restore_ok = true;
+                }
+            }
+        } else {
+            if (remove(g_ui.ini_path) == 0 || DeleteFileA(g_ui.ini_path)) {
+                restore_ok = true;
+            }
+        }
+
+        g_ui.saved_cfg = g_selftest.orig_cfg;
+        g_ui.draft_cfg = g_selftest.orig_cfg;
+        s2cp_net_set_local_config(&g_selftest.orig_cfg);
+        g_ui.lang_ru = g_selftest.orig_lang_ru;
+        g_ui.active_tab = g_selftest.orig_tab;
+        rebuild_tab_list();
+        g_ui.status_msg[0] = '\0';
+        g_ui.status_is_error = false;
+
+        close_modal();
+        bool closed_ok = (!g_ui.open);
+
+        g_selftest.g1_ok = g_selftest.g1_ok && tabs_ok && lang_ok && scroll_ok &&
+                           saved_ok && reloaded_ok && restore_ok && closed_ok;
+        s2cp_log(1, "Selftest UI: g1_ok=%d (tabs=%d, lang=%d, scroll=%d, save=%d, reload=%d, restore=%d, close=%d)",
+                 g_selftest.g1_ok ? 1 : 0, tabs_ok ? 1 : 0, lang_ok ? 1 : 0,
+                 scroll_ok ? 1 : 0, saved_ok ? 1 : 0, reloaded_ok ? 1 : 0,
+                 restore_ok ? 1 : 0, closed_ok ? 1 : 0);
+        g_selftest.post_close_frames = 0u;
+        g_selftest.phase = ST_PHASE_POST_CLOSE_AND_FINISH;
+        return;
+    }
+
+    if (g_selftest.phase == ST_PHASE_POST_CLOSE_AND_FINISH) {
+        g_selftest.post_close_frames++;
+        if (g_selftest.post_close_frames < 1u) {
+            return;
+        }
+
+        bool g2_ok = s2cp_net_run_selftest();
+
+        Il2CppObject *cfont = resolve_pinned_unity_obj(&g_ui.cyrillic_font_gc, &g_ui.cyrillic_font);
+        bool theme_ok = g_ui.theme_resolved;
+        bool font_ok = is_unity_alive(cfont);
+        bool gp_ok = s2cp_gameplay_run_selftest();
+        bool g3_ok = theme_ok && font_ok && gp_ok;
+
+        uint32_t end_veh = s2cp_veh_get_fault_count();
+        uint32_t end_exc = s2cp_il2cpp_get_managed_exc_count();
+        bool faults_ok = (end_veh == g_selftest.start_veh) &&
+                         (end_exc == g_selftest.start_exc) &&
+                         (end_veh == 0u) && (end_exc == 0u);
+
+        if (g_selftest.g1_ok && g2_ok && g3_ok && faults_ok) {
+            s2cp_log(1, "S2CP_SELFTEST PASS (g1_ui=%d, g2_net=%d, g3_theme=%d, g3_font=%d, g3_gp=%d, veh=%u, exc=%u)",
+                     1, 1, 1, 1, 1, (unsigned)end_veh, (unsigned)end_exc);
+        } else {
+            s2cp_log(0, "S2CP_SELFTEST FAIL (g1_ui=%d, g2_net=%d, g3_theme=%d, g3_font=%d, g3_gp=%d, veh=%u->%u, exc=%u->%u)",
+                     g_selftest.g1_ok ? 1 : 0, g2_ok ? 1 : 0,
+                     theme_ok ? 1 : 0, font_ok ? 1 : 0, gp_ok ? 1 : 0,
+                     (unsigned)g_selftest.start_veh, (unsigned)end_veh,
+                     (unsigned)g_selftest.start_exc, (unsigned)end_exc);
+        }
+        g_selftest.phase = ST_PHASE_DONE;
+    }
+}
+
 /* ---------------- Public Lifecycle ---------------- */
 
 static bool install_ui_hook(s2cp_hook_t *hk,
@@ -3769,6 +4085,7 @@ static bool install_ui_hook(s2cp_hook_t *hk,
 
 bool s2cp_config_ui_install(void) {
     memset(&g_ui, 0, sizeof(g_ui));
+    memset(&g_selftest, 0, sizeof(g_selftest));
     init_default_tactical_palette();
     g_ui.selected_row = 0;
     g_ui.hovered_row = -1;
@@ -3998,9 +4315,6 @@ bool s2cp_config_ui_install(void) {
 }
 
 void s2cp_config_ui_shutdown(void) {
-    if (g_ui.open) {
-        close_modal();
-    }
     g_ui.installed = false;
     g_ui.built = false;
 
@@ -4010,34 +4324,45 @@ void s2cp_config_ui_shutdown(void) {
     s2cp_hook_remove(&g_hk_pause_close);
     s2cp_hook_remove(&g_hk_ingame_menu_close);
 
-    if (g_ui.cyrillic_font_gc != 0u && g_il2cpp.gchandle_free) {
-        g_il2cpp.gchandle_free(g_ui.cyrillic_font_gc);
-        g_ui.cyrillic_font_gc = 0u;
+    bool il2cpp_alive = g_il2cpp.ready && (GetModuleHandleW(L"GameAssembly.dll") != NULL);
+    if (il2cpp_alive) {
+        if (g_ui.open) {
+            close_modal();
+        }
+        if (g_ui.cyrillic_font_gc != 0u) {
+            safe_gchandle_free(g_ui.cyrillic_font_gc);
+        }
+        if (g_ui.theme_spr_bg_gc != 0u) {
+            safe_gchandle_free(g_ui.theme_spr_bg_gc);
+        }
+        if (g_ui.theme_spr_int_gc != 0u) {
+            safe_gchandle_free(g_ui.theme_spr_int_gc);
+        }
+        if (g_ui.theme_font_gc != 0u) {
+            safe_gchandle_free(g_ui.theme_font_gc);
+        }
+        (void)unregister_all_chat_sources();
+        restore_cursor_lock_behavior();
+        restore_nav_events();
+        release_all_gc();
     }
+
+    g_ui.open = false;
+    g_ui.cyrillic_font_gc = 0u;
     g_ui.cyrillic_font = NULL;
-
-    if (g_ui.theme_spr_bg_gc != 0u && g_il2cpp.gchandle_free) {
-        g_il2cpp.gchandle_free(g_ui.theme_spr_bg_gc);
-        g_ui.theme_spr_bg_gc = 0u;
-    }
+    g_ui.theme_spr_bg_gc = 0u;
     g_ui.theme_spr_bg = NULL;
-
-    if (g_ui.theme_spr_int_gc != 0u && g_il2cpp.gchandle_free) {
-        g_il2cpp.gchandle_free(g_ui.theme_spr_int_gc);
-        g_ui.theme_spr_int_gc = 0u;
-    }
+    g_ui.theme_spr_int_gc = 0u;
     g_ui.theme_spr_int = NULL;
-
-    if (g_ui.theme_font_gc != 0u && g_il2cpp.gchandle_free) {
-        g_il2cpp.gchandle_free(g_ui.theme_font_gc);
-        g_ui.theme_font_gc = 0u;
-    }
+    g_ui.theme_font_gc = 0u;
     g_ui.theme_font = NULL;
-
-    (void)unregister_all_chat_sources();
-    restore_cursor_lock_behavior();
-    restore_nav_events();
-    release_all_gc();
+    g_ui.evtsys_handle = 0u;
+    g_ui.ui_mod_handle = 0u;
+    g_ui.chat_source_handle = 0u;
+    memset(g_ui.registered_chat_handles, 0, sizeof(g_ui.registered_chat_handles));
+    memset(g_ui.registered_chat_valid, 0, sizeof(g_ui.registered_chat_valid));
+    g_ui.gc_count = 0u;
+    g_ui.all_label_count = 0u;
 }
 
 bool s2cp_config_ui_is_open(void) {

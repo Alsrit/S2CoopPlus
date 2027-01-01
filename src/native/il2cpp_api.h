@@ -31,6 +31,7 @@ typedef struct Il2CppException Il2CppException;
 typedef struct Il2CppThread    Il2CppThread;
 typedef struct MethodInfo      MethodInfo;
 typedef struct FieldInfo       FieldInfo;
+typedef uintptr_t              s2cp_gchandle_t;
 
 /* Dynamically resolved GameAssembly.dll IL2CPP C API */
 typedef struct s2cp_il2cpp_api {
@@ -95,9 +96,9 @@ typedef struct s2cp_il2cpp_api {
     void (*thread_detach)(Il2CppThread *thread);
     bool (*is_vm_thread)(Il2CppThread *thread);
 
-    uint32_t (*gchandle_new)(Il2CppObject *obj, bool pinned);
-    Il2CppObject *(*gchandle_get_target)(uint32_t gchandle);
-    void (*gchandle_free)(uint32_t gchandle);
+    s2cp_gchandle_t (*gchandle_new)(Il2CppObject *obj, bool pinned);
+    Il2CppObject *(*gchandle_get_target)(s2cp_gchandle_t gchandle);
+    void (*gchandle_free)(s2cp_gchandle_t gchandle);
 } s2cp_il2cpp_api_t;
 
 extern s2cp_il2cpp_api_t g_il2cpp;
@@ -132,6 +133,8 @@ void s2cp_veh_install(void);
 void s2cp_veh_uninstall(void);
 void s2cp_veh_push(s2cp_veh_guard_t *g);
 void s2cp_veh_pop(s2cp_veh_guard_t *g);
+uint32_t s2cp_veh_get_fault_count(void);
+uint32_t s2cp_il2cpp_get_managed_exc_count(void);
 
 #define S2CP_VEH_TRY(guard_ptr) \
     (s2cp_veh_push(guard_ptr), ((guard_ptr)->active = true), (_setjmp((guard_ptr)->jmp, NULL) == 0))
@@ -227,6 +230,10 @@ void s2cp_net_clear_remote_host_config(void);
 
 /* Load Depot 777001_1001 dynamic hash and S2CoopPlus_events.json registry (safe to re-invoke). */
 bool s2cp_depot_load_runtime_assets(const char *explicit_depot_dir);
+
+/* In-game self-test entrypoints (invoked on Unity main thread when S2CP_SELFTEST=1) */
+bool s2cp_net_run_selftest(void);
+bool s2cp_gameplay_run_selftest(void);
 
 #ifdef __cplusplus
 }

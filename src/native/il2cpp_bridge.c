@@ -21,6 +21,8 @@ static bool             g_log_rotated_prev  = false;
 
 static PVOID            g_veh_handle  = NULL;
 static DWORD            g_veh_tls     = TLS_OUT_OF_INDEXES;
+static volatile LONG    g_veh_fault_count   = 0;
+static volatile LONG    g_managed_exc_count = 0;
 
 void s2cp_log_init(const WCHAR *dir_path) {
     if (!g_log_cs_init) {
@@ -189,6 +191,7 @@ static LONG CALLBACK s2cp_veh_handler(PEXCEPTION_POINTERS ep) {
     g->active      = false;
     g->caught_code = code;
     g->caught_addr = (uintptr_t)ep->ExceptionRecord->ExceptionAddress;
+    InterlockedIncrement(&g_veh_fault_count);
 
     const _JUMP_BUFFER *jb = (const _JUMP_BUFFER *)(const void *)g->jmp;
     CONTEXT *ctx = ep->ContextRecord;
@@ -255,6 +258,14 @@ void s2cp_veh_pop(s2cp_veh_guard_t *g) {
     }
     g->active = false;
     TlsSetValue(g_veh_tls, g->prev);
+}
+
+uint32_t s2cp_veh_get_fault_count(void) {
+    return (uint32_t)InterlockedCompareExchange(&g_veh_fault_count, 0, 0);
+}
+
+uint32_t s2cp_il2cpp_get_managed_exc_count(void) {
+    return (uint32_t)InterlockedCompareExchange(&g_managed_exc_count, 0, 0);
 }
 
 /* ---------------- Race-Free Loader & il2cpp_init Gate ---------------- */
@@ -744,12 +755,14 @@ Il2CppObject *s2cp_il2cpp_invoke_safe(const MethodInfo *method,
         S2CP_VEH_END(&guard);
     } else {
         S2CP_VEH_END(&guard);
+        InterlockedIncrement(&g_managed_exc_count);
         s2cp_log(0, "VEH caught hardware fault 0x%08lX at 0x%llX during il2cpp_runtime_invoke",
                  (unsigned long)guard.caught_code, (unsigned long long)guard.caught_addr);
         return NULL;
     }
 
     if (exc) {
+        InterlockedIncrement(&g_managed_exc_count);
         char buf[512];
         buf[0] = '\0';
         if (g_il2cpp.format_exception) {

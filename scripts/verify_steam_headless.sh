@@ -14,7 +14,7 @@ PROTON_DIR="${PROTON_DIR:-${STEAM_CLIENT_DIR}/steamapps/common/Proton - Experime
 PROTON_BIN="${PROTON_DIR}/proton"
 PROTON_WINESERVER="${PROTON_DIR}/files/bin/wineserver"
 VERIFY_DIR="${REPO_ROOT}/build/verify"
-TIMEOUT_SEC="${VERIFY_TIMEOUT_SEC:-60}"
+TIMEOUT_SEC="${VERIFY_TIMEOUT_SEC:-90}"
 
 is_game_running() {
     pgrep -u "$(id -u)" -x 'Synthetik2.exe' >/dev/null 2>&1 \
@@ -92,12 +92,15 @@ restore_user_logs() {
     else
         rm -f "${S2_GAME_DIR}/S2CoopPlus.log"
     fi
+    if [[ -f "${LOG_BACKUP_DIR}/S2CoopPlus.ini" ]]; then
+        cp -p "${LOG_BACKUP_DIR}/S2CoopPlus.ini" "${S2_GAME_DIR}/S2CoopPlus.ini"
+    fi
 
     rm -rf "${LOG_BACKUP_DIR}"
 }
 trap restore_user_logs EXIT INT TERM
 
-# Back up user's existing logs
+# Back up user's existing logs and S2CoopPlus.ini
 if [[ -f "${S2_APPDATA_DIR}/Player.log" ]]; then
     cp -p "${S2_APPDATA_DIR}/Player.log" "${LOG_BACKUP_DIR}/Player.log"
 fi
@@ -107,6 +110,8 @@ fi
 if [[ -f "${S2_GAME_DIR}/S2CoopPlus.log" ]]; then
     cp -p "${S2_GAME_DIR}/S2CoopPlus.log" "${LOG_BACKUP_DIR}/S2CoopPlus.log"
 fi
+cp -p "${S2_GAME_DIR}/S2CoopPlus.ini" "${LOG_BACKUP_DIR}/S2CoopPlus.ini"
+PRE_INI_SHA256="$(sha256sum "${S2_GAME_DIR}/S2CoopPlus.ini" | awk '{print $1}')"
 
 # Clear logs so verification reads strictly this fresh run
 rm -f "${S2_APPDATA_DIR}/Player.log" "${S2_GAME_DIR}/S2CoopPlus.log"
@@ -139,7 +144,7 @@ if [[ ! -S "/tmp/.X11-unix/X${DISP}" ]]; then
     exit 1
 fi
 
-echo "[verify] Launching Synthetik2.exe via Proton Experimental (-batchmode, timeout=${TIMEOUT_SEC}s)..."
+echo "[verify] Launching Synthetik2.exe via Proton Experimental (-batchmode, S2CP_SELFTEST=1, timeout=${TIMEOUT_SEC}s)..."
 (
     cd "${S2_GAME_DIR}"
     exec env \
@@ -148,6 +153,7 @@ echo "[verify] Launching Synthetik2.exe via Proton Experimental (-batchmode, tim
         SteamAppId="1471410" \
         SteamGameId="1471410" \
         DISPLAY=":${DISP}" \
+        S2CP_SELFTEST="1" \
         WINEDLLOVERRIDES="version=n,b" \
         WINEDEBUG="-all" \
         "${PROTON_BIN}" run "${S2_GAME_DIR}/Synthetik2.exe" -batchmode \
@@ -157,16 +163,22 @@ PROTON_PID=$!
 
 READY_MOD=0
 READY_DEPOT=0
+READY_SELFTEST=0
 DEADLINE=$(( $(date +%s) + TIMEOUT_SEC ))
 while [[ $(date +%s) -lt ${DEADLINE} ]]; do
-    if [[ -f "${S2_GAME_DIR}/S2CoopPlus.log" ]] && grep -q "S2CoopPlus READY" "${S2_GAME_DIR}/S2CoopPlus.log"; then
-        READY_MOD=1
+    if [[ -f "${S2_GAME_DIR}/S2CoopPlus.log" ]]; then
+        if grep -q "S2CoopPlus READY" "${S2_GAME_DIR}/S2CoopPlus.log"; then
+            READY_MOD=1
+        fi
+        if grep -qE "S2CP_SELFTEST (PASS|FAIL)" "${S2_GAME_DIR}/S2CoopPlus.log"; then
+            READY_SELFTEST=1
+        fi
     fi
     if [[ -f "${S2_APPDATA_DIR}/Player.log" ]] && grep -qE "777001_1001|S2CoopPlus" "${S2_APPDATA_DIR}/Player.log"; then
         READY_DEPOT=1
     fi
-    if [[ "${READY_MOD}" -eq 1 && "${READY_DEPOT}" -eq 1 ]]; then
-        # Give Unity 2 more seconds to finish initial depot registration logs cleanly
+    if [[ "${READY_MOD}" -eq 1 && "${READY_DEPOT}" -eq 1 && "${READY_SELFTEST}" -eq 1 ]]; then
+        # Give Unity 2 more seconds to finish initial depot registration & log flush cleanly
         sleep 2
         break
     fi
@@ -195,8 +207,12 @@ fi
 if [[ -f "${S2_APPDATA_DIR}/Player.log" ]]; then
     cp -f "${S2_APPDATA_DIR}/Player.log" "${VERIFY_DIR}/Player.log"
 fi
+POST_INI_SHA256=""
+if [[ -f "${S2_GAME_DIR}/S2CoopPlus.ini" ]]; then
+    POST_INI_SHA256="$(sha256sum "${S2_GAME_DIR}/S2CoopPlus.ini" | awk '{print $1}')"
+fi
 
-# Restore user's original logs immediately
+# Restore user's original logs and S2CoopPlus.ini immediately
 restore_user_logs
 
 # Assertions on captured verification logs
@@ -251,9 +267,19 @@ do
         exit 1
     }
 done
-if grep -qE "VEH CAUGHT|FATAL|\[ERR \]" "${VERIFY_DIR}/S2CoopPlus.log"; then
-    echo "FAIL: Errors/VEH faults found in S2CoopPlus.log:" >&2
-    grep -E "VEH CAUGHT|FATAL|\[ERR \]" "${VERIFY_DIR}/S2CoopPlus.log" >&2
+if grep -q "S2CP_SELFTEST FAIL" "${VERIFY_DIR}/S2CoopPlus.log"; then
+    echo "FAIL: S2CP_SELFTEST FAIL reported in S2CoopPlus.log:" >&2
+    grep -E "S2CP_SELFTEST" "${VERIFY_DIR}/S2CoopPlus.log" >&2
+    exit 1
+fi
+grep -q "S2CP_SELFTEST PASS" "${VERIFY_DIR}/S2CoopPlus.log" || {
+    echo "FAIL: Missing 'S2CP_SELFTEST PASS' in S2CoopPlus.log" >&2
+    cat "${VERIFY_DIR}/S2CoopPlus.log" >&2
+    exit 1
+}
+if grep -qiE "VEH CAUGHT|VEH caught|FATAL|\[ERR \]|Managed exception|N4 Caught" "${VERIFY_DIR}/S2CoopPlus.log"; then
+    echo "FAIL: Errors/VEH/exception faults found in S2CoopPlus.log:" >&2
+    grep -iE "VEH CAUGHT|VEH caught|FATAL|\[ERR \]|Managed exception|N4 Caught" "${VERIFY_DIR}/S2CoopPlus.log" >&2
     exit 1
 fi
 
@@ -261,8 +287,9 @@ grep -qE "777001_1001|S2CoopPlus" "${VERIFY_DIR}/Player.log" || {
     echo "FAIL: Depot 777001_1001 / S2CoopPlus not seen in Player.log" >&2
     exit 1
 }
-if grep -qE "Crash!!!|SIGSEGV|Got a SIGABRT" "${VERIFY_DIR}/Player.log"; then
-    echo "FAIL: Crash signature detected in Player.log" >&2
+if grep -qE "Crash!!!|SIGSEGV|Got a SIGABRT|InvalidOperationException|MissingMethodException|MissingFieldException|TypeLoadException|EntryPointNotFoundException" "${VERIFY_DIR}/Player.log"; then
+    echo "FAIL: Crash or managed exception signature detected in Player.log:" >&2
+    grep -E "Crash!!!|SIGSEGV|Got a SIGABRT|InvalidOperationException|MissingMethodException|MissingFieldException|TypeLoadException|EntryPointNotFoundException" "${VERIFY_DIR}/Player.log" >&2
     exit 1
 fi
 if grep -qiE "(777001_1001.*(exception|error|failed to load|could not deserialize)|(exception|error|failed to load|could not deserialize).*777001_1001)" "${VERIFY_DIR}/Player.log"; then
@@ -270,9 +297,13 @@ if grep -qiE "(777001_1001.*(exception|error|failed to load|could not deserializ
     grep -iE "(777001_1001.*(exception|error|failed to load|could not deserialize)|(exception|error|failed to load|could not deserialize).*777001_1001)" "${VERIFY_DIR}/Player.log" >&2
     exit 1
 fi
+if [[ -z "${POST_INI_SHA256}" || "${POST_INI_SHA256}" != "${PRE_INI_SHA256}" ]]; then
+    echo "FAIL: S2CoopPlus.ini SHA-256 changed during S2CP_SELFTEST (pre=${PRE_INI_SHA256}, post=${POST_INI_SHA256:-missing})" >&2
+    exit 1
+fi
 
-echo "[verify] PASS: Headless Proton Experimental launch verified!"
+echo "[verify] PASS: Headless Proton Experimental launch verified (S2CoopPlus READY, S2CP_SELFTEST PASS, S2CoopPlus.ini SHA-256 preserved=${PRE_INI_SHA256})!"
 echo "--- Key lines from build/verify/S2CoopPlus.log ---"
-grep -E "initializing|Net hooks|Gameplay hooks|Compendium|DifficultyModifiersSwitchableSlots|Synthetik2Constants|S2LobbyDiffModMgr|READY" "${VERIFY_DIR}/S2CoopPlus.log" || cat "${VERIFY_DIR}/S2CoopPlus.log"
+grep -E "initializing|Net hooks|Gameplay hooks|Compendium|DifficultyModifiersSwitchableSlots|Synthetik2Constants|S2LobbyDiffModMgr|READY|S2CP_SELFTEST" "${VERIFY_DIR}/S2CoopPlus.log" || cat "${VERIFY_DIR}/S2CoopPlus.log"
 echo "--- Key lines from build/verify/Player.log ---"
 grep -E "777001_1001|S2CoopPlus|Depot" "${VERIFY_DIR}/Player.log" | head -n 20 || true

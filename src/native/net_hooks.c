@@ -9,9 +9,23 @@
 /* ---------------- Runtime Netcode State (R6 & R7) ---------------- */
 
 static CRITICAL_SECTION         g_net_cs;
-static bool                     g_net_cs_init = false;
+static volatile bool            g_net_cs_init = false;
 static DWORD                    g_n4_bypass_tls = TLS_OUT_OF_INDEXES;
 static DWORD                    g_entity_ask_tls = TLS_OUT_OF_INDEXES;
+
+static bool net_cs_enter_if_init(void) {
+    if (!g_net_cs_init) {
+        return false;
+    }
+    EnterCriticalSection(&g_net_cs);
+    return true;
+}
+
+static void net_cs_leave_if_init(bool entered) {
+    if (entered) {
+        LeaveCriticalSection(&g_net_cs);
+    }
+}
 
 static s2cp_p2p_policy_t        g_client_policy;
 static s2cp_p2p_policy_t        g_host_policy;
@@ -347,14 +361,71 @@ static const MethodInfo *g_mi_tr_set_local_rot      = NULL;
 
 /* Defer-replay auxiliary state for GCHandles */
 typedef struct s2cp_defer_aux {
-    uint32_t gc_obj_handle;   /* manager / this handle */
-    uint32_t gc_arg1_handle;  /* model handle */
-    uint32_t gc_arg2_handle;  /* sender handle */
-    int32_t  int_arg;         /* popupSelectionID */
-    bool     used;
+    uintptr_t gc_obj_handle;   /* manager / this handle */
+    uintptr_t gc_arg1_handle;  /* model handle */
+    uintptr_t gc_arg2_handle;  /* sender handle */
+    int32_t   int_arg;         /* popupSelectionID */
+    bool      used;
 } s2cp_defer_aux_t;
 
 static s2cp_defer_aux_t g_defer_aux[S2CP_DEFER_AUX_CAP];
+
+static uintptr_t safe_net_gchandle_new(Il2CppObject *obj) {
+    if (!obj || !g_il2cpp.ready || !g_il2cpp.gchandle_new) {
+        return 0u;
+    }
+    uintptr_t h = 0u;
+    s2cp_veh_guard_t guard;
+    if (S2CP_VEH_TRY(&guard)) {
+        h = (uintptr_t)g_il2cpp.gchandle_new(obj, false);
+        S2CP_VEH_END(&guard);
+    } else {
+        S2CP_VEH_END(&guard);
+        s2cp_log(0, "VEH caught fault in net_hooks gchandle_new (code=0x%08lX addr=0x%llX)",
+                 (unsigned long)guard.caught_code, (unsigned long long)guard.caught_addr);
+        h = 0u;
+    }
+    return h;
+}
+
+static Il2CppObject *safe_net_gchandle_get_target(uintptr_t h) {
+    if (h == 0u || !g_il2cpp.ready || !g_il2cpp.gchandle_get_target) {
+        return NULL;
+    }
+    if (!s2cp_is_readable_ptr((const void *)h, sizeof(void *))) {
+        return NULL;
+    }
+    Il2CppObject *obj = NULL;
+    s2cp_veh_guard_t guard;
+    if (S2CP_VEH_TRY(&guard)) {
+        obj = g_il2cpp.gchandle_get_target(h);
+        S2CP_VEH_END(&guard);
+    } else {
+        S2CP_VEH_END(&guard);
+        s2cp_log(0, "VEH caught fault in net_hooks gchandle_get_target (code=0x%08lX addr=0x%llX)",
+                 (unsigned long)guard.caught_code, (unsigned long long)guard.caught_addr);
+        obj = NULL;
+    }
+    return obj;
+}
+
+static void safe_net_gchandle_free(uintptr_t h) {
+    if (h == 0u || !g_il2cpp.ready || !g_il2cpp.gchandle_free) {
+        return;
+    }
+    if (!s2cp_is_readable_ptr((const void *)h, sizeof(void *))) {
+        return;
+    }
+    s2cp_veh_guard_t guard;
+    if (S2CP_VEH_TRY(&guard)) {
+        g_il2cpp.gchandle_free(h);
+        S2CP_VEH_END(&guard);
+    } else {
+        S2CP_VEH_END(&guard);
+        s2cp_log(0, "VEH caught fault in net_hooks gchandle_free (code=0x%08lX addr=0x%llX)",
+                 (unsigned long)guard.caught_code, (unsigned long long)guard.caught_addr);
+    }
+}
 
 static uint32_t alloc_defer_aux(Il2CppObject *obj,
                                 Il2CppObject *arg1,
@@ -366,9 +437,9 @@ static uint32_t alloc_defer_aux(Il2CppObject *obj,
     for (uint32_t i = 1u; i < S2CP_DEFER_AUX_CAP; ++i) {
         if (!g_defer_aux[i].used) {
             g_defer_aux[i].used           = true;
-            g_defer_aux[i].gc_obj_handle  = obj  ? g_il2cpp.gchandle_new(obj, false)  : 0u;
-            g_defer_aux[i].gc_arg1_handle = arg1 ? g_il2cpp.gchandle_new(arg1, false) : 0u;
-            g_defer_aux[i].gc_arg2_handle = arg2 ? g_il2cpp.gchandle_new(arg2, false) : 0u;
+            g_defer_aux[i].gc_obj_handle  = safe_net_gchandle_new(obj);
+            g_defer_aux[i].gc_arg1_handle = safe_net_gchandle_new(arg1);
+            g_defer_aux[i].gc_arg2_handle = safe_net_gchandle_new(arg2);
             g_defer_aux[i].int_arg        = int_arg;
             return i;
         }
@@ -379,9 +450,9 @@ static uint32_t alloc_defer_aux(Il2CppObject *obj,
 static void free_defer_aux_handles(s2cp_defer_aux_t *aux) {
     if (!aux) return;
     if (g_il2cpp.gchandle_free) {
-        if (aux->gc_obj_handle)  g_il2cpp.gchandle_free(aux->gc_obj_handle);
-        if (aux->gc_arg1_handle) g_il2cpp.gchandle_free(aux->gc_arg1_handle);
-        if (aux->gc_arg2_handle) g_il2cpp.gchandle_free(aux->gc_arg2_handle);
+        if (aux->gc_obj_handle)  safe_net_gchandle_free(aux->gc_obj_handle);
+        if (aux->gc_arg1_handle) safe_net_gchandle_free(aux->gc_arg1_handle);
+        if (aux->gc_arg2_handle) safe_net_gchandle_free(aux->gc_arg2_handle);
     }
     memset(aux, 0, sizeof(*aux));
 }
@@ -1674,7 +1745,7 @@ static void adjust_reliable_batch(const s2cp_rel_msg_snapshot_t *batch,
                                   uint64_t now_ms) {
     if (!batch || count == 0u || g_off_relmsg_first_t < 0 || g_off_relmsg_last_t < 0) return;
 
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     uint32_t resend_ms = s2cp_rtt_tracker_adaptive_resend_ms(
         &g_rtt_tracker, g_cfg.reliable_resend_min_ms);
     float adaptive_resend_s = (float)resend_ms / 1000.0f;
@@ -1718,7 +1789,7 @@ static void adjust_reliable_batch(const s2cp_rel_msg_snapshot_t *batch,
             rt->true_last_send = now_f;
         }
     }
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
 
     for (size_t i = 0u; i < n; ++i) {
         if (upd_first[i]) write_f32_field(batch[i].msg, g_off_relmsg_first_t, new_first[i]);
@@ -2029,9 +2100,6 @@ static void resolve_steam_cfg_api(s2cp_steam_cfg_api_t *api) {
     api->mm_get_data    = (fn_steam_mm_get_lobby_data_t)(void *)GetProcAddress(hsteam, "SteamAPI_ISteamMatchmaking_GetLobbyData");
     api->mm_req_data    = (fn_steam_mm_req_lobby_data_t)(void *)GetProcAddress(hsteam, "SteamAPI_ISteamMatchmaking_RequestLobbyData");
     api->snm_get        = (fn_steam_snm_get_t)(void *)GetProcAddress(hsteam, "SteamAPI_SteamNetworkingMessages_SteamAPI_v002");
-    if (!api->snm_get) {
-        api->snm_get    = (fn_steam_snm_get_t)(void *)GetProcAddress(hsteam, "SteamAPI_SteamNetworkingMessages_v002");
-    }
     api->snm_send       = (fn_steam_snm_send_t)(void *)GetProcAddress(hsteam, "SteamAPI_ISteamNetworkingMessages_SendMessageToUser");
     api->snm_recv       = (fn_steam_snm_recv_t)(void *)GetProcAddress(hsteam, "SteamAPI_ISteamNetworkingMessages_ReceiveMessagesOnChannel");
     api->snm_accept     = (fn_steam_snm_accept_t)(void *)GetProcAddress(hsteam, "SteamAPI_ISteamNetworkingMessages_AcceptSessionWithUser");
@@ -2055,6 +2123,8 @@ static uint64_t get_local_steam_id64(const s2cp_steam_cfg_api_t *api) {
         S2CP_VEH_END(&guard);
     } else {
         S2CP_VEH_END(&guard);
+        s2cp_log(0, "VEH caught fault in get_local_steam_id64 (code=0x%08lX addr=0x%llX)",
+                 (unsigned long)guard.caught_code, (unsigned long long)guard.caught_addr);
         sid = 0ULL;
     }
     return sid;
@@ -2107,6 +2177,8 @@ static uint64_t extract_participant_steam_id(Il2CppObject *part) {
         S2CP_VEH_END(&guard);
     } else {
         S2CP_VEH_END(&guard);
+        s2cp_log(0, "VEH caught fault in extract_participant_steam_id (code=0x%08lX addr=0x%llX)",
+                 (unsigned long)guard.caught_code, (unsigned long long)guard.caught_addr);
     }
     return got ? s2cp_read_u64_le(sbytes) : 0ULL;
 }
@@ -2134,11 +2206,11 @@ static bool extract_participant_is_leader(Il2CppObject *part, bool *out_leader) 
 }
 
 static Il2CppObject *get_active_lobby_mgr_obj(void) {
-    Il2CppObject *lm = g_active_lobby_mgr;
+    Il2CppObject *lm = get_fw_static_obj(g_fld_fw_lobby_mgr);
     if (lm && s2cp_is_readable_ptr(lm, 32u)) {
         return lm;
     }
-    lm = get_fw_static_obj(g_fld_fw_lobby_mgr);
+    lm = g_active_lobby_mgr;
     if (lm && s2cp_is_readable_ptr(lm, 32u)) {
         return lm;
     }
@@ -2512,14 +2584,10 @@ static void push_host_config_to_steam_lobby(const s2cp_config_t *host_cfg,
             g_last_pushed_seq != frame.body.config_sync.config_seq ||
             g_last_pushed_cfg_hash != cfg_hash) {
             need_lobby_data = true;
-            g_last_pushed_lobby_id = steam_lobby_id;
-            g_last_pushed_seq      = frame.body.config_sync.config_seq;
-            g_last_pushed_cfg_hash = cfg_hash;
         }
         if (remote_cnt > 0u &&
             (force_msg_push || need_lobby_data || g_last_pushed_peers_sig != peers_sig)) {
             need_msg_push = true;
-            g_last_pushed_peers_sig = peers_sig;
         }
         LeaveCriticalSection(&g_net_cs);
     } else {
@@ -2528,23 +2596,47 @@ static void push_host_config_to_steam_lobby(const s2cp_config_t *host_cfg,
     }
 
     if (need_lobby_data) {
+        volatile uint8_t set_ok = 0u;
+        volatile bool veh_ok = false;
         s2cp_veh_guard_t guard;
         if (S2CP_VEH_TRY(&guard)) {
             void *mm = api.mm_get();
             if (mm) {
-                (void)api.mm_set_data(mm, steam_lobby_id, S2CP_STEAM_LOBBY_CFG_KEY, hex_val);
+                set_ok = api.mm_set_data(mm, steam_lobby_id, S2CP_STEAM_LOBBY_CFG_KEY, hex_val);
             }
             S2CP_VEH_END(&guard);
+            veh_ok = true;
         } else {
             S2CP_VEH_END(&guard);
+            s2cp_log(0, "VEH caught fault in push_host_config_to_steam_lobby(SetLobbyData) (code=0x%08lX addr=0x%llX)",
+                     (unsigned long)guard.caught_code, (unsigned long long)guard.caught_addr);
         }
-        s2cp_log(1, "ConfigSync: published host config to Steam Lobby Data (lobby=%llu seq=%u hash=0x%08X)",
-                 (unsigned long long)steam_lobby_id,
-                 (unsigned)frame.body.config_sync.config_seq,
-                 (unsigned)cfg_hash);
+        if (veh_ok && set_ok != 0u) {
+            if (g_net_cs_init) {
+                EnterCriticalSection(&g_net_cs);
+                g_last_pushed_lobby_id = steam_lobby_id;
+                g_last_pushed_seq      = frame.body.config_sync.config_seq;
+                g_last_pushed_cfg_hash = cfg_hash;
+                LeaveCriticalSection(&g_net_cs);
+            } else {
+                g_last_pushed_lobby_id = steam_lobby_id;
+                g_last_pushed_seq      = frame.body.config_sync.config_seq;
+                g_last_pushed_cfg_hash = cfg_hash;
+            }
+            s2cp_log(1, "ConfigSync: published host config to Steam Lobby Data (lobby=%llu seq=%u hash=0x%08X)",
+                     (unsigned long long)steam_lobby_id,
+                     (unsigned)frame.body.config_sync.config_seq,
+                     (unsigned)cfg_hash);
+        } else {
+            s2cp_log(1, "WARN: ConfigSync: SetLobbyData did not succeed (lobby=%llu seq=%u veh_ok=%d set_ok=%u)",
+                     (unsigned long long)steam_lobby_id,
+                     (unsigned)frame.body.config_sync.config_seq,
+                     veh_ok ? 1 : 0, (unsigned)set_ok);
+        }
     }
 
     if (need_msg_push && api.snm_get && api.snm_send && api.ident_set_id64) {
+        volatile bool veh_ok = false;
         s2cp_veh_guard_t guard;
         if (S2CP_VEH_TRY(&guard)) {
             void *snm = api.snm_get();
@@ -2562,12 +2654,24 @@ static void push_host_config_to_steam_lobby(const s2cp_config_t *host_cfg,
                 }
             }
             S2CP_VEH_END(&guard);
+            veh_ok = true;
         } else {
             S2CP_VEH_END(&guard);
+            s2cp_log(0, "VEH caught fault in push_host_config_to_steam_lobby(SendMessageToUser) (code=0x%08lX addr=0x%llX)",
+                     (unsigned long)guard.caught_code, (unsigned long long)guard.caught_addr);
         }
-        s2cp_log(2, "ConfigSync: pushed host config to %zu lobby peer(s) via SteamNetworkingMessages ch=%d (seq=%u)",
-                 remote_cnt, S2CP_STEAM_MSG_CFG_CHANNEL,
-                 (unsigned)frame.body.config_sync.config_seq);
+        if (veh_ok) {
+            if (g_net_cs_init) {
+                EnterCriticalSection(&g_net_cs);
+                g_last_pushed_peers_sig = peers_sig;
+                LeaveCriticalSection(&g_net_cs);
+            } else {
+                g_last_pushed_peers_sig = peers_sig;
+            }
+            s2cp_log(2, "ConfigSync: pushed host config to %zu lobby peer(s) via SteamNetworkingMessages ch=%d (seq=%u)",
+                     remote_cnt, S2CP_STEAM_MSG_CFG_CHANNEL,
+                     (unsigned)frame.body.config_sync.config_seq);
+        }
     }
 }
 
@@ -2614,7 +2718,7 @@ static void poll_steam_lobby_config_if_client(bool force_now, Il2CppObject *opt_
             void *mm = api.mm_get();
             if (mm) {
                 const char *val = api.mm_get_data(mm, steam_lobby_id, S2CP_STEAM_LOBBY_CFG_KEY);
-                if (val && val[0] != '\0') {
+                if (val && s2cp_is_readable_ptr(val, 1u) && val[0] != '\0') {
                     snprintf(lobby_val, sizeof(lobby_val), "%s", val);
                 } else if (req_due && api.mm_req_data) {
                     (void)api.mm_req_data(mm, steam_lobby_id);
@@ -2623,6 +2727,8 @@ static void poll_steam_lobby_config_if_client(bool force_now, Il2CppObject *opt_
             S2CP_VEH_END(&guard);
         } else {
             S2CP_VEH_END(&guard);
+            s2cp_log(0, "VEH caught fault in poll_steam_lobby_config_if_client(GetLobbyData) (code=0x%08lX addr=0x%llX)",
+                     (unsigned long)guard.caught_code, (unsigned long long)guard.caught_addr);
         }
     }
 
@@ -2652,7 +2758,10 @@ static void poll_steam_lobby_config_if_client(bool force_now, Il2CppObject *opt_
                     (void)api.snm_accept(snm, identity);
                 }
                 void *msgs[4];
+                memset(msgs, 0, sizeof(msgs));
                 int32_t n = api.snm_recv(snm, S2CP_STEAM_MSG_CFG_CHANNEL, msgs, 4);
+                if (n < 0) n = 0;
+                if (n > 4) n = 4;
                 for (int32_t i = 0; i < n; ++i) {
                     uint8_t *msg = (uint8_t *)msgs[i];
                     if (!msg) continue;
@@ -2676,6 +2785,8 @@ static void poll_steam_lobby_config_if_client(bool force_now, Il2CppObject *opt_
             S2CP_VEH_END(&guard);
         } else {
             S2CP_VEH_END(&guard);
+            s2cp_log(0, "VEH caught fault in poll_steam_lobby_config_if_client(ReceiveMessagesOnChannel) (code=0x%08lX addr=0x%llX)",
+                     (unsigned long)guard.caught_code, (unsigned long long)guard.caught_addr);
         }
 
         for (size_t i = 0u; i < copied_cnt; ++i) {
@@ -2809,7 +2920,7 @@ static void handle_host_resync_request(int32_t peer_id, const s2cp_resync_msg_t 
     if (snap.last_event_seq > req->req_seq &&
         (snap.last_event_seq - req->req_seq) <= S2CP_EVENT_RING_CAP &&
         (req->level_seed == 0u || req->level_seed == snap.level_seed)) {
-        EnterCriticalSection(&g_net_cs);
+        bool cs_locked = net_cs_enter_if_init();
         uint32_t expected_next = req->req_seq + 1u;
         while (expected_next <= snap.last_event_seq && replay_count < S2CP_EVENT_RING_CAP) {
             bool found = false;
@@ -2827,7 +2938,7 @@ static void handle_host_resync_request(int32_t peer_id, const s2cp_resync_msg_t 
             expected_next++;
         }
         can_replay = (expected_next > snap.last_event_seq && replay_count > 0u);
-        LeaveCriticalSection(&g_net_cs);
+        net_cs_leave_if_init(cs_locked);
     } else if (req->req_seq >= snap.last_event_seq && g_net_cs_init) {
         EnterCriticalSection(&g_net_cs);
         s2cp_replay_backoff_t *bo = get_peer_replay_backoff_locked(peer_id);
@@ -2904,14 +3015,14 @@ static void handle_s2cp_frame(bool received_on_server, int32_t peer_id, const ui
             s2cp_handshake_compat_t compat = s2cp_validate_handshake(&local_hs, &frame.body.handshake);
 
             if (received_on_server) {
-                EnterCriticalSection(&g_net_cs);
+                bool cs_locked = net_cs_enter_if_init();
                 s2cp_peer_slot_t *ps = s2cp_peer_table_upsert_active(
                     &g_peer_table, peer_id, 0ULL, 0ULL, 0ULL, now_ms);
                 if (ps) {
                     ps->capabilities  = frame.body.handshake.flags;
                     ps->session_nonce = frame.body.handshake.session_nonce;
                 }
-                LeaveCriticalSection(&g_net_cs);
+                net_cs_leave_if_init(cs_locked);
             } else {
                 g_remote_host_caps = frame.body.handshake.flags;
             }
@@ -2941,7 +3052,7 @@ static void handle_s2cp_frame(bool received_on_server, int32_t peer_id, const ui
         case S2CP_MSG_HEARTBEAT: {
             const s2cp_heartbeat_t *hb = &frame.body.heartbeat;
             if ((hb->flags & S2CP_HB_FLAG_PONG) != 0u) {
-                EnterCriticalSection(&g_net_cs);
+                bool cs_locked = net_cs_enter_if_init();
                 (void)s2cp_rtt_tracker_on_pong(&g_rtt_tracker, hb->seq, hb->timestamp_ms, now_ms);
                 if (received_on_server) {
                     s2cp_peer_slot_t *ps = s2cp_peer_table_find_by_conn(&g_peer_table, peer_id);
@@ -2952,14 +3063,14 @@ static void handle_s2cp_frame(bool received_on_server, int32_t peer_id, const ui
                         ps->jitter_ms   = g_rtt_tracker.jitter_ms;
                     }
                 }
-                LeaveCriticalSection(&g_net_cs);
+                net_cs_leave_if_init(cs_locked);
             }
             if (!received_on_server && (hb->flags & S2CP_HB_FLAG_REJOIN_OK) != 0u) {
-                EnterCriticalSection(&g_net_cs);
+                bool cs_locked = net_cs_enter_if_init();
                 s2cp_reconnect_on_connected(&g_reconnect_fsm, now_ms);
                 s2cp_p2p_policy_on_connected(&g_client_policy, now_ms);
                 s2cp_keepalive_filter_on_keepalive_ok(&g_keepalive_filter);
-                LeaveCriticalSection(&g_net_cs);
+                net_cs_leave_if_init(cs_locked);
                 s2cp_log(1, "R7 Client received REJOIN_OK from host (seq=%u)", (unsigned)hb->seq);
             }
             if ((hb->flags & S2CP_HB_FLAG_PING) != 0u) {
@@ -2968,13 +3079,13 @@ static void handle_s2cp_frame(bool received_on_server, int32_t peer_id, const ui
                 pong.msg_type                   = S2CP_MSG_HEARTBEAT;
                 pong.body.heartbeat.seq         = hb->seq;
                 pong.body.heartbeat.timestamp_ms = hb->timestamp_ms;
-                EnterCriticalSection(&g_net_cs);
+                bool cs_locked = net_cs_enter_if_init();
                 pong.body.heartbeat.rtt_ms      = g_rtt_tracker.rtt_ms;
                 uint32_t pong_flags             = S2CP_HB_FLAG_PONG;
                 if (received_on_server && s2cp_peer_table_has_grace_peers(&g_peer_table)) {
                     pong_flags |= S2CP_HB_FLAG_HOST_GRACE;
                 }
-                LeaveCriticalSection(&g_net_cs);
+                net_cs_leave_if_init(cs_locked);
                 pong.body.heartbeat.flags       = pong_flags;
                 Il2CppObject *sess = received_on_server ? find_server_session_by_conn(g_active_net_server, peer_id) : NULL;
                 (void)send_s2cp_frame_targeted(received_on_server, sess, peer_id, &pong);
@@ -3014,7 +3125,7 @@ static void handle_s2cp_frame(bool received_on_server, int32_t peer_id, const ui
                 bool send_req = false;
                 uint32_t streak = 0u;
                 uint32_t thresh = 2u;
-                EnterCriticalSection(&g_net_cs);
+                bool cs_locked = net_cs_enter_if_init();
                 thresh = (g_desync_filter.threshold > 0u) ? g_desync_filter.threshold : 2u;
                 if (mismatched) {
                     g_desync_filter.consecutive_mismatches++;
@@ -3027,7 +3138,7 @@ static void handle_s2cp_frame(bool received_on_server, int32_t peer_id, const ui
                 } else {
                     g_desync_filter.consecutive_mismatches = 0u;
                 }
-                LeaveCriticalSection(&g_net_cs);
+                net_cs_leave_if_init(cs_locked);
 
                 if (send_req) {
                     s2cp_log(1, "N6 Confirmed desync (%u/%u) -> sending RESYNC(REQUEST, seq=%u)",
@@ -3066,11 +3177,11 @@ static void handle_s2cp_frame(bool received_on_server, int32_t peer_id, const ui
                 g_client_last_event_seq  = snap.last_event_seq;
                 g_client_replay_bitmap64 = (snap.last_event_seq > 0u) ? 1ULL : 0ULL;
 
-                EnterCriticalSection(&g_net_cs);
+                bool cs_locked = net_cs_enter_if_init();
                 s2cp_reconnect_on_connected(&g_reconnect_fsm, now_ms);
                 s2cp_reconnect_on_loading_screen_hide(&g_reconnect_fsm);
                 s2cp_desync_filter_init(&g_desync_filter, 2u);
-                LeaveCriticalSection(&g_net_cs);
+                net_cs_leave_if_init(cs_locked);
             } else if (!received_on_server && rs->op == (uint8_t)S2CP_RESYNC_OP_EVENT_REPLAY) {
                 s2cp_log(2, "R6 Client receiving EVENT_REPLAY stream (req_seq=%u -> host_seq=%u)",
                          (unsigned)rs->req_seq, (unsigned)rs->last_event_seq);
@@ -3113,9 +3224,9 @@ static bool try_replay_deferred_cb(const s2cp_defer_entry_t *entry,
         return true;
     }
 
-    Il2CppObject *mgr  = aux->gc_obj_handle  ? (Il2CppObject *)g_il2cpp.gchandle_get_target(aux->gc_obj_handle)  : NULL;
-    Il2CppObject *arg1 = aux->gc_arg1_handle ? (Il2CppObject *)g_il2cpp.gchandle_get_target(aux->gc_arg1_handle) : NULL;
-    Il2CppObject *arg2 = aux->gc_arg2_handle ? (Il2CppObject *)g_il2cpp.gchandle_get_target(aux->gc_arg2_handle) : NULL;
+    Il2CppObject *mgr  = aux->gc_obj_handle  ? safe_net_gchandle_get_target(aux->gc_obj_handle)  : NULL;
+    Il2CppObject *arg1 = aux->gc_arg1_handle ? safe_net_gchandle_get_target(aux->gc_arg1_handle) : NULL;
+    Il2CppObject *arg2 = aux->gc_arg2_handle ? safe_net_gchandle_get_target(aux->gc_arg2_handle) : NULL;
 
     if (!mgr || !s2cp_is_readable_ptr(mgr, 16u)) {
         free_defer_aux_handles(aux);
@@ -3352,10 +3463,10 @@ static void capture_bookmark_from_lobby_info(Il2CppObject *lobby_obj, const char
         }
     }
 
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     s2cp_reconnect_bookmark_save(&g_reconnect_fsm, false, host_steam, 0ULL,
                                  lobby_id_str, password, NULL, 0ULL, s2cp_now_ms());
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
 }
 
 static void leave_platform_and_ffg_lobby(Il2CppObject *lobby_mgr) {
@@ -3376,14 +3487,14 @@ static void leave_platform_and_ffg_lobby(Il2CppObject *lobby_mgr) {
 }
 
 static void perform_clean_client_teardown_once(void) {
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     if (g_reconnect_fsm.clean_teardown_done) {
-        LeaveCriticalSection(&g_net_cs);
+        net_cs_leave_if_init(cs_locked);
         return;
     }
     g_reconnect_fsm.clean_teardown_done = true;
     s2cp_reconnect_on_loading_screen_hide(&g_reconnect_fsm);
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
 
     if (g_mi_fw_get_campaign && g_mi_campaign_end_2) {
         bool ok = false;
@@ -3706,7 +3817,7 @@ static uint8_t set_steam_net_i32(void *utils,
     if (fn_get_info && expected_name) {
         int32_t dtype = 0, scope = 0;
         const char *actual = fn_get_info(utils, e_val, &dtype, &scope);
-        if (!actual || strcmp(actual, expected_name) != 0) {
+        if (!actual || !s2cp_is_readable_ptr(actual, 1u) || strcmp(actual, expected_name) != 0) {
             return 0u;
         }
     }
@@ -3727,12 +3838,6 @@ static void apply_steam_send_buffer_size_4mb(void) {
 
     fn_steam_net_utils_get_t fn_get =
         (fn_steam_net_utils_get_t)(void *)GetProcAddress(hsteam, "SteamAPI_SteamNetworkingUtils_SteamAPI_v004");
-    if (!fn_get) {
-        fn_get = (fn_steam_net_utils_get_t)(void *)GetProcAddress(hsteam, "SteamAPI_SteamNetworkingUtils_v004");
-    }
-    if (!fn_get) {
-        fn_get = (fn_steam_net_utils_get_t)(void *)GetProcAddress(hsteam, "SteamAPI_SteamNetworkingUtils_v003");
-    }
     if (!fn_get) return;
 
     fn_steam_set_global_i32_t fn_set_global =
@@ -3767,6 +3872,8 @@ static void apply_steam_send_buffer_size_4mb(void) {
         S2CP_VEH_END(&guard);
     } else {
         S2CP_VEH_END(&guard);
+        s2cp_log(0, "VEH caught fault in apply_steam_send_buffer_size_4mb (code=0x%08lX addr=0x%llX)",
+                 (unsigned long)guard.caught_code, (unsigned long long)guard.caught_addr);
     }
 
     if ((ok_sbuf || ok_rmax || ok_tconn) && InterlockedCompareExchange(&g_steam_sendbuf_configured, 1, 0) == 0) {
@@ -3840,9 +3947,9 @@ static void hk_steam_ctor(Il2CppObject *self, const MethodInfo *mi) {
     if (orig_steam_ctor) orig_steam_ctor(self, mi);
     g_active_steam_p2p = self;
     apply_steam_send_buffer_size_4mb();
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     s2cp_p2p_policy_init(&g_client_policy, &g_cfg, s2cp_now_ms(), g_session_nonce);
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
     s2cp_log(1, "SteamP2PConnector initialized (timestamp-adjusted): NoMessageTimeout=%.1fs MaxRetries=%u",
              g_cfg.no_message_timeout_sec, (unsigned)g_cfg.max_connect_retries);
 }
@@ -3858,10 +3965,10 @@ static uint8_t hk_steam_sched_retry(Il2CppObject *self, const MethodInfo *mi) {
     }
 
     uint32_t backoff_ms = 0u;
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     bool allow = s2cp_p2p_policy_should_retry_connect(&g_client_policy, s2cp_now_ms(), &backoff_ms);
     uint32_t retry_idx = g_client_policy.retry_count;
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
 
     if (!allow) {
         write_bool_field(self, g_off_steam_retry_pending, false);
@@ -3886,9 +3993,9 @@ static uint8_t hk_steam_sched_retry(Il2CppObject *self, const MethodInfo *mi) {
 
 static void hk_steam_warn(Il2CppObject *self, const MethodInfo *mi) {
     if (g_cfg.enable_netcode_fixes) {
-        EnterCriticalSection(&g_net_cs);
+        bool cs_locked = net_cs_enter_if_init();
         bool stalled = s2cp_p2p_policy_is_stalled(&g_client_policy, s2cp_now_ms());
-        LeaveCriticalSection(&g_net_cs);
+        net_cs_leave_if_init(cs_locked);
         if (!stalled) {
             write_f32_field(self, g_off_steam_last_msg_time, get_unscaled_time_safe());
             write_bool_field(self, g_off_steam_warn_shown, false);
@@ -3904,39 +4011,39 @@ static void hk_steam_connect(Il2CppObject *self, Il2CppObject *lobby, const Meth
     uint64_t now_ms = s2cp_now_ms();
     float now_f = get_unscaled_time_safe();
 
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     s2cp_p2p_policy_begin_connect(&g_client_policy, now_ms);
     s2cp_reconnect_on_connect_begin(&g_reconnect_fsm, now_ms);
     s2cp_conn_timing_t *ct = find_or_alloc_conn_timing(self, now_f);
     ct->true_connect_start = now_f;
     ct->true_relay_start   = now_f;
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
 
     if (orig_steam_connect) orig_steam_connect(self, lobby, mi);
 
     uint64_t remote_steam = 0ULL;
     if (read_u64_field(self, g_off_steam_remote_id, &remote_steam) && remote_steam != 0ULL) {
-        EnterCriticalSection(&g_net_cs);
+        cs_locked = net_cs_enter_if_init();
         s2cp_reconnect_bookmark_save(&g_reconnect_fsm, false, remote_steam, 0ULL,
                                      NULL, NULL, NULL, 0ULL, now_ms);
-        LeaveCriticalSection(&g_net_cs);
+        net_cs_leave_if_init(cs_locked);
     }
 }
 
 static void hk_steam_start_attempt(Il2CppObject *self, const MethodInfo *mi) {
     float now_f = get_unscaled_time_safe();
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     s2cp_conn_timing_t *ct = find_or_alloc_conn_timing(self, now_f);
     ct->true_connect_start = now_f;
     ct->true_relay_start   = now_f;
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
     if (orig_steam_start_attempt) orig_steam_start_attempt(self, mi);
 }
 
 static void hk_steam_dispatch(Il2CppObject *self, Il2CppObject *src, int32_t off, int32_t len, const MethodInfo *mi) {
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     s2cp_p2p_policy_on_packet_received(&g_client_policy, s2cp_now_ms());
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
     if (g_cfg.enable_netcode_fixes) {
         write_f32_field(self, g_off_steam_last_msg_time, get_unscaled_time_safe());
     }
@@ -3954,11 +4061,11 @@ static void hk_steam_fetch(Il2CppObject *self, const MethodInfo *mi) {
         (void)read_bool_field(self, g_off_steam_waiting_relay, &waiting_relay);
 
         if (cstate == 2 /* Connecting */ || waiting_relay) {
-            EnterCriticalSection(&g_net_cs);
+            bool cs_locked = net_cs_enter_if_init();
             s2cp_conn_timing_t *ct = find_or_alloc_conn_timing(self, now_f);
             float conn_start  = ct->true_connect_start;
             float relay_start = ct->true_relay_start;
-            LeaveCriticalSection(&g_net_cs);
+            net_cs_leave_if_init(cs_locked);
 
             if (cstate == 2) {
                 adjust_timeout_field_for_fetch(self, g_off_steam_conn_start, conn_start, now_f,
@@ -3969,9 +4076,9 @@ static void hk_steam_fetch(Il2CppObject *self, const MethodInfo *mi) {
                                                g_cfg.relay_ready_timeout_sec, 10.0f);
             }
         } else if (cstate == 3 /* Connected */) {
-            EnterCriticalSection(&g_net_cs);
+            bool cs_locked = net_cs_enter_if_init();
             uint64_t last_rx = g_client_policy.last_packet_ms;
-            LeaveCriticalSection(&g_net_cs);
+            net_cs_leave_if_init(cs_locked);
             if (now_ms >= last_rx && (now_ms - last_rx) < 2000ULL) {
                 write_f32_field(self, g_off_steam_last_msg_time, now_f);
             }
@@ -3997,34 +4104,34 @@ static void hk_steam_resends(Il2CppObject *self, const MethodInfo *mi) {
 static void hk_steam_disable(Il2CppObject *self, const MethodInfo *mi) {
     if (orig_steam_disable) orig_steam_disable(self, mi);
     if (g_active_steam_p2p == self) g_active_steam_p2p = NULL;
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     clear_conn_timing(self);
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
 }
 
 static void hk_steam_destroy(Il2CppObject *self, const MethodInfo *mi) {
     if (orig_steam_destroy) orig_steam_destroy(self, mi);
     if (g_active_steam_p2p == self) g_active_steam_p2p = NULL;
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     clear_conn_timing(self);
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
 }
 
 static void hk_steam_disc_all(Il2CppObject *self, const MethodInfo *mi) {
     if (orig_steam_disc_all) orig_steam_disc_all(self, mi);
     if (g_active_steam_p2p == self) g_active_steam_p2p = NULL;
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     clear_conn_timing(self);
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
 }
 
 static void hk_srv_ctor(Il2CppObject *self, const MethodInfo *mi) {
     if (orig_srv_ctor) orig_srv_ctor(self, mi);
     g_active_steam_srv_p2p = self;
     apply_steam_send_buffer_size_4mb();
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     s2cp_p2p_policy_init(&g_host_policy, &g_cfg, s2cp_now_ms(), g_session_nonce ^ 0x484F5354ULL);
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
     s2cp_log(1, "SteamP2PServerConnector initialized (timestamp-adjusted): RelayReadyTimeout=%.1fs ReliableFailureTimeout=%.1fs",
              g_cfg.relay_ready_timeout_sec, g_cfg.reliable_failure_timeout_sec);
 }
@@ -4035,10 +4142,10 @@ static void hk_srv_fetch(Il2CppObject *self, const MethodInfo *mi) {
         bool waiting_relay = false;
         if (read_bool_field(self, g_off_srv_waiting_relay, &waiting_relay) && waiting_relay) {
             float now_f = get_unscaled_time_safe();
-            EnterCriticalSection(&g_net_cs);
+            bool cs_locked = net_cs_enter_if_init();
             s2cp_conn_timing_t *ct = find_or_alloc_conn_timing(self, now_f);
             float relay_start = ct->true_relay_start;
-            LeaveCriticalSection(&g_net_cs);
+            net_cs_leave_if_init(cs_locked);
             adjust_timeout_field_for_fetch(self, g_off_srv_relay_start, relay_start, now_f,
                                            g_cfg.relay_ready_timeout_sec, 10.0f);
         }
@@ -4077,41 +4184,41 @@ static void hk_srv_disc_player(Il2CppObject *self, int32_t conn_id, const Method
 static void hk_srv_disable(Il2CppObject *self, const MethodInfo *mi) {
     if (orig_srv_disable) orig_srv_disable(self, mi);
     if (g_active_steam_srv_p2p == self) g_active_steam_srv_p2p = NULL;
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     clear_conn_timing(self);
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
 }
 
 static void hk_srv_destroy(Il2CppObject *self, const MethodInfo *mi) {
     if (orig_srv_destroy) orig_srv_destroy(self, mi);
     if (g_active_steam_srv_p2p == self) g_active_steam_srv_p2p = NULL;
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     clear_conn_timing(self);
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
 }
 
 static void hk_srv_disc_all(Il2CppObject *self, const MethodInfo *mi) {
     if (orig_srv_disc_all) orig_srv_disc_all(self, mi);
     if (g_active_steam_srv_p2p == self) g_active_steam_srv_p2p = NULL;
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     clear_conn_timing(self);
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
 }
 
 static void hk_direct_ctor(Il2CppObject *self, const MethodInfo *mi) {
     if (orig_direct_ctor) orig_direct_ctor(self, mi);
     g_active_direct_p2p = self;
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     s2cp_p2p_policy_init(&g_client_policy, &g_cfg, s2cp_now_ms(), g_session_nonce);
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
     s2cp_log(1, "DirectP2PConnector initialized: NoMessageTimeout=%.1fs", g_cfg.no_message_timeout_sec);
 }
 
 static void hk_direct_warn(Il2CppObject *self, const MethodInfo *mi) {
     if (g_cfg.enable_netcode_fixes) {
-        EnterCriticalSection(&g_net_cs);
+        bool cs_locked = net_cs_enter_if_init();
         bool stalled = s2cp_p2p_policy_is_stalled(&g_client_policy, s2cp_now_ms());
-        LeaveCriticalSection(&g_net_cs);
+        net_cs_leave_if_init(cs_locked);
         if (!stalled) {
             write_f32_field(self, g_off_direct_last_msg_time, get_unscaled_time_safe());
             write_bool_field(self, g_off_direct_warn_shown, false);
@@ -4125,11 +4232,11 @@ static void hk_direct_connect(Il2CppObject *self, Il2CppObject *lobby, const Met
     g_active_direct_p2p = self;
     InterlockedExchange(&g_is_multiplayer, 1);
     uint64_t now_ms = s2cp_now_ms();
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     s2cp_p2p_policy_begin_connect(&g_client_policy, now_ms);
     s2cp_reconnect_on_connect_begin(&g_reconnect_fsm, now_ms);
     s2cp_reconnect_bookmark_save(&g_reconnect_fsm, true, 0ULL, 0ULL, NULL, NULL, NULL, 0ULL, now_ms);
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
     if (orig_direct_connect) orig_direct_connect(self, lobby, mi);
 }
 
@@ -4163,12 +4270,12 @@ static void hk_force_disc(Il2CppObject *self, int32_t reason, const MethodInfo *
         s2cp_disconnect_reason_t mapped =
             (reason == 5) ? S2CP_DISCONNECT_NETWORK_ERROR : S2CP_DISCONNECT_AUTH_FAILED;
         uint32_t backoff_ms = 0u;
-        EnterCriticalSection(&g_net_cs);
+        bool cs_locked = net_cs_enter_if_init();
         bool suppress = s2cp_keepalive_filter_should_suppress(
             &g_keepalive_filter, mapped, s2cp_now_ms(), &backoff_ms);
         uint32_t bcnt = g_keepalive_filter.blip_count;
         uint32_t bthr = g_keepalive_filter.transient_threshold;
-        LeaveCriticalSection(&g_net_cs);
+        net_cs_leave_if_init(cs_locked);
         if (suppress) {
             s2cp_log(1, "N2 Suppressed transient backend NetworkError ForceDisconnect (blip=%u/%u, backoff=%ums)",
                      (unsigned)bcnt, (unsigned)bthr, (unsigned)backoff_ms);
@@ -4180,9 +4287,9 @@ static void hk_force_disc(Il2CppObject *self, int32_t reason, const MethodInfo *
 
 static Il2CppObject *hk_cannot_verify(Il2CppObject *self, const MethodInfo *mi) {
     if (g_cfg.enable_netcode_fixes) {
-        EnterCriticalSection(&g_net_cs);
+        bool cs_locked = net_cs_enter_if_init();
         bool suppress = s2cp_p2p_policy_should_suppress_cannot_verify(&g_client_policy, s2cp_now_ms());
-        LeaveCriticalSection(&g_net_cs);
+        net_cs_leave_if_init(cs_locked);
         if (suppress) {
             s2cp_log(1, "N3 Suppressed premature SendPlayerCannotVerifyGameServer during P2P retry grace");
             Il2CppObject *task = create_completed_bool_task(true);
@@ -4198,11 +4305,11 @@ static void hk_cli_init(Il2CppObject *self, Il2CppObject *s2net_mgr, const Metho
     g_client_last_event_seq  = 0u;
     g_client_replay_bitmap64 = 0ULL;
     g_remote_host_caps       = 0u;
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     s2cp_p2p_policy_init(&g_client_policy, &g_cfg, s2cp_now_ms(), g_session_nonce);
     s2cp_rtt_tracker_init(&g_rtt_tracker);
     s2cp_desync_filter_init(&g_desync_filter, 2u);
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
     if (orig_cli_init) orig_cli_init(self, s2net_mgr, mi);
 }
 
@@ -4216,7 +4323,7 @@ static void hk_cli_connected(Il2CppObject *self, const MethodInfo *mi) {
     InterlockedExchange(&g_is_multiplayer, 1);
     uint64_t now_ms = s2cp_now_ms();
 
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     bool was_recovering = (g_reconnect_fsm.state == S2CP_RECON_TRANSIENT_RECOVERY ||
                            g_reconnect_fsm.state == S2CP_RECON_REJOINING);
     s2cp_p2p_policy_on_connected(&g_client_policy, now_ms);
@@ -4229,7 +4336,7 @@ static void hk_cli_connected(Il2CppObject *self, const MethodInfo *mi) {
         g_client_cfg_req_retries = S2CP_CLIENT_CFG_MAX_RETRIES;
         g_client_cfg_req_last_ms = now_ms;
     }
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
 
     if (orig_cli_connected) orig_cli_connected(self, mi);
     send_local_handshake(false, NULL, -1);
@@ -4248,12 +4355,12 @@ static void hk_cli_disconn(Il2CppObject *self, const MethodInfo *mi) {
     uint64_t now_ms = s2cp_now_ms();
     bool check_clear_after = false;
     if (g_cfg.enable_netcode_fixes) {
-        EnterCriticalSection(&g_net_cs);
+        bool cs_locked = net_cs_enter_if_init();
         g_client_policy.connected = false;
         s2cp_rtt_tracker_init(&g_rtt_tracker);
         s2cp_reconnect_state_t st = s2cp_reconnect_on_unexpected_disconnect(&g_reconnect_fsm, now_ms);
         bool suppress_verify = s2cp_p2p_policy_should_suppress_cannot_verify(&g_client_policy, now_ms);
-        LeaveCriticalSection(&g_net_cs);
+        net_cs_leave_if_init(cs_locked);
 
         if (st == S2CP_RECON_TRANSIENT_RECOVERY) {
             s2cp_log(1, "R7 Unexpected Client_Disconnected: holding EndCampaign during transient recovery window (attempts<=%u)",
@@ -4280,9 +4387,9 @@ static void hk_cli_disconn(Il2CppObject *self, const MethodInfo *mi) {
 
 static void hk_cli_recv(Il2CppObject *self, int32_t conn_id, Il2CppObject *reader, const MethodInfo *mi) {
     g_active_net_client = self;
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     s2cp_p2p_policy_on_packet_received(&g_client_policy, s2cp_now_ms());
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
 
     if (g_cfg.enable_netcode_fixes && g_active_steam_p2p) {
         write_f32_field(g_active_steam_p2p, g_off_steam_last_msg_time, get_unscaled_time_safe());
@@ -4328,7 +4435,7 @@ static void hk_cli_update(Il2CppObject *self, const MethodInfo *mi) {
         uint32_t hb_seq   = 0u;
         uint32_t rtt_ms   = 0u;
 
-        EnterCriticalSection(&g_net_cs);
+        bool cs_locked = net_cs_enter_if_init();
         if (g_client_policy.connected &&
             s2cp_p2p_policy_should_send_heartbeat(&g_client_policy, now_ms)) {
             send_hb = true;
@@ -4342,7 +4449,7 @@ static void hk_cli_update(Il2CppObject *self, const MethodInfo *mi) {
             s2cp_reconnect_on_loading_screen_hide(&g_reconnect_fsm);
             g_reconnect_fsm.mp_connect_pending = false;
         }
-        LeaveCriticalSection(&g_net_cs);
+        net_cs_leave_if_init(cs_locked);
 
         if (send_hb) {
             s2cp_frame_t hb;
@@ -4357,7 +4464,7 @@ static void hk_cli_update(Il2CppObject *self, const MethodInfo *mi) {
 
         if (!s2cp_net_is_host()) {
             bool send_cfg_req = false;
-            EnterCriticalSection(&g_net_cs);
+            bool cfg_cs_locked = net_cs_enter_if_init();
             if (g_client_policy.connected &&
                 !g_has_remote_host_cfg &&
                 g_client_cfg_req_retries > 0u &&
@@ -4367,7 +4474,7 @@ static void hk_cli_update(Il2CppObject *self, const MethodInfo *mi) {
                 g_client_cfg_req_last_ms = now_ms;
                 send_cfg_req = true;
             }
-            LeaveCriticalSection(&g_net_cs);
+            net_cs_leave_if_init(cfg_cs_locked);
             if (send_cfg_req) {
                 send_client_config_sync_request();
             }
@@ -4412,13 +4519,13 @@ static void hk_srv_init(Il2CppObject *self, Il2CppObject *s2net_mgr, const Metho
     g_active_net_server = self;
     InterlockedExchange(&g_is_host, 1);
     (void)rotate_session_nonce();
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     s2cp_p2p_policy_init(&g_host_policy, &g_cfg, s2cp_now_ms(), g_session_nonce ^ 0x484F5354ULL);
     s2cp_peer_table_init(&g_peer_table);
     g_host_event_ring_count = 0u;
     clear_all_replay_backoffs_locked();
     memset(g_cli_pickup_debounce, 0, sizeof(g_cli_pickup_debounce));
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
     if (orig_srv_init) orig_srv_init(self, s2net_mgr, mi);
 }
 
@@ -4426,9 +4533,9 @@ static void hk_srv_cli_conn(Il2CppObject *self, int32_t conn_id, const MethodInf
     g_active_net_server = self;
     InterlockedExchange(&g_is_host, 1);
     InterlockedExchange(&g_is_multiplayer, 1);
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     (void)s2cp_peer_table_upsert_active(&g_peer_table, conn_id, 0ULL, 0ULL, 0ULL, s2cp_now_ms());
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
 
     if (orig_srv_cli_conn) orig_srv_cli_conn(self, conn_id, mi);
     Il2CppObject *sess = find_server_session_by_conn(self, conn_id);
@@ -4450,11 +4557,11 @@ static void hk_srv_cli_disconn(Il2CppObject *self, int32_t conn_id, const Method
             uint64_t now_ms = s2cp_now_ms();
             uint64_t grace_ms = (uint64_t)(g_cfg.reconnect_grace_sec * 1000.0f);
 
-            EnterCriticalSection(&g_net_cs);
+            bool cs_locked = net_cs_enter_if_init();
             s2cp_peer_slot_t *ps = s2cp_peer_table_upsert_active(
                 &g_peer_table, conn_id, 0ULL, b_hash, g_hash, now_ms);
             bool entered = ps && s2cp_peer_table_enter_grace(&g_peer_table, conn_id, now_ms, grace_ms);
-            LeaveCriticalSection(&g_net_cs);
+            net_cs_leave_if_init(cs_locked);
 
             if (entered) {
                 write_bool_field(sess, g_off_sess_verified, false);
@@ -4480,10 +4587,10 @@ static void hk_srv_mgr_disc_player(Il2CppObject *self, Il2CppObject *player_sess
         int32_t conn_id = -1;
         (void)read_i32_field(player_sess, g_off_sess_conn_id, &conn_id);
         if (!graceful && conn_id >= 0) {
-            EnterCriticalSection(&g_net_cs);
+            bool cs_locked = net_cs_enter_if_init();
             s2cp_peer_slot_t *ps = s2cp_peer_table_find_by_conn(&g_peer_table, conn_id);
             bool already_grace = (ps && ps->state == (uint8_t)S2CP_PEER_GRACE);
-            LeaveCriticalSection(&g_net_cs);
+            net_cs_leave_if_init(cs_locked);
             if (already_grace) {
                 return;
             }
@@ -4496,11 +4603,11 @@ static void hk_srv_recv(Il2CppObject *self, int32_t net_id, Il2CppObject *reader
     g_active_net_server = self;
     InterlockedExchange(&g_is_host, 1);
     uint64_t now_ms = s2cp_now_ms();
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     s2cp_p2p_policy_on_packet_received(&g_host_policy, now_ms);
     s2cp_peer_slot_t *ps = s2cp_peer_table_find_by_conn(&g_peer_table, net_id);
     if (ps) ps->last_rx_ms = now_ms;
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
 
     const uint8_t *buf = NULL;
     size_t len = 0u;
@@ -4549,7 +4656,7 @@ static void hk_srv_update(Il2CppObject *self, const MethodInfo *mi) {
         memset(expired_b_hash, 0, sizeof(expired_b_hash));
         memset(expired_g_hash, 0, sizeof(expired_g_hash));
 
-        EnterCriticalSection(&g_net_cs);
+        bool cs_locked = net_cs_enter_if_init();
         if (s2cp_p2p_policy_should_send_heartbeat(&g_host_policy, now_ms)) {
             send_hb = true;
             hb_seq  = (uint32_t)InterlockedIncrement(&g_heartbeat_seq);
@@ -4567,7 +4674,7 @@ static void hk_srv_update(Il2CppObject *self, const MethodInfo *mi) {
             }
         }
         expired_cnt = s2cp_peer_table_expire_grace(&g_peer_table, now_ms, expired_conns, S2CP_MAX_PEERS);
-        LeaveCriticalSection(&g_net_cs);
+        net_cs_leave_if_init(cs_locked);
 
         for (size_t i = 0u; i < expired_cnt; ++i) {
             Il2CppObject *dead_sess = find_grace_session_by_hash(self, NULL, expired_b_hash[i], expired_g_hash[i]);
@@ -4599,11 +4706,11 @@ static void clear_server_lifecycle(Il2CppObject *self) {
         g_active_net_server = NULL;
     }
     InterlockedExchange(&g_is_host, 0);
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     s2cp_peer_table_init(&g_peer_table);
     g_host_event_ring_count = 0u;
     clear_all_replay_backoffs_locked();
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
 }
 
 static void hk_srv_stop_cleanup(Il2CppObject *self, const MethodInfo *mi) {
@@ -4626,10 +4733,10 @@ static void hk_sess_recv(Il2CppObject *self, Il2CppObject *reader, const MethodI
         bool verified = false;
         (void)read_bool_field(self, g_off_sess_verified, &verified);
         if (!verified) {
-            EnterCriticalSection(&g_net_cs);
+            bool cs_locked = net_cs_enter_if_init();
             bool in_grace = s2cp_peer_table_has_grace_peers(&g_peer_table) ||
                             s2cp_p2p_policy_should_suppress_cannot_verify(&g_host_policy, s2cp_now_ms());
-            LeaveCriticalSection(&g_net_cs);
+            net_cs_leave_if_init(cs_locked);
             if (in_grace) {
                 write_i32_field(self, g_off_sess_wrong_msgs, 0);
             }
@@ -4646,7 +4753,7 @@ static Il2CppObject *hk_sess_verify(Il2CppObject *self, const uint8_t *player_gu
     bool matched_grace = false;
     uint64_t b_hash = 0ULL;
     uint64_t g_hash = 0ULL;
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     s2cp_peer_slot_t *grace_slot = s2cp_peer_table_find_by_guid(&g_peer_table, p_hash, p_hash);
     if (grace_slot && (grace_slot->state == (uint8_t)S2CP_PEER_GRACE ||
                        grace_slot->state == (uint8_t)S2CP_PEER_RECONNECTING)) {
@@ -4654,7 +4761,7 @@ static Il2CppObject *hk_sess_verify(Il2CppObject *self, const uint8_t *player_gu
         b_hash = (grace_slot->backend_guid_hash != 0ULL) ? grace_slot->backend_guid_hash : p_hash;
         g_hash = grace_slot->gameplay_guid_hash;
     }
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
 
     if (matched_grace && self && s2cp_is_readable_ptr(self, 64u)) {
         write_guid_bytes_field(self, g_off_sess_backend_guid, player_guid_16b);
@@ -4684,7 +4791,7 @@ static Il2CppObject *hk_sess_verify(Il2CppObject *self, const uint8_t *player_gu
         }
 
         uint64_t now_ms = s2cp_now_ms();
-        EnterCriticalSection(&g_net_cs);
+        bool rebind_cs_locked = net_cs_enter_if_init();
         (void)s2cp_peer_table_rebind(&g_peer_table, b_hash, g_hash, 0ULL, new_conn_id, now_ms);
         s2cp_peer_slot_t *rebound = s2cp_peer_table_find_by_conn(&g_peer_table, new_conn_id);
         if (rebound && new_g_hash != 0ULL) {
@@ -4692,7 +4799,7 @@ static Il2CppObject *hk_sess_verify(Il2CppObject *self, const uint8_t *player_gu
         }
         uint32_t hb_seq = (uint32_t)InterlockedIncrement(&g_heartbeat_seq);
         uint32_t rtt_ms = g_rtt_tracker.rtt_ms;
-        LeaveCriticalSection(&g_net_cs);
+        net_cs_leave_if_init(rebind_cs_locked);
 
         s2cp_log(1, "R7 Host rebound reconnecting peer to ServerPlayerSession (conn=%d, backendHash=0x%016llX)",
                  new_conn_id, (unsigned long long)p_hash);
@@ -4747,9 +4854,9 @@ static Il2CppObject *hk_sess_verify(Il2CppObject *self, const uint8_t *player_gu
         if (verified) {
             uint64_t sb = read_guid_hash_field(self, g_off_sess_backend_guid);
             uint64_t sg = read_participant_guid_hash(self);
-            EnterCriticalSection(&g_net_cs);
+            bool upsert_cs_locked = net_cs_enter_if_init();
             (void)s2cp_peer_table_upsert_active(&g_peer_table, new_conn_id, 0ULL, sb, sg, s2cp_now_ms());
-            LeaveCriticalSection(&g_net_cs);
+            net_cs_leave_if_init(upsert_cs_locked);
         }
     }
     return res;
@@ -4772,7 +4879,7 @@ static void hk_pickup_def(Il2CppObject *self, Il2CppObject *model, const MethodI
     if (!invoke_n4_guarded(mi ? mi : g_mi_pickup_def, self, args, &threw)) {
         uint32_t tick = (uint32_t)InterlockedCompareExchange(&g_current_tick, 0, 0);
         uint64_t now_ms = s2cp_now_ms();
-        EnterCriticalSection(&g_net_cs);
+        bool cs_locked = net_cs_enter_if_init();
         uint32_t aux = alloc_defer_aux(self, model, NULL, 0);
         if (aux != 0u) {
             (void)s2cp_defer_enqueue_timed(&g_defer_queue, S2CP_DEFER_PICKUP_DEFAULT,
@@ -4780,7 +4887,7 @@ static void hk_pickup_def(Il2CppObject *self, Il2CppObject *model, const MethodI
                                            (uint64_t)(uintptr_t)self, aux,
                                            on_defer_expire_cb, NULL);
         }
-        LeaveCriticalSection(&g_net_cs);
+        net_cs_leave_if_init(cs_locked);
         s2cp_log(1, "N4 Deferred out-of-order DefaultPickup (tick=%u, managedExc=%d)",
                  (unsigned)tick, threw ? 1 : 0);
     }
@@ -4801,7 +4908,7 @@ static void hk_pickup_wep(Il2CppObject *self, Il2CppObject *model, const MethodI
     if (!invoke_n4_guarded(mi ? mi : g_mi_pickup_wep, self, args, &threw)) {
         uint32_t tick = (uint32_t)InterlockedCompareExchange(&g_current_tick, 0, 0);
         uint64_t now_ms = s2cp_now_ms();
-        EnterCriticalSection(&g_net_cs);
+        bool cs_locked = net_cs_enter_if_init();
         uint32_t aux = alloc_defer_aux(self, model, NULL, 0);
         if (aux != 0u) {
             (void)s2cp_defer_enqueue_timed(&g_defer_queue, S2CP_DEFER_PICKUP_WEAPON,
@@ -4809,7 +4916,7 @@ static void hk_pickup_wep(Il2CppObject *self, Il2CppObject *model, const MethodI
                                            (uint64_t)(uintptr_t)self, aux,
                                            on_defer_expire_cb, NULL);
         }
-        LeaveCriticalSection(&g_net_cs);
+        net_cs_leave_if_init(cs_locked);
         s2cp_log(1, "N4 Deferred out-of-order WeaponPickup (tick=%u, managedExc=%d)",
                  (unsigned)tick, threw ? 1 : 0);
     }
@@ -4874,7 +4981,7 @@ static void hk_act_trig(Il2CppObject *self, Il2CppObject *model, Il2CppObject *s
     if (!invoke_n4_guarded(mi ? mi : g_mi_act_trig, self, args, &threw)) {
         uint32_t tick = (uint32_t)InterlockedCompareExchange(&g_current_tick, 0, 0);
         uint64_t now_ms = s2cp_now_ms();
-        EnterCriticalSection(&g_net_cs);
+        bool cs_locked = net_cs_enter_if_init();
         uint32_t aux = alloc_defer_aux(self, model, sender, 0);
         if (aux != 0u) {
             (void)s2cp_defer_enqueue_timed(&g_defer_queue, S2CP_DEFER_ACTION_TRIGGER,
@@ -4882,7 +4989,7 @@ static void hk_act_trig(Il2CppObject *self, Il2CppObject *model, Il2CppObject *s
                                            (uint64_t)(uintptr_t)self, aux,
                                            on_defer_expire_cb, NULL);
         }
-        LeaveCriticalSection(&g_net_cs);
+        net_cs_leave_if_init(cs_locked);
         s2cp_log(1, "N4 Deferred out-of-order ActionTrigger (tick=%u, managedExc=%d)",
                  (unsigned)tick, threw ? 1 : 0);
     }
@@ -4901,7 +5008,7 @@ static void hk_act_create(Il2CppObject *self, Il2CppObject *model, Il2CppObject 
     if (!invoke_n4_guarded(mi ? mi : g_mi_act_create, self, args, &threw)) {
         uint32_t tick = (uint32_t)InterlockedCompareExchange(&g_current_tick, 0, 0);
         uint64_t now_ms = s2cp_now_ms();
-        EnterCriticalSection(&g_net_cs);
+        bool cs_locked = net_cs_enter_if_init();
         uint32_t aux = alloc_defer_aux(self, model, sender, 0);
         if (aux != 0u) {
             (void)s2cp_defer_enqueue_timed(&g_defer_queue, S2CP_DEFER_ACTION_CREATE,
@@ -4909,7 +5016,7 @@ static void hk_act_create(Il2CppObject *self, Il2CppObject *model, Il2CppObject 
                                            (uint64_t)(uintptr_t)self, aux,
                                            on_defer_expire_cb, NULL);
         }
-        LeaveCriticalSection(&g_net_cs);
+        net_cs_leave_if_init(cs_locked);
         s2cp_log(1, "N4 Deferred out-of-order TryCreateAction (tick=%u, managedExc=%d)",
                  (unsigned)tick, threw ? 1 : 0);
     }
@@ -4939,7 +5046,7 @@ static void hk_shop_init(Il2CppObject *self, int32_t popup_id, const MethodInfo 
     if (!shop_creation_id_exists(self, popup_id)) {
         uint32_t tick = (uint32_t)InterlockedCompareExchange(&g_current_tick, 0, 0);
         uint64_t now_ms = s2cp_now_ms();
-        EnterCriticalSection(&g_net_cs);
+        bool cs_locked = net_cs_enter_if_init();
         uint32_t aux = alloc_defer_aux(self, NULL, NULL, popup_id);
         if (aux != 0u) {
             (void)s2cp_defer_enqueue_timed(&g_defer_queue, S2CP_DEFER_SHOP_INIT,
@@ -4947,7 +5054,7 @@ static void hk_shop_init(Il2CppObject *self, int32_t popup_id, const MethodInfo 
                                            (uint64_t)(uintptr_t)self, aux,
                                            on_defer_expire_cb, NULL);
         }
-        LeaveCriticalSection(&g_net_cs);
+        net_cs_leave_if_init(cs_locked);
         s2cp_log(1, "N4 Deferred out-of-order ShopHandler init (popupId=%d missing in _receivedShopCreationIDs)",
                  popup_id);
         return;
@@ -4976,7 +5083,7 @@ static void hk_campaign_end(Il2CppObject *self, const MethodInfo *mi) {
         if (orig_campaign_end) orig_campaign_end(self, mi);
         return;
     }
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     g_defer_epoch++;
     s2cp_defer_clear(&g_defer_queue, on_defer_expire_cb, NULL);
     s2cp_peer_table_init(&g_peer_table);
@@ -4988,7 +5095,7 @@ static void hk_campaign_end(Il2CppObject *self, const MethodInfo *mi) {
     memset(g_cli_pickup_debounce, 0, sizeof(g_cli_pickup_debounce));
     s2cp_reconnect_on_loading_screen_hide(&g_reconnect_fsm);
     g_reconnect_fsm.mp_connect_pending = false;
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
 
     InterlockedExchange(&g_is_host, 0);
     InterlockedExchange(&g_is_multiplayer, 0);
@@ -5028,9 +5135,9 @@ static void hk_campaign_end(Il2CppObject *self, const MethodInfo *mi) {
 }
 
 static void hk_s2net_graceful_disc(Il2CppObject *self, const MethodInfo *mi) {
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     s2cp_reconnect_on_intentional_leave(&g_reconnect_fsm);
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
     if (orig_s2net_graceful_disc) orig_s2net_graceful_disc(self, mi);
 }
 
@@ -5367,21 +5474,21 @@ static void hk_lobby_joined(Il2CppObject *self, Il2CppObject *lobby_info, const 
     if (orig_lobby_joined) orig_lobby_joined(self, lobby_info, mi);
     capture_bookmark_from_lobby_info(lobby_info, NULL);
 
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     g_lobby_role           = S2CP_LOBBY_ROLE_CLIENT;
     g_lobby_is_host        = false;
     g_has_remote_host_cfg  = false;
     g_remote_host_seq      = 0u;
     g_remote_host_hash     = 0u;
     memset(&g_remote_host_cfg, 0, sizeof(g_remote_host_cfg));
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
 
     bool is_host = false;
     if (detect_mp_lobby_state(lobby_info, &is_host)) {
-        EnterCriticalSection(&g_net_cs);
+        cs_locked = net_cs_enter_if_init();
         g_lobby_role    = is_host ? S2CP_LOBBY_ROLE_HOST : S2CP_LOBBY_ROLE_CLIENT;
         g_lobby_is_host = is_host;
-        LeaveCriticalSection(&g_net_cs);
+        net_cs_leave_if_init(cs_locked);
         if (!is_host) {
             poll_steam_lobby_config_if_client(true, lobby_info);
         }
@@ -5399,12 +5506,12 @@ static void hk_lobby_updated(Il2CppObject *self, Il2CppObject *lobby_info, const
         return;
     }
 
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     g_lobby_role    = is_host ? S2CP_LOBBY_ROLE_HOST : S2CP_LOBBY_ROLE_CLIENT;
     g_lobby_is_host = is_host;
     s2cp_config_t host_cfg = g_local_cfg_init ? g_local_cfg : g_cfg;
     uint16_t seq = (g_host_config_seq == 0u) ? 1u : g_host_config_seq;
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
 
     if (is_host) {
         push_host_config_to_steam_lobby(&host_cfg, seq, lobby_info, false);
@@ -5422,14 +5529,14 @@ static uint8_t hk_lobby_created(Il2CppObject *self, Il2CppObject *lobby_info, Il
 
     if (ret != 0u) {
         s2cp_net_clear_remote_host_config();
-        EnterCriticalSection(&g_net_cs);
+        bool cs_locked = net_cs_enter_if_init();
         g_lobby_role             = S2CP_LOBBY_ROLE_HOST;
         g_lobby_is_host          = true;
         g_last_pushed_lobby_id   = 0ULL;
         g_last_pushed_peers_sig  = 0ULL;
         s2cp_config_t host_cfg   = g_local_cfg_init ? g_local_cfg : g_cfg;
         uint16_t seq             = (g_host_config_seq == 0u) ? 1u : g_host_config_seq;
-        LeaveCriticalSection(&g_net_cs);
+        net_cs_leave_if_init(cs_locked);
         push_host_config_to_steam_lobby(&host_cfg, seq, lobby_info, false);
     }
     return ret;
@@ -5445,12 +5552,12 @@ static void *hk_lobby_join_other(void *sret,
     clear_remote_host_config_if_safe_outside_run("JoinOtherMultiplayerLobby");
     char pwd[64];
     il2cpp_string_to_utf8((Il2CppString *)password, pwd, sizeof(pwd));
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     g_lobby_role    = S2CP_LOBBY_ROLE_CLIENT;
     g_lobby_is_host = false;
     s2cp_reconnect_bookmark_save(&g_reconnect_fsm, false, 0ULL, 0ULL, NULL, pwd, NULL, 0ULL, s2cp_now_ms());
     s2cp_reconnect_on_connect_begin(&g_reconnect_fsm, s2cp_now_ms());
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
 
     if (orig_lobby_join_other) {
         return orig_lobby_join_other(sret, self, lobby_base, password, mi);
@@ -5462,14 +5569,14 @@ static void hk_lobby_non_joined(Il2CppObject *self, int32_t status, Il2CppObject
     g_active_lobby_mgr = self;
     /* LobbyJoinResult.AlreadyInLobby == 4 */
     if (g_cfg.enable_netcode_fixes && status == 4 && self && lobby_base) {
-        EnterCriticalSection(&g_net_cs);
+        bool cs_locked = net_cs_enter_if_init();
         bool should_retry = !g_in_non_joined_retry && s2cp_reconnect_on_already_in_lobby(&g_reconnect_fsm);
         if (should_retry) {
             g_in_non_joined_retry = true;
         }
         char pwd[64];
         memcpy(pwd, g_reconnect_fsm.bookmark.lobby_password, sizeof(pwd));
-        LeaveCriticalSection(&g_net_cs);
+        net_cs_leave_if_init(cs_locked);
         if (should_retry) {
             s2cp_log(1, "R7 HandleNonJoinedStatus(AlreadyInLobby): clearing stale lobby and retrying JoinOtherMultiplayerLobby once");
             leave_platform_and_ffg_lobby(self);
@@ -5481,9 +5588,9 @@ static void hk_lobby_non_joined(Il2CppObject *self, int32_t status, Il2CppObject
                 bool ok = false;
                 (void)s2cp_il2cpp_invoke_safe(g_mi_lobby_join_other, self, args, &ok);
             }
-            EnterCriticalSection(&g_net_cs);
+            cs_locked = net_cs_enter_if_init();
             g_in_non_joined_retry = false;
-            LeaveCriticalSection(&g_net_cs);
+            net_cs_leave_if_init(cs_locked);
             return;
         }
     }
@@ -5504,9 +5611,9 @@ static void *hk_lobby_leave(void *sret,
                             uint8_t force_leave,
                             const MethodInfo *mi) {
     g_active_lobby_mgr = self;
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     s2cp_reconnect_on_intentional_leave(&g_reconnect_fsm);
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
     void *ret = orig_lobby_leave ? orig_lobby_leave(sret, self, is_app_quit, force_leave, mi) : sret;
     clear_remote_host_config_if_safe_outside_run("LeaveLobby");
     return ret;
@@ -5514,9 +5621,9 @@ static void *hk_lobby_leave(void *sret,
 
 static void *hk_lobby_leave_mp(void *sret, Il2CppObject *self, const MethodInfo *mi) {
     g_active_lobby_mgr = self;
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     s2cp_reconnect_on_intentional_leave(&g_reconnect_fsm);
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
     void *ret = orig_lobby_leave_mp ? orig_lobby_leave_mp(sret, self, mi) : sret;
     clear_remote_host_config_if_safe_outside_run("LeaveMultiplayerLobby");
     return ret;
@@ -5556,9 +5663,9 @@ static void *hk_loading_show3(void *sret,
                               int32_t reason,
                               const MethodInfo *mi) {
     g_active_loading_mgr = self;
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     s2cp_reconnect_on_loading_screen_show(&g_reconnect_fsm, s2cp_now_ms());
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
     if (orig_loading_show3) {
         return orig_loading_show3(sret, self, ls, skip_fading, reason, mi);
     }
@@ -5567,9 +5674,9 @@ static void *hk_loading_show3(void *sret,
 
 static void *hk_loading_disable(void *sret, Il2CppObject *self, const MethodInfo *mi) {
     g_active_loading_mgr = self;
-    EnterCriticalSection(&g_net_cs);
+    bool cs_locked = net_cs_enter_if_init();
     s2cp_reconnect_on_loading_screen_hide(&g_reconnect_fsm);
-    LeaveCriticalSection(&g_net_cs);
+    net_cs_leave_if_init(cs_locked);
     if (orig_loading_disable) {
         return orig_loading_disable(sret, self, mi);
     }
@@ -6152,9 +6259,9 @@ void s2cp_net_hooks_shutdown(void) {
         g_defer_epoch++;
         s2cp_defer_clear(&g_defer_queue, on_defer_expire_cb, NULL);
         s2cp_peer_table_init(&g_peer_table);
+        g_net_cs_init = false;
         LeaveCriticalSection(&g_net_cs);
         DeleteCriticalSection(&g_net_cs);
-        g_net_cs_init = false;
     }
     if (g_n4_bypass_tls != TLS_OUT_OF_INDEXES) {
         TlsFree(g_n4_bypass_tls);
@@ -6499,4 +6606,110 @@ void s2cp_net_clear_remote_host_config(void) {
         s2cp_net_apply_live_config(&local_copy);
         s2cp_log(1, "ConfigSync: cleared remote host config and reverted to local S2CoopPlus.ini");
     }
+}
+
+bool s2cp_net_run_selftest(void) {
+    uint32_t veh_start = s2cp_veh_get_fault_count();
+    uint32_t exc_start = s2cp_il2cpp_get_managed_exc_count();
+
+    HMODULE hsteam = GetModuleHandleW(L"steam_api64.dll");
+    if (!hsteam) {
+        s2cp_log(0, "Selftest Net: FAIL steam_api64.dll is not loaded");
+        return false;
+    }
+
+    s2cp_steam_cfg_api_t api;
+    resolve_steam_cfg_api(&api);
+    bool syms_ok = (api.mm_get != NULL &&
+                    api.mm_set_data != NULL &&
+                    api.mm_get_data != NULL &&
+                    api.mm_req_data != NULL &&
+                    api.snm_get != NULL &&
+                    api.snm_send != NULL &&
+                    api.snm_recv != NULL &&
+                    api.snm_accept != NULL &&
+                    api.user_get != NULL &&
+                    api.user_get_id != NULL &&
+                    api.ident_set_id64 != NULL &&
+                    api.msg_release != NULL);
+    if (!syms_ok) {
+        s2cp_log(0,
+                 "Selftest Net: FAIL missing Steamworks exports (mm=%d/%d/%d/%d snm=%d/%d/%d/%d user=%d/%d ident=%d rel=%d)",
+                 api.mm_get != NULL ? 1 : 0,
+                 api.mm_set_data != NULL ? 1 : 0,
+                 api.mm_get_data != NULL ? 1 : 0,
+                 api.mm_req_data != NULL ? 1 : 0,
+                 api.snm_get != NULL ? 1 : 0,
+                 api.snm_send != NULL ? 1 : 0,
+                 api.snm_recv != NULL ? 1 : 0,
+                 api.snm_accept != NULL ? 1 : 0,
+                 api.user_get != NULL ? 1 : 0,
+                 api.user_get_id != NULL ? 1 : 0,
+                 api.ident_set_id64 != NULL ? 1 : 0,
+                 api.msg_release != NULL ? 1 : 0);
+        return false;
+    }
+
+    volatile void *mm = NULL;
+    volatile void *snm = NULL;
+    volatile void *su = NULL;
+    volatile uint64_t steam_id = 0ULL;
+    volatile s2cp_session_mode_t mode = S2CP_SESSION_MAIN_MENU;
+    bool is_host = false;
+    volatile bool mp_lobby = false;
+    volatile uint64_t lobby_id = 0ULL;
+    s2cp_config_t cfg;
+    s2cp_config_t rcfg;
+    uint16_t rseq = 0u;
+    volatile bool has_remote = false;
+    memset(&cfg, 0, sizeof(cfg));
+    memset(&rcfg, 0, sizeof(rcfg));
+
+    volatile bool veh_ok = false;
+    s2cp_veh_guard_t guard;
+    if (S2CP_VEH_TRY(&guard)) {
+        mm = api.mm_get();
+        snm = api.snm_get();
+        su = api.user_get();
+        steam_id = get_local_steam_id64(&api);
+
+        uint8_t ident[S2CP_STEAM_IDENTITY_BYTES];
+        memset(ident, 0, sizeof(ident));
+        api.ident_set_id64(ident, steam_id ? steam_id : 76561198000000000ULL);
+
+        mode = s2cp_net_get_session_mode();
+        mp_lobby = detect_mp_lobby_state(NULL, &is_host);
+        lobby_id = get_current_steam_lobby_id();
+        s2cp_net_get_local_config(&cfg);
+        has_remote = s2cp_net_get_remote_host_config(&rcfg, &rseq);
+        poll_steam_lobby_config_if_client(true, NULL);
+
+        S2CP_VEH_END(&guard);
+        veh_ok = true;
+    } else {
+        S2CP_VEH_END(&guard);
+        s2cp_log(0, "Selftest Net: VEH caught fault (code=0x%08lX addr=0x%llX)",
+                 (unsigned long)guard.caught_code, (unsigned long long)guard.caught_addr);
+        veh_ok = false;
+    }
+
+    uint32_t veh_delta = s2cp_veh_get_fault_count() - veh_start;
+    uint32_t exc_delta = s2cp_il2cpp_get_managed_exc_count() - exc_start;
+    bool ok = syms_ok && veh_ok && (veh_delta == 0u) && (exc_delta == 0u);
+    s2cp_log(ok ? 1 : 0,
+             "Selftest Net: %s (exports=12/12 mm=%p snm=%p user=%p steamId=%llu mode=%d mpLobby=%d isHost=%d lobbyId=%llu hasRemote=%d rseq=%u veh_delta=%u exc_delta=%u)",
+             ok ? "PASS" : "FAIL",
+             (const void *)mm,
+             (const void *)snm,
+             (const void *)su,
+             (unsigned long long)steam_id,
+             (int)mode,
+             mp_lobby ? 1 : 0,
+             is_host ? 1 : 0,
+             (unsigned long long)lobby_id,
+             has_remote ? 1 : 0,
+             (unsigned)rseq,
+             (unsigned)veh_delta,
+             (unsigned)exc_delta);
+    return ok;
 }

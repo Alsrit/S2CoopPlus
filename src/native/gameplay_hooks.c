@@ -5876,3 +5876,407 @@ void s2cp_gameplay_apply_live_config(const s2cp_config_t *cfg) {
              clean.rival_squad_interval_sec,
              (int)clean.log_level);
 }
+
+static bool selftest_check_il2cpp_str_nonempty(Il2CppString *str) {
+    if (!str || !g_il2cpp.string_length || !s2cp_is_readable_ptr(str, 24u)) {
+        return false;
+    }
+    volatile int32_t len = 0;
+    s2cp_veh_guard_t guard;
+    if (S2CP_VEH_TRY(&guard)) {
+        len = g_il2cpp.string_length(str);
+        S2CP_VEH_END(&guard);
+    } else {
+        S2CP_VEH_END(&guard);
+        s2cp_log(0, "Selftest Gameplay: VEH caught fault in string_length (code=0x%08lX addr=0x%llX)",
+                 (unsigned long)guard.caught_code, (unsigned long long)guard.caught_addr);
+        return false;
+    }
+    return (len > 0);
+}
+
+static bool selftest_check_loc_term(Il2CppObject *s2cp_depot,
+                                    const MethodInfo *mi_get_cfg_by_id,
+                                    Il2CppClass *cls_loca_term_cfg,
+                                    int32_t off_lang_vals,
+                                    Il2CppObject *rid,
+                                    int32_t mod_id,
+                                    const char *field_label) {
+    if (!s2cp_depot || !mi_get_cfg_by_id || !rid || !s2cp_is_readable_ptr(rid, 24u)) {
+        s2cp_log(0, "Selftest Gameplay: mod %d missing DepotResourceID for %s",
+                 (int)mod_id, field_label);
+        return false;
+    }
+    int32_t loc_subid = 0;
+    if (!read_depot_resource_subid(rid, 777001LL, 1001, &loc_subid) || loc_subid <= 0) {
+        s2cp_log(0, "Selftest Gameplay: mod %d %s invalid DepotResourceID (subid=%d)",
+                 (int)mod_id, field_label, (int)loc_subid);
+        return false;
+    }
+
+    void *args[1] = { rid };
+    bool ok = false;
+    Il2CppObject *loc_cfg = s2cp_il2cpp_invoke_safe(mi_get_cfg_by_id, s2cp_depot, args, &ok);
+    if (!ok || !loc_cfg || !s2cp_is_readable_ptr(loc_cfg, 32u)) {
+        s2cp_log(0, "Selftest Gameplay: mod %d %s loc_%d failed GetConfigByID (ok=%d obj=%p)",
+                 (int)mod_id, field_label, (int)loc_subid, ok ? 1 : 0, (void *)loc_cfg);
+        return false;
+    }
+    if (cls_loca_term_cfg && g_il2cpp.object_get_class) {
+        Il2CppClass *lcls = g_il2cpp.object_get_class(loc_cfg);
+        if (!lcls || !is_class_or_subclass(lcls, cls_loca_term_cfg)) {
+            s2cp_log(0, "Selftest Gameplay: mod %d %s loc_%d unexpected class",
+                     (int)mod_id, field_label, (int)loc_subid);
+            return false;
+        }
+    }
+    if (off_lang_vals < 0) {
+        s2cp_log(0, "Selftest Gameplay: LanguagesValues field offset unresolved");
+        return false;
+    }
+
+    Il2CppObject *lv_obj = read_ptr_at(loc_cfg, off_lang_vals);
+    if (!lv_obj || !s2cp_is_readable_ptr(lv_obj, 24u)) {
+        s2cp_log(0, "Selftest Gameplay: mod %d %s loc_%d LanguagesValues is null",
+                 (int)mod_id, field_label, (int)loc_subid);
+        return false;
+    }
+
+    Il2CppArray *arr = NULL;
+    uint32_t elem_count = 0u;
+    Il2CppClass *lv_cls = g_il2cpp.object_get_class ? g_il2cpp.object_get_class(lv_obj) : NULL;
+    const char *lv_cname = (lv_cls && g_il2cpp.class_get_name) ? g_il2cpp.class_get_name(lv_cls) : NULL;
+    if (lv_cname && strstr(lv_cname, "[]") != NULL) {
+        arr = (Il2CppArray *)lv_obj;
+        (void)s2cp_il2cpp_get_array_data(arr, &elem_count);
+    } else {
+        ensure_list_offsets(lv_obj);
+        if (g_off_list_items >= 0 && g_off_list_size >= 0) {
+            int32_t sz = read_i32_at(lv_obj, g_off_list_size);
+            arr = (Il2CppArray *)read_ptr_at(lv_obj, g_off_list_items);
+            if (sz > 0) {
+                uint32_t cap = 0u;
+                (void)s2cp_il2cpp_get_array_data(arr, &cap);
+                elem_count = ((uint32_t)sz < cap) ? (uint32_t)sz : cap;
+            }
+        }
+    }
+
+    uint32_t arr_cap = 0u;
+    Il2CppString **elems = arr ? (Il2CppString **)s2cp_il2cpp_get_array_data(arr, &arr_cap) : NULL;
+    if (!elems || elem_count < 4u || arr_cap < 4u ||
+        !s2cp_is_readable_ptr(elems, 4u * sizeof(void *))) {
+        s2cp_log(0, "Selftest Gameplay: mod %d %s loc_%d LanguagesValues too small (cnt=%u cap=%u)",
+                 (int)mod_id, field_label, (int)loc_subid, (unsigned)elem_count, (unsigned)arr_cap);
+        return false;
+    }
+
+    Il2CppString *en_str = NULL;
+    Il2CppString *ru_str = NULL;
+    s2cp_veh_guard_t guard;
+    if (S2CP_VEH_TRY(&guard)) {
+        en_str = elems[0];
+        ru_str = elems[3];
+        S2CP_VEH_END(&guard);
+    } else {
+        S2CP_VEH_END(&guard);
+        s2cp_log(0, "Selftest Gameplay: VEH caught fault reading LanguagesValues for loc_%d",
+                 (int)loc_subid);
+        return false;
+    }
+
+    if (!selftest_check_il2cpp_str_nonempty(en_str) || !selftest_check_il2cpp_str_nonempty(ru_str)) {
+        s2cp_log(0, "Selftest Gameplay: mod %d %s loc_%d missing EN or RU translation (en=%p ru=%p)",
+                 (int)mod_id, field_label, (int)loc_subid, (void *)en_str, (void *)ru_str);
+        return false;
+    }
+    return true;
+}
+
+bool s2cp_gameplay_run_selftest(void) {
+    static const int32_t kModIds[26] = {
+        201, 202, 203, 204, 205, 206,
+        251, 252, 253, 254, 255, 256, 257, 258, 259, 260,
+        261, 262, 263, 264, 265, 266, 267, 268, 269, 270
+    };
+
+    uint32_t veh_start = s2cp_veh_get_fault_count();
+    uint32_t exc_start = s2cp_il2cpp_get_managed_exc_count();
+
+    if (!g_il2cpp.ready) {
+        s2cp_log(0, "Selftest Gameplay: FAIL IL2CPP not ready");
+        return false;
+    }
+
+    /* 1. Verify SwitchableSlots == 6 */
+    ensure_switchable_slots_six();
+    int32_t switchable_slots = -1;
+    if (g_il2cpp.field_static_get_value && g_fld_fw_constants && g_off_s2const_slots >= 0) {
+        s2cp_veh_guard_t guard;
+        if (S2CP_VEH_TRY(&guard)) {
+            Il2CppObject *constants = NULL;
+            g_il2cpp.field_static_get_value(g_fld_fw_constants, &constants);
+            if (constants && s2cp_is_readable_ptr(constants, (size_t)g_off_s2const_slots + sizeof(int32_t))) {
+                switchable_slots = *(const int32_t *)((const uint8_t *)constants + g_off_s2const_slots);
+            }
+            S2CP_VEH_END(&guard);
+        } else {
+            S2CP_VEH_END(&guard);
+            s2cp_log(0, "Selftest Gameplay: VEH caught fault reading Synthetik2Constants (code=0x%08lX addr=0x%llX)",
+                     (unsigned long)guard.caught_code, (unsigned long long)guard.caught_addr);
+        }
+    }
+
+    /* 2. Verify 30 events in runtime registry */
+    size_t evt_count = s2cp_event_registry_count();
+
+    /* 3. Verify Depot 777001_1001 loaded in DepotDataManager */
+    Il2CppObject *s2cp_depot = find_s2cp_depot_object();
+    bool in_loaded_depots = false;
+    if (g_il2cpp.field_static_get_value && g_fld_fw_depot_mgr) {
+        Il2CppObject *ddm = NULL;
+        s2cp_veh_guard_t guard;
+        if (S2CP_VEH_TRY(&guard)) {
+            g_il2cpp.field_static_get_value(g_fld_fw_depot_mgr, &ddm);
+            S2CP_VEH_END(&guard);
+        } else {
+            S2CP_VEH_END(&guard);
+            s2cp_log(0, "Selftest Gameplay: VEH caught fault reading DepotDataManager (code=0x%08lX addr=0x%llX)",
+                     (unsigned long)guard.caught_code, (unsigned long long)guard.caught_addr);
+            ddm = NULL;
+        }
+        if (ddm && s2cp_is_readable_ptr(ddm, 40u)) {
+            int32_t off_loaded = (g_off_ddm_loaded >= 0) ? g_off_ddm_loaded : 0x18;
+            Il2CppObject *loaded_list = read_ptr_at(ddm, off_loaded);
+            if (find_s2cp_depot_in_list(loaded_list) != NULL) {
+                in_loaded_depots = true;
+            }
+        }
+    }
+
+    bool configs_loaded = false;
+    if (s2cp_depot && g_cls_depot) {
+        const MethodInfo *mi_loaded = s2cp_il2cpp_find_method(g_cls_depot, "get_IsConfigsLoaded", 0);
+        if (mi_loaded && g_il2cpp.object_unbox) {
+            bool ok = false;
+            Il2CppObject *res = s2cp_il2cpp_invoke_safe(mi_loaded, s2cp_depot, NULL, &ok);
+            if (ok && res) {
+                const uint8_t *b = (const uint8_t *)g_il2cpp.object_unbox(res);
+                if (b && s2cp_is_readable_ptr(b, 1u) && *b != 0u) {
+                    configs_loaded = true;
+                }
+            }
+        }
+    }
+
+    /* 4. Verify LocalizationSettings selected locale */
+    bool locale_ok = false;
+    char locale_name[64];
+    snprintf(locale_name, sizeof(locale_name), "(unresolved)");
+    if (g_mi_get_sel_locale && g_mi_get_locale_name) {
+        bool ok = false;
+        Il2CppObject *loc = s2cp_il2cpp_invoke_safe(g_mi_get_sel_locale, NULL, NULL, &ok);
+        if (ok && loc && s2cp_is_readable_ptr(loc, 16u)) {
+            Il2CppString *lname = (Il2CppString *)s2cp_il2cpp_invoke_safe(g_mi_get_locale_name, loc, NULL, &ok);
+            if (ok && selftest_check_il2cpp_str_nonempty(lname)) {
+                locale_ok = true;
+                int32_t llen = g_il2cpp.string_length(lname);
+                const uint16_t *lch = g_il2cpp.string_chars ? g_il2cpp.string_chars(lname) : NULL;
+                if (lch && llen > 0) {
+                    int n = WideCharToMultiByte(CP_UTF8, 0, (LPCWCH)lch, llen,
+                                                locale_name, (int)sizeof(locale_name) - 1,
+                                                NULL, NULL);
+                    if (n > 0) locale_name[n] = '\0';
+                }
+            }
+        }
+    }
+
+    /* 5. Inspect all 26 custom DifficultyModifierConfig entries (201..206, 251..270) & localization terms */
+    uint32_t mods_ok = 0u;
+    uint32_t loc_terms_ok = 0u;
+    bool judge270_ok = false;
+
+    const MethodInfo *mi_get_cfg_by_id = g_cls_depot
+        ? s2cp_il2cpp_find_method_by_param_type(g_cls_depot, "GetConfigByID", 1, 0, "DepotResourceID")
+        : NULL;
+    if (!mi_get_cfg_by_id && g_cls_depot) {
+        mi_get_cfg_by_id = s2cp_il2cpp_find_method(g_cls_depot, "GetConfigByID", 1);
+    }
+    const MethodInfo *mi_has_res = g_cls_depot
+        ? s2cp_il2cpp_find_method_by_param_type(g_cls_depot, "DoesResourceIDExistsInResources", 1, 0, "DepotResourceID")
+        : NULL;
+    const MethodInfo *mi_is_valid = g_cls_diff_mod_cfg
+        ? find_method_hierarchy(g_cls_diff_mod_cfg, "IsValid", 0)
+        : NULL;
+    const MethodInfo *mi_loc_name = g_cls_diff_mod_cfg
+        ? find_method_hierarchy(g_cls_diff_mod_cfg, "GetLocalizedName", 0)
+        : NULL;
+    const MethodInfo *mi_loc_desc = g_cls_diff_mod_cfg
+        ? find_method_hierarchy(g_cls_diff_mod_cfg, "GetLocalizedDescription", 0)
+        : NULL;
+    const MethodInfo *mi_loc_sec = g_cls_diff_mod_cfg
+        ? find_method_hierarchy(g_cls_diff_mod_cfg, "GetLocalizedSecondaryDescription", 0)
+        : NULL;
+
+    int32_t off_mod_resid = (g_off_diffcfg_resid >= 0)
+        ? g_off_diffcfg_resid
+        : s2cp_il2cpp_get_field_offset(g_cls_diff_mod_cfg, "ResourceID");
+    int32_t off_mod_name  = s2cp_il2cpp_get_field_offset(g_cls_diff_mod_cfg, "Name");
+    int32_t off_mod_desc  = s2cp_il2cpp_get_field_offset(g_cls_diff_mod_cfg, "Description");
+    int32_t off_mod_sec   = s2cp_il2cpp_get_field_offset(g_cls_diff_mod_cfg, "SecondayDescription");
+    int32_t off_mod_icon  = s2cp_il2cpp_get_field_offset(g_cls_diff_mod_cfg, "Icon");
+
+    Il2CppClass *cls_loca_term_cfg = s2cp_il2cpp_find_class(
+        "Framework.dll",
+        "FlowFire.Framework.AssetManagement.Depots.ConfigurationTypes.Localization",
+        "LocalizationTermConfiguration");
+    int32_t off_lang_vals = cls_loca_term_cfg
+        ? s2cp_il2cpp_get_field_offset(cls_loca_term_cfg, "LanguagesValues")
+        : -1;
+
+    if (s2cp_depot && mi_get_cfg_by_id && g_cls_depot_res_id && g_mi_depot_ctor3 &&
+        g_il2cpp.object_new && off_mod_resid >= 0 && off_mod_name >= 0 &&
+        off_mod_desc >= 0 && off_mod_sec >= 0) {
+        for (size_t i = 0u; i < 26u; ++i) {
+            int32_t mod_id = kModIds[i];
+            Il2CppObject *rid = g_il2cpp.object_new(g_cls_depot_res_id);
+            if (!rid) {
+                s2cp_log(0, "Selftest Gameplay: failed to allocate DepotResourceID for mod %d", (int)mod_id);
+                continue;
+            }
+            int64_t c = 777001LL;
+            int32_t d = 1001;
+            int32_t s = mod_id;
+            void *ctor_args[3] = { &c, &d, &s };
+            bool ok = false;
+            (void)s2cp_il2cpp_invoke_safe(g_mi_depot_ctor3, rid, ctor_args, &ok);
+            if (!ok) {
+                s2cp_log(0, "Selftest Gameplay: DepotResourceID..ctor failed for mod %d", (int)mod_id);
+                continue;
+            }
+
+            if (mi_has_res && g_il2cpp.object_unbox) {
+                void *has_args[1] = { rid };
+                Il2CppObject *hres = s2cp_il2cpp_invoke_safe(mi_has_res, s2cp_depot, has_args, &ok);
+                const uint8_t *hb = (ok && hres) ? (const uint8_t *)g_il2cpp.object_unbox(hres) : NULL;
+                if (!ok || !hb || !s2cp_is_readable_ptr(hb, 1u) || *hb == 0u) {
+                    s2cp_log(0, "Selftest Gameplay: Depot 777001_1001 missing resource for mod %d", (int)mod_id);
+                    continue;
+                }
+            }
+
+            void *get_args[1] = { rid };
+            Il2CppObject *mod_cfg = s2cp_il2cpp_invoke_safe(mi_get_cfg_by_id, s2cp_depot, get_args, &ok);
+            if (!ok || !mod_cfg || !s2cp_is_readable_ptr(mod_cfg, 32u)) {
+                s2cp_log(0, "Selftest Gameplay: GetConfigByID failed for mod %d", (int)mod_id);
+                continue;
+            }
+            if (g_cls_diff_mod_cfg && g_il2cpp.object_get_class) {
+                Il2CppClass *mcls = g_il2cpp.object_get_class(mod_cfg);
+                if (!mcls || !is_class_or_subclass(mcls, g_cls_diff_mod_cfg)) {
+                    s2cp_log(0, "Selftest Gameplay: mod %d is not DifficultyModifierConfig", (int)mod_id);
+                    continue;
+                }
+            }
+
+            int32_t read_subid = 0;
+            Il2CppObject *cfg_rid = read_ptr_at(mod_cfg, off_mod_resid);
+            if (!read_depot_resource_subid(cfg_rid, 777001LL, 1001, &read_subid) || read_subid != mod_id) {
+                s2cp_log(0, "Selftest Gameplay: mod %d ResourceID mismatch (%d)", (int)mod_id, (int)read_subid);
+                continue;
+            }
+
+            if (mi_is_valid && g_il2cpp.object_unbox) {
+                Il2CppObject *vres = s2cp_il2cpp_invoke_safe(mi_is_valid, mod_cfg, NULL, &ok);
+                const uint8_t *vb = (ok && vres) ? (const uint8_t *)g_il2cpp.object_unbox(vres) : NULL;
+                if (!ok || !vb || !s2cp_is_readable_ptr(vb, 1u) || *vb == 0u) {
+                    s2cp_log(0, "Selftest Gameplay: mod %d IsValid() returned false", (int)mod_id);
+                    continue;
+                }
+            }
+
+            bool runtime_loc_ok = true;
+            if (mi_loc_name) {
+                Il2CppString *s_name = (Il2CppString *)s2cp_il2cpp_invoke_safe(mi_loc_name, mod_cfg, NULL, &ok);
+                if (!ok || !selftest_check_il2cpp_str_nonempty(s_name)) runtime_loc_ok = false;
+            }
+            if (mi_loc_desc) {
+                Il2CppString *s_desc = (Il2CppString *)s2cp_il2cpp_invoke_safe(mi_loc_desc, mod_cfg, NULL, &ok);
+                if (!ok || !selftest_check_il2cpp_str_nonempty(s_desc)) runtime_loc_ok = false;
+            }
+            if (mi_loc_sec) {
+                Il2CppString *s_sec = (Il2CppString *)s2cp_il2cpp_invoke_safe(mi_loc_sec, mod_cfg, NULL, &ok);
+                if (!ok || !selftest_check_il2cpp_str_nonempty(s_sec)) runtime_loc_ok = false;
+            }
+            if (!runtime_loc_ok) {
+                s2cp_log(0, "Selftest Gameplay: mod %d GetLocalized*() returned empty or threw exception", (int)mod_id);
+                continue;
+            }
+
+            bool terms_ok = true;
+            if (selftest_check_loc_term(s2cp_depot, mi_get_cfg_by_id, cls_loca_term_cfg, off_lang_vals,
+                                        read_ptr_at(mod_cfg, off_mod_name), mod_id, "Name")) {
+                loc_terms_ok++;
+            } else {
+                terms_ok = false;
+            }
+            if (selftest_check_loc_term(s2cp_depot, mi_get_cfg_by_id, cls_loca_term_cfg, off_lang_vals,
+                                        read_ptr_at(mod_cfg, off_mod_desc), mod_id, "Description")) {
+                loc_terms_ok++;
+            } else {
+                terms_ok = false;
+            }
+            if (selftest_check_loc_term(s2cp_depot, mi_get_cfg_by_id, cls_loca_term_cfg, off_lang_vals,
+                                        read_ptr_at(mod_cfg, off_mod_sec), mod_id, "SecondayDescription")) {
+                loc_terms_ok++;
+            } else {
+                terms_ok = false;
+            }
+
+            if (terms_ok) {
+                mods_ok++;
+                if (mod_id == 270) {
+                    int32_t icon_sub = 0;
+                    Il2CppObject *icon_rid = (off_mod_icon >= 0) ? read_ptr_at(mod_cfg, off_mod_icon) : NULL;
+                    if (read_depot_resource_subid(icon_rid, 0LL, 0, &icon_sub) && icon_sub > 0) {
+                        judge270_ok = true;
+                    } else {
+                        s2cp_log(0, "Selftest Gameplay: Judge Contractor 270 missing valid Icon resource");
+                    }
+                }
+            }
+        }
+    }
+
+    uint32_t veh_delta = s2cp_veh_get_fault_count() - veh_start;
+    uint32_t exc_delta = s2cp_il2cpp_get_managed_exc_count() - exc_start;
+    bool pass = (s2cp_depot != NULL) &&
+                in_loaded_depots &&
+                configs_loaded &&
+                (switchable_slots == 6) &&
+                (evt_count == 30u) &&
+                locale_ok &&
+                (mods_ok == 26u) &&
+                (loc_terms_ok == 78u) &&
+                judge270_ok &&
+                (veh_delta == 0u) &&
+                (exc_delta == 0u);
+
+    s2cp_log(pass ? 1 : 0,
+             "Selftest Gameplay: %s (depot=%d loaded=%d cfgLoaded=%d slots=%d events=%zu locale=%s(%d) modifiers=%u/26 loc_terms=%u/78 judge270=%d veh_delta=%u exc_delta=%u)",
+             pass ? "PASS" : "FAIL",
+             s2cp_depot != NULL ? 1 : 0,
+             in_loaded_depots ? 1 : 0,
+             configs_loaded ? 1 : 0,
+             (int)switchable_slots,
+             evt_count,
+             locale_name,
+             locale_ok ? 1 : 0,
+             (unsigned)mods_ok,
+             (unsigned)loc_terms_ok,
+             judge270_ok ? 1 : 0,
+             (unsigned)veh_delta,
+             (unsigned)exc_delta);
+    return pass;
+}
